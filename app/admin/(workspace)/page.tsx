@@ -62,7 +62,7 @@ export default async function AdminWorkspacePage() {
     <main style={{ minHeight: "100vh", background: "#f3f6f8", color: "#172b35", fontFamily: "Arial, Helvetica, sans-serif" }}>
       <div style={{ minHeight: "100vh", display: "grid", gridTemplateColumns: "minmax(220px, 258px) minmax(0, 1fr)" }}>
         <aside style={{ background: "#102d3a", color: "#f4f8f8", padding: "26px 16px", display: "flex", flexDirection: "column", minHeight: "100vh" }}>
-          <Link href="/" style={{ display: "flex", alignItems: "center", gap: 12, color: "inherit", textDecoration: "none", padding: "0 10px 28px", borderBottom: "1px solid rgba(255,255,255,.12)" }}>
+          <Link href="/admin" aria-label="Retour au tableau de bord administrateur" style={{ display: "flex", alignItems: "center", gap: 12, color: "inherit", textDecoration: "none", padding: "0 10px 28px", borderBottom: "1px solid rgba(255,255,255,.12)" }}>
             <span style={{ width: 42, height: 42, borderRadius: 13, display: "grid", placeItems: "center", background: "#1d8b70", color: "white", fontSize: 23, fontWeight: 800 }}>M</span>
             <span><strong style={{ display: "block", fontSize: 17, letterSpacing: ".2px" }}>MerKora GDJ</strong><small style={{ display: "block", color: "#a9c1c7", fontSize: 9, letterSpacing: "1.5px", marginTop: 5 }}>ADMINISTRATION</small></span>
           </Link>
