@@ -62,7 +62,7 @@ create table if not exists public.pctd_quote_evaluations (
   currency text not null default 'XOF' check (currency = 'XOF'),
   total_amount_xof bigint not null check (total_amount_xof >= 0),
   status text not null check (status in ('ready', 'provisional', 'superseded')),
-  quote_version_id uuid references public.client_quote_versions(id) on delete set null,
+  quote_version_id uuid references public.client_quote_versions(id) on delete restrict,
   created_at timestamptz not null default now()
 );
 
