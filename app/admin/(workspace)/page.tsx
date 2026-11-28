@@ -6,7 +6,7 @@ const navigation = [
   { label: "Vue d'ensemble", href: "/admin", icon: "▦", active: true },
   { label: "Demandes clients", href: "#demandes", icon: "▤", disabled: true },
   { label: "Parcours & dossiers", href: "#parcours", icon: "◇", disabled: true },
-  { label: "Tarification & devis", href: "#pctd", icon: "₣", disabled: true, badge: "Priorité" },
+  { label: "Tarification & devis", href: "/admin/pctd", icon: "₣", badge: "Actif" },
   { label: "Réalisation", href: "#realisation", icon: "⌁", disabled: true },
   { label: "Intégrations", href: "/admin/integrations", icon: "⧉" },
 ];
@@ -137,7 +137,7 @@ export default async function AdminWorkspacePage() {
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: item.tone === "success" ? "#18734f" : item.tone === "priority" ? "#176b58" : "#74868c", fontSize: 10, fontWeight: 800 }}>
                       <span style={{ width: 6, height: 6, borderRadius: "50%", background: item.tone === "success" ? "#25966b" : item.tone === "priority" ? "#1b9672" : "#aab8bc" }} />{item.status}
                     </span>
-                    {item.id === "pctd" ? <span style={{ color: "#176b58", fontSize: 10, fontWeight: 800 }}>ÉTAPE SUIVANTE</span> : item.id === "parcours" ? <span style={{ color: "#18734f", fontSize: 10, fontWeight: 700 }}>STRUCTURE POSÉE</span> : <span style={{ color: "#89999e", fontSize: 10 }}>NON ACTIVÉ</span>}
+                    {item.id === "pctd" ? <Link href="/admin/pctd" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LE PCTD →</Link> : item.id === "parcours" ? <span style={{ color: "#18734f", fontSize: 10, fontWeight: 700 }}>STRUCTURE POSÉE</span> : <span style={{ color: "#89999e", fontSize: 10 }}>NON ACTIVÉ</span>}
                   </div>
                 </article>
               ))}
