@@ -3,6 +3,8 @@ import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { assignIdpRequest } from "./actions";
 
+type IdpStaffMember = { user_id: string; display_name: string; role: string };
+
 const STATUS_LABELS: Record<string, string> = {
   submitted: "Reçue",
   triage: "À examiner",
@@ -39,7 +41,7 @@ export default async function AdminIdpPage({
 
   const unavailable = Boolean(requestResult.error || staffResult.error);
   const requests = requestResult.data ?? [];
-  const staff = staffResult.data ?? [];
+  const staff = (staffResult.data ?? []) as IdpStaffMember[];
   const staffById = new Map(staff.map((member) => [member.user_id, member.display_name]));
 
   return (
