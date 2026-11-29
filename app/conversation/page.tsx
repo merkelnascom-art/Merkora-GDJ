@@ -1,3 +1,4 @@
+import { WalletBalanceBadge } from "@/components/wallet/wallet-balance-badge";
 "use client";
 
 import React, { useEffect, useState } from "react";
@@ -292,6 +293,7 @@ export default function ConversationPage() {
           <span className="mk-brand-mark">M</span>
           <span><strong>MerKora GDJ</strong><small>GUIDED DIGITAL JOURNEY · V2</small></span>
         </a>
+        <WalletBalanceBadge />
         <a className="mk-back-link" href="/">← Retour</a>
       </header>
 
