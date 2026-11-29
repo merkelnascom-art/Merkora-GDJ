@@ -43,7 +43,7 @@ export default async function StaffIdpRequestPage({
   searchParams,
 }: {
   params: Promise<{ requestId: string }>;
-  searchParams?: Promise<{ error?: string }>;
+  searchParams?: Promise<{ error?: string; messageKey?: string }>;
 }) {
   const { requestId } = await params;
   const query = searchParams ? await searchParams : {};
@@ -149,7 +149,7 @@ export default async function StaffIdpRequestPage({
           ))}
         </div>
         {request.status !== "closed" && request.status !== "cancelled" && <form action={sendIdpStaffMessage} className="mk-idp-form">
-          <input type="hidden" name="messageKey" value={randomUUID()} />
+          <input type="hidden" name="messageKey" value={messageKey} />
           <input type="hidden" name="requestId" value={request.id} />
           <label><span>Message</span><textarea name="body" rows={4} required maxLength={10000} placeholder="Écris une réponse ou une note de travail..." /></label>
           <label><span>Visibilité</span><select name="visibility" defaultValue="client"><option value="client">Visible par le client</option><option value="internal">Note interne à l'équipe</option></select></label>
