@@ -97,14 +97,14 @@ create or replace function public.idp_mark_client_anonymized()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if old.client_user_id is not null and new.client_user_id is null then
     new.client_anonymized_at := coalesce(new.client_anonymized_at, now());
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists idp_requests_mark_client_anonymized on public.idp_requests;
 create trigger idp_requests_mark_client_anonymized
@@ -140,16 +140,16 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select public.is_merkora_staff_user(auth.uid());
-$;
+$$;
 
 create or replace function public.idp_list_staff()
 returns table(user_id uuid, display_name text, role text)
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is null or not public.is_merkora_admin() then
     raise exception 'Réservé à l’administrateur.' using errcode = '42501';
@@ -180,7 +180,7 @@ begin
     )
   order by 2, 3;
 end;
-$;
+$$;
 
 alter table public.idp_requests enable row level security;
 alter table public.idp_messages enable row level security;
