@@ -33,8 +33,12 @@ describe("GDJ invoice checkout SQL contract", () => {
     const acceptance = functionBody("pctd_accept_quote_and_create_invoice");
     expect(acceptance).toContain("v_version.published_at is null");
     expect(acceptance).toContain("v_quote ->> 'customerCanAccept'");
+    expect(acceptance).toContain("from public.client_quotes q");
+    expect(acceptance).toContain("for update");
     expect(acceptance).toContain("v_total_gdj <> v_total_xof * 4");
     expect(acceptance).toContain("insert into public.client_invoices");
+    const adminInvoice = functionBody("pctd_create_invoice_from_accepted_quote");
+    expect(adminInvoice).toContain("Le PCTD n’a pas autorisé la facturation");
   });
 
   it("makes quote versions and client decisions append-only", () => {
@@ -86,6 +90,8 @@ describe("GDJ invoice checkout SQL contract", () => {
     expect(save).toContain("insert into public.pctd_quote_evaluations");
     expect(publish).toContain("customerCanAccept");
     expect(publish).toContain("v_latest + 1");
+    expect(publish).toContain("from public.client_quotes q");
+    expect(publish).toContain("for update");
     expect(publish).toContain("insert into public.client_quote_versions");
   });
 });
