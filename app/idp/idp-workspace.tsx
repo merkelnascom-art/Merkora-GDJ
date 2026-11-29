@@ -1,5 +1,6 @@
-import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 "use client";
+
+import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
