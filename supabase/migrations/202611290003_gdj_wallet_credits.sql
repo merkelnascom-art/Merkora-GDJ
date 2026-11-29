@@ -34,6 +34,7 @@ alter table public.gdj_wallet_ledger
   add constraint gdj_wallet_ledger_credit_shape check (
     (entry_kind = 'credit'
       and credit_id is not null
+      and credit_source is not null
       and credit_source in ('welcome', 'purchased', 'promotional', 'subscription', 'referral', 'admin_adjustment'))
     or
     (entry_kind <> 'credit' and credit_id is null and credit_source is null)
