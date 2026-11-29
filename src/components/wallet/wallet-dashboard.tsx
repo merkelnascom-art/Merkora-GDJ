@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { confirmPendingWalletTransfer, readPendingWalletTransfer, savePendingWalletTransfer, type PendingWalletTransfer, type WalletTransferStorage } from "../../lib/merkora-core/pending-wallet-transfer";
+import { clearPendingWalletTransfer, confirmPendingWalletTransfer, readPendingWalletTransfer, savePendingWalletTransfer, type PendingWalletTransfer, type WalletTransferStorage } from "../../lib/merkora-core/pending-wallet-transfer";
 
 type WalletEntry = {
   id: string;
@@ -265,7 +265,7 @@ export function WalletDashboard() {
     const storage = getTransferStorage();
     if (storage && pendingTransfer) {
       // Prepared operations have not been sent, so replacing their key is safe.
-      storage.removeItem("merkora:wallet:pending-transfer:v1");
+      clearPendingWalletTransfer(storage, pendingTransfer.idempotencyKey);
     }
     setPendingTransfer(null);
     setRecipient(null);
