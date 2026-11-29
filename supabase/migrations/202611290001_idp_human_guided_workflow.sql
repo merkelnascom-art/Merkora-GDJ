@@ -537,6 +537,9 @@ begin
   if jsonb_typeof(p_payload) <> 'object' then
     raise exception 'Le dossier doit être un objet JSON.';
   end if;
+  if octet_length(p_payload::text) > 1048576 then
+    raise exception 'Le dossier dépasse la taille maximale autorisée.';
+  end if;
   if nullif(btrim(p_change_summary), '') is null or char_length(btrim(p_change_summary)) > 2000 then
     raise exception 'Le résumé des changements est obligatoire.';
   end if;
@@ -611,6 +614,9 @@ begin
   end if;
   if p_decision not in ('approved','changes_requested','deferred') then
     raise exception 'Décision de validation invalide.';
+  end if;
+  if p_comment is not null and char_length(btrim(p_comment)) > 2000 then
+    raise exception 'Le commentaire ne peut pas dépasser 2 000 caractères.';
   end if;
 
   v_new_status := case p_decision
