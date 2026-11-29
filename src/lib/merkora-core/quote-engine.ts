@@ -160,8 +160,8 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         itemId: item.id,
         label: item.label,
         domainId: item.domainId,
-        commercialRole: item.commercialRole,
         moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity: 0,
         unitPriceXof: 0,
         multiplier: 1,
@@ -180,6 +180,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         label: item.label,
         domainId: item.domainId,
         moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity: 0,
         unitPriceXof: 0,
         multiplier: 1,
@@ -226,6 +227,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         label: item.label,
         domainId: item.domainId,
         moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity: 1,
         unitPriceXof: 0,
         multiplier: 1,
@@ -243,6 +245,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         label: item.label,
         domainId: item.domainId,
         moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity: item.quantity ?? 1,
         unitPriceXof: 0,
         multiplier: 1,
@@ -258,6 +261,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       reviewReasons.push(review(item, "missing_tariff", "Aucun tarif administré ne correspond à cette prestation."));
       lines.push({
         itemId: item.id, label: item.label, domainId: item.domainId, moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity: item.quantity ?? 1, unitPriceXof: 0, multiplier: 1, amountXof: 0,
         status: "requires_review", reason: "Tarif non configuré.", tariffRuleId: item.tariffRuleId,
       });
@@ -267,6 +271,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       reviewReasons.push(review(item, "ambiguous_tariff", "Plusieurs règles tarifaires portent le même identifiant."));
       lines.push({
         itemId: item.id, label: item.label, domainId: item.domainId, moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity: item.quantity ?? 1, unitPriceXof: 0, multiplier: 1, amountXof: 0,
         status: "requires_review", reason: "Règle tarifaire ambiguë.", tariffRuleId: item.tariffRuleId,
       });
@@ -280,6 +285,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       reviewReasons.push(review(item, "tariff_scope_mismatch", "La règle tarifaire ne correspond pas au domaine ou au module sélectionné."));
       lines.push({
         itemId: item.id, label: item.label, domainId: item.domainId, moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity: item.quantity ?? 1, unitPriceXof: 0, multiplier: 1, amountXof: 0,
         status: "requires_review", reason: "Périmètre du tarif incompatible.", tariffRuleId: rule.id,
       });
@@ -291,6 +297,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       reviewReasons.push(review(item, "invalid_quantity", "La quantité doit être un nombre entier positif."));
       lines.push({
         itemId: item.id, label: item.label, domainId: item.domainId, moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity: 0, unitPriceXof: 0, multiplier: 1, amountXof: 0,
         status: "requires_review", reason: "Quantité à vérifier.", tariffRuleId: rule.id,
       });
