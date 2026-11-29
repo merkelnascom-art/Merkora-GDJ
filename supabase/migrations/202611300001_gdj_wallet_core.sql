@@ -141,6 +141,58 @@ select u.id
 from auth.users u
 on conflict (user_id) do nothing;
 
+-- A sender can verify only the recipient's public MerKora display name and wallet number.
+create or replace function public.gdj_lookup_wallet_recipient(
+  p_wallet_number text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_account public.gdj_wallet_accounts%rowtype;
+  v_display_name text;
+  v_requester uuid := auth.uid();
+begin
+  if v_requester is null then
+    raise exception 'Authentification requise.' using errcode = '42501';
+  end if;
+  if p_wallet_number is null or char_length(btrim(p_wallet_number)) < 8 then
+    raise exception 'Le numéro du portefeuille est invalide.';
+  end if;
+
+  select * into v_account
+  from public.gdj_wallet_accounts
+  where wallet_number = upper(btrim(p_wallet_number))
+    and status = 'active';
+
+  if not found then
+    raise exception 'Portefeuille destinataire introuvable ou indisponible.';
+  end if;
+  if v_account.user_id = v_requester then
+    raise exception 'Vous ne pouvez pas vous transférer des GDJ à vous-même.';
+  end if;
+
+  select nullif(btrim(p.display_name), '')
+  into v_display_name
+  from public.user_profiles p
+  where p.user_id = v_account.user_id;
+
+  if v_display_name is null then
+    raise exception 'Le destinataire doit renseigner son nom de profil avant de recevoir un transfert.';
+  end if;
+
+  return jsonb_build_object(
+    'wallet_number', v_account.wallet_number,
+    'display_name', v_display_name
+  );
+end;
+$;
+
+revoke all on function public.gdj_lookup_wallet_recipient(text) from public, anon;
+grant execute on function public.gdj_lookup_wallet_recipient(text) to authenticated;
+
 -- Transfer is the first client-facing wallet mutation. Both ledger legs and the
 -- transfer record are committed in one database transaction.
 create or replace function public.gdj_transfer_gdj(
