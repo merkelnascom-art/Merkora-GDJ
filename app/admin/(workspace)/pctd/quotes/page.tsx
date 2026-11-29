@@ -50,7 +50,8 @@ Connexion à Supabase indisponible.</main>;
           <p style={{ margin: 0, color: "#70848b", fontSize: 13 }}>Le moteur calcule les montants à partir des tarifs actifs. Les devis provisoires ne peuvent pas être publiés.</p>
         </header>
         {error && <p role="alert" style={{ padding: 12, borderRadius: 9, background: "#fff0ed", color: "#a33a2b", fontSize: 12 }}>Lecture des demandes impossible : {error.message}</p>}
-        {tariffError && <p role="alert" style={{ padding: 12, borderRadius: 9, background: "#fff0ed", color: "#a33a2b", fontSize: 12 }}>Lecture du catalogue tarifaire impossible : {tariffError.message}</p>}\n        <PctdQuoteComposer requests={requests} tariffs={tariffs} />
+        {tariffError && <p role="alert" style={{ padding: 12, borderRadius: 9, background: "#fff0ed", color: "#a33a2b", fontSize: 12 }}>Lecture du catalogue tarifaire impossible : {tariffError.message}</p>}
+        <PctdQuoteComposer requests={requests} tariffs={tariffs} />
       </div>
     </main>
   );
