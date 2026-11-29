@@ -16,7 +16,7 @@ create table if not exists public.idp_requests (
   assigned_admin uuid references auth.users(id) on delete set null,
   admin_notes text,
   submitted_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 create index if not exists idp_requests_client_created_idx
