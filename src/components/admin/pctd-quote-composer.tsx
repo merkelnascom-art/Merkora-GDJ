@@ -29,26 +29,11 @@ type QuoteResult = {
   };
 };
 
-const example = [
-  {
-    id: "admin-dashboard",
-    billingKey: "admin-dashboard",
-    label: "Tableau de bord administrateur",
-    domainId: "education",
-    capabilityId: "admin-dashboard",
-    moduleId: "admin-dashboard",
-    billingTreatment: "billable",
-    commercialRole: "module",
-    tariffRuleId: "tariff-admin-dashboard",
-    quantity: 1,
-    complexity: "standard"
-  }
-];
+const emptyScope: unknown[] = [];
 
 const money = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
 
 export function PctdQuoteComposer({ requests }: { requests: RequestRow[] }) {
-  const [selected, setSelected] = useState("");
   const [journeys, setJourneys] = useState<Record<string, string>>({});
   const [modes, setModes] = useState<Record<string, string>>({});
   const [scopes, setScopes] = useState<Record<string, string>>({});
@@ -59,7 +44,7 @@ export function PctdQuoteComposer({ requests }: { requests: RequestRow[] }) {
 
   function initialScope(request: RequestRow) {
     const payload = request.payload ?? {};
-    const scope = Array.isArray(payload.pctdScopeItems) ? payload.pctdScopeItems : example;
+    const scope = Array.isArray(payload.pctdScopeItems) ? payload.pctdScopeItems : emptyScope;
     return JSON.stringify(scope, null, 2);
   }
 
@@ -155,6 +140,7 @@ export function PctdQuoteComposer({ requests }: { requests: RequestRow[] }) {
               <textarea rows={10} spellCheck={false} value={scopes[request.id] ?? initialScope(request)} onChange={e => setScopes(v => ({ ...v, [request.id]: e.target.value }))} style={{ ...inputStyle, fontFamily: "monospace", resize: "vertical" }} />
             </label>
             <p style={{ color: "#70848b", fontSize: 10, lineHeight: 1.6 }}>Chaque ligne identifie une capacité, son domaine, son module, son traitement commercial et la clé du tarif administré. Le navigateur ne transmet aucun prix : le PCTD récupère les tarifs actifs côté serveur. Le périmètre doit être relu et adapté au dossier réel avant calcul.</p>
+            {!(request.payload?.pctdScopeItems && Array.isArray(request.payload.pctdScopeItems)) && <p style={{ color: "#8a5b1b", fontSize: 11 }}>Aucun périmètre PCTD structuré n’est encore associé à cette demande. Ajoute les lignes réelles du projet avant de calculer le devis ; aucun tarif d’exemple ne sera proposé automatiquement.</p>}
             <button type="button" disabled={busy === request.id || isPublished} onClick={() => void calculate(request)} style={primaryButton}>{busy === request.id ? "Calcul en cours…" : "Calculer avec le PCTD"}</button>
 
             {quote && <div style={{ marginTop: 16, padding: 14, borderRadius: 12, background: "#f5f8f8", border: "1px solid #e1e9e9" }}>
