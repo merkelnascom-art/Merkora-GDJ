@@ -43,9 +43,22 @@ begin
     raise exception 'GDJ transfer RPC grants are incorrect.';
   end if;
 
+  if not has_function_privilege('authenticated', 'public.gdj_get_wallet_summary()', 'EXECUTE')
+    or has_function_privilege('anon', 'public.gdj_get_wallet_summary()', 'EXECUTE') then
+    raise exception 'GDJ wallet summary RPC grants are incorrect.';
+  end if;
+
   if not has_function_privilege('authenticated', 'public.gdj_lookup_wallet_recipient(text)', 'EXECUTE')
     or has_function_privilege('anon', 'public.gdj_lookup_wallet_recipient(text)', 'EXECUTE') then
     raise exception 'GDJ recipient lookup RPC grants are incorrect.';
+  end if;
+
+  select p.prosecdef into v_definer
+  from pg_proc p
+  where p.oid = 'public.gdj_get_wallet_summary()'::regprocedure;
+
+  if v_definer is distinct from true then
+    raise exception 'GDJ wallet summary RPC must use SECURITY DEFINER.';
   end if;
 
   select p.prosecdef into v_definer
