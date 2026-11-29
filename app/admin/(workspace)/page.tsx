@@ -5,6 +5,7 @@ import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 const navigation = [
   { label: "Vue d'ensemble", href: "/admin", icon: "▦", active: true },
   { label: "Demandes clients", href: "#demandes", icon: "▤", disabled: true },
+  { label: "Demandes IDP", href: "/admin/idp", icon: "◎" },
   { label: "Parcours & dossiers", href: "#parcours", icon: "◇", disabled: true },
   { label: "Tarification & devis", href: "/admin/pctd", icon: "₣", badge: "Actif" },
   { label: "Réalisation", href: "#realisation", icon: "⌁", disabled: true },
@@ -33,8 +34,18 @@ const modules = [
     detail: "3 parcours indépendants",
   },
   {
-    id: "pctd",
+    id: "idp",
     number: "03",
+    title: "IDP — Accompagnement humain",
+    description: "Recevoir les demandes, affecter un conseiller, échanger avec le client et publier des versions de dossier à valider.",
+    status: "En préparation",
+    tone: "muted",
+    icon: "◎",
+    detail: "Demandes · conseillers · versions · validations",
+  },
+  {
+    id: "pctd",
+    number: "04",
     title: "PCTD — Tarification & devis",
     description: "Définir les tarifs en FCFA, contrôler les règles et préparer des estimations cohérentes pour chaque projet.",
     status: "Prochaine priorité",
@@ -45,7 +56,7 @@ const modules = [
   },
   {
     id: "realisation",
-    number: "04",
+    number: "05",
     title: "Réalisation & livraisons",
     description: "Organiser le suivi des projets validés, les étapes de production, les contrôles et les livraisons.",
     status: "À construire",
@@ -120,7 +131,7 @@ export default async function AdminWorkspacePage() {
                 <p style={{ margin: 0, color: "#258267", fontSize: 10, fontWeight: 800, letterSpacing: "1.5px" }}>ORGANISATION DE LA PLATEFORME</p>
                 <h2 style={{ margin: "6px 0 0", color: "#173b48", fontSize: 20 }}>Modules d'administration</h2>
               </div>
-              <span style={{ color: "#73878d", fontSize: 11 }}>Vue structurée · 4 pôles</span>
+              <span style={{ color: "#73878d", fontSize: 11 }}>Vue structurée · 5 pôles</span>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 285px), 1fr))", gap: 16 }}>
@@ -137,7 +148,7 @@ export default async function AdminWorkspacePage() {
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: item.tone === "success" ? "#18734f" : item.tone === "priority" ? "#176b58" : "#74868c", fontSize: 10, fontWeight: 800 }}>
                       <span style={{ width: 6, height: 6, borderRadius: "50%", background: item.tone === "success" ? "#25966b" : item.tone === "priority" ? "#1b9672" : "#aab8bc" }} />{item.status}
                     </span>
-                    {item.id === "pctd" ? <Link href="/admin/pctd" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LE PCTD →</Link> : item.id === "parcours" ? <span style={{ color: "#18734f", fontSize: 10, fontWeight: 700 }}>STRUCTURE POSÉE</span> : <span style={{ color: "#89999e", fontSize: 10 }}>NON ACTIVÉ</span>}
+                    {item.id === "pctd" ? <Link href="/admin/pctd" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LE PCTD →</Link> : item.id === "idp" ? <Link href="/admin/idp" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LES DEMANDES IDP →</Link> : item.id === "parcours" ? <span style={{ color: "#18734f", fontSize: 10, fontWeight: 700 }}>STRUCTURE POSÉE</span> : <span style={{ color: "#89999e", fontSize: 10 }}>NON ACTIVÉ</span>}
                   </div>
                 </article>
               ))}
