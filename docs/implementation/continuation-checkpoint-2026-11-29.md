@@ -125,3 +125,16 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - Le raccordement complet reste à faire : acceptation du devis et génération automatique de facture dans une seule transaction, conversion du brouillon SQL en migration CLI, raccordement de l'outbox au worker/factory existant, puis vérification CI et tests locaux gratuits. Aucun paiement GDJ de facture n'est actif en production à ce stade.
 - CI sur le commit `b70e450312e99595b76081aca63ed16164936def` : Verify MerKora réussi et Quality checks réussi. Les modifications ultérieures du helper de précision, de l'API et du lien de recharge doivent recevoir leur propre run complet.
 - Aucun merge, aucun déploiement, aucune modification de `main`, aucune migration ou donnée Supabase réelle modifiée.
+
+
+### Mise à jour après raccordement client devis/factures — 18:25 UTC
+
+- Page client `/account/quotes` et API de lecture des versions publiées ajoutées. L'acceptation appelle `pctd_accept_quote_and_create_invoice`, conçu pour enregistrer l'accord et créer la facture dans une seule transaction.
+- Page client `/account/invoices` et API de paiement ajoutées. Le montant n'est jamais accepté depuis le navigateur : l'API transmet uniquement l'identifiant de facture et une clé d'idempotence au RPC `gdj_pay_client_invoice`.
+- La vue facture affiche le total en GDJ, l'équivalent FCFA, le solde disponible, le reçu et le statut de transmission à la Fabrique. En cas de solde insuffisant, elle affiche le complément à recharger et renvoie vers le portefeuille.
+- Le minimum de recharge de 250 FCFA est appliqué au calcul du complément ; le surplus de GDJ reste dans le portefeuille. La précision de 0,5 GDJ du ledger est supportée.
+- Le brouillon SQL inclut maintenant l'acceptation exacte d'une version de devis, la création de facture, le débit idempotent, le reçu unique et une outbox de handoff durable.
+- La page de composition/publication des devis côté administrateur et le mapping automatique du dossier DRT/IDP vers les lignes PCTD ne sont pas encore raccordés. Les recharges Celtiis/MTN restent soumises à validation manuelle tant qu'aucune confirmation fournisseur fiable n'est intégrée.
+- L'outbox enregistre l'événement de paiement mais n'est pas encore connectée au worker de la Fabrique. Le lancement automatique réel attend le raccordement du worker et la vérification des validations, du consentement et du dossier de construction.
+- CI sur le commit code `80a2d3074b8ab3fcc70dc8ea5a80a9b147d6185b` : **Verify MerKora run 46295057457 réussi** et **Quality checks run 46295057455 réussi** (audit dépendances, TypeScript, tests unitaires et build production).
+- Le contrat SQL reste un brouillon documentaire, pas une migration exécutable. Aucune migration n'a été appliquée à Supabase réel ; aucune branche Supabase payante, aucun merge, aucun déploiement et aucune modification de `main`.
