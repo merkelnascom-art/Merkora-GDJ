@@ -15,7 +15,7 @@ export async function GET() {
     return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
   }
 
-  const [invoiceResult, walletResult, paymentResult] = await Promise.all([
+  const [invoiceResult, walletResult, paymentResult, handoffResult] = await Promise.all([
     supabase.from("client_invoices")
       .select("id,invoice_number,description,currency,total_amount,due_date,created_at,gdj_payment_enabled,payment_status,paid_at")
       .eq("client_user_id", user.id)
@@ -23,13 +23,18 @@ export async function GET() {
       .limit(100),
     supabase.rpc("gdj_get_wallet_summary"),
     supabase.from("gdj_invoice_payments")
-      .select("id,invoice_id,payment_reference,amount_gdj,amount_xof,status,created_at,factory_handoff_status,factory_job_id")
+      .select("id,invoice_id,payment_reference,amount_gdj,amount_xof,status,created_at")
+      .eq("client_user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(200),
+    supabase.from("gdj_factory_handoff_outbox")
+      .select("invoice_payment_id,status,factory_job_id")
       .eq("client_user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(200),
   ]);
 
-  if (invoiceResult.error || walletResult.error || paymentResult.error) {
+  if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error) {
     return NextResponse.json({
       error: "La facturation GDJ n'est pas encore activée sur cette base. Les migrations de facturation doivent d'abord être validées et appliquées.",
     }, { status: 503 });
@@ -41,9 +46,19 @@ export async function GET() {
   }
 
   const payments = Array.isArray(paymentResult.data) ? paymentResult.data : [];
-  const paymentByInvoice = new Map<string, (typeof payments)[number]>();
+  const handoffs = Array.isArray(handoffResult.data) ? handoffResult.data : [];
+  const handoffByPayment = new Map<string, (typeof handoffs)[number]>();
+  for (const handoff of handoffs) handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
+  const paymentByInvoice = new Map<string, (typeof payments)[number] & { factory_handoff_status: string | null; factory_job_id: string | null }>();
   for (const payment of payments) {
-    if (!paymentByInvoice.has(String(payment.invoice_id))) paymentByInvoice.set(String(payment.invoice_id), payment);
+    if (!paymentByInvoice.has(String(payment.invoice_id))) {
+      const handoff = handoffByPayment.get(String(payment.id));
+      paymentByInvoice.set(String(payment.invoice_id), {
+        ...payment,
+        factory_handoff_status: handoff ? String(handoff.status) : null,
+        factory_job_id: handoff && typeof handoff.factory_job_id === "string" ? handoff.factory_job_id : null,
+      });
+    }
   }
 
   const invoices = (invoiceResult.data ?? []).map((invoice) => {
