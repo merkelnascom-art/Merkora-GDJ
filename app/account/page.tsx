@@ -1,3 +1,4 @@
+import { WalletBalanceBadge } from "@/components/wallet/wallet-balance-badge";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthenticatedContext } from "@/lib/supabase/auth-context";
@@ -24,7 +25,7 @@ export default async function AccountPage() {
 
   return (
     <main className="mk-v2-page" style={{ minHeight: "100vh", padding: "2rem", color: "#f8f5ff" }}>
-      <header className="mk-header"><Link className="mk-brand" href="/"><span className="mk-brand-mark">M</span><span><strong>MerKora</strong><small>ESPACE PERSONNEL</small></span></Link><Link className="mk-back-link" href="/">Accueil</Link></header>
+      <header className="mk-header"><Link className="mk-brand" href="/"><span className="mk-brand-mark">M</span><span><strong>MerKora</strong><small>ESPACE PERSONNEL</small></span></Link><WalletBalanceBadge /><Link className="mk-back-link" href="/">Accueil</Link></header>
       <section style={{ maxWidth: 760, margin: "4rem auto", padding: "2rem", border: "1px solid rgba(220,190,130,.28)", borderRadius: 24, background: "rgba(12,17,38,.8)" }}>
         <span className="mk-eyebrow"><span /> COMPTE SÉCURISÉ</span>
         <h1 style={{ fontSize: "clamp(2rem,5vw,3.4rem)" }}>Bienvenue dans ton espace.</h1>
