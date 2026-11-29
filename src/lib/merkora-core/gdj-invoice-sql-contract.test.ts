@@ -20,7 +20,7 @@ function functionBody(name: string): string {
 
 describe("GDJ invoice checkout SQL contract", () => {
   it("ships the reviewed checkout SQL as the matching numbered migration", () => {
-    const executableSql = (sql: string) => sql.split(/\\r?\\n/).filter(line => !line.trim().startsWith("--")).join("\\n").trim();
+    const executableSql = (sql: string) => sql.split(/\r?\n/).filter(line => !line.trim().startsWith("--")).join("\n").trim();
     expect(executableSql(migrationSql)).toBe(executableSql(checkoutSql));
     expect(migrationSql).toContain("has NOT been applied to the connected project");
   });
