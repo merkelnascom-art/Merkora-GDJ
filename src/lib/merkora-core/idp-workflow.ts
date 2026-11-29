@@ -31,7 +31,7 @@ const ALLOWED_TRANSITIONS: Readonly<Record<IdpRequestStatus, readonly IdpRequest
   submitted: ["triage", "cancelled"],
   triage: ["in_progress", "cancelled"],
   assigned: ["in_progress", "waiting_client", "cancelled"],
-  in_progress: ["waiting_client", "ready_for_validation", "cancelled"],
+  in_progress: ["waiting_client", "cancelled"],
   waiting_client: ["in_progress", "cancelled"],
   ready_for_validation: ["validated", "changes_requested", "waiting_client"],
   changes_requested: ["in_progress"],
