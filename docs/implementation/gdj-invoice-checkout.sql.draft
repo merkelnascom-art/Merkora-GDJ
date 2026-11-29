@@ -159,6 +159,115 @@ $$;
 revoke all on function public.pctd_create_invoice_from_accepted_quote(uuid, date, text) from public, anon;
 grant execute on function public.pctd_create_invoice_from_accepted_quote(uuid, date, text) to authenticated;
 
+-- Client acceptance and invoice creation are one transaction. The accepted
+-- version is immutable; an existing accepted decision is replay-safe.
+create or replace function public.pctd_accept_quote_and_create_invoice(
+  p_quote_version_id uuid,
+  p_message text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user_id uuid := auth.uid();
+  v_version public.client_quote_versions%rowtype;
+  v_decision public.client_quote_decisions%rowtype;
+  v_invoice public.client_invoices%rowtype;
+  v_quote jsonb;
+  v_total_xof bigint;
+  v_total_gdj bigint;
+  v_invoice_number text;
+begin
+  if v_user_id is null then
+    raise exception 'Authentification requise.' using errcode = '42501';
+  end if;
+  if p_quote_version_id is null or char_length(coalesce(p_message, '')) > 2000 then
+    raise exception 'Version de devis ou commentaire invalide.';
+  end if;
+
+  select * into v_version
+  from public.client_quote_versions
+  where id = p_quote_version_id and client_user_id = v_user_id
+  for update;
+  if not found or v_version.published_at is null or v_version.valid_until < current_date then
+    raise exception 'Ce devis est introuvable, non publié ou expiré.';
+  end if;
+  if exists (
+    select 1 from public.client_quote_versions newer
+    where newer.quote_id = v_version.quote_id
+      and newer.client_user_id = v_user_id
+      and newer.published_at is not null
+      and newer.version_number > v_version.version_number
+  ) then
+    raise exception 'Une version plus récente du devis est disponible.';
+  end if;
+
+  select * into v_decision
+  from public.client_quote_decisions
+  where quote_version_id = v_version.id and client_user_id = v_user_id
+  limit 1;
+  if found and v_decision.decision <> 'accepted' then
+    raise exception 'Une réponse existe déjà pour cette version. Attendez une nouvelle version du devis.';
+  end if;
+
+  select * into v_invoice
+  from public.client_invoices
+  where quote_version_id = v_version.id;
+  if found then
+    return jsonb_build_object('status', 'already_created', 'invoice_id', v_invoice.id,
+      'invoice_number', v_invoice.invoice_number, 'total_xof', v_invoice.total_amount,
+      'total_gdj', v_invoice.total_amount * 4, 'payment_status', v_invoice.payment_status);
+  end if;
+
+  v_quote := coalesce(v_version.snapshot -> 'quote', v_version.snapshot);
+  if coalesce((v_quote ->> 'customerCanAccept')::boolean, false) is not true then
+    raise exception 'Le PCTD n’a pas autorisé l’acceptation de cette proposition.';
+  end if;
+  v_total_xof := nullif(v_quote ->> 'customerTotalXof', '')::bigint;
+  v_total_gdj := nullif(v_quote ->> 'customerTotalGdj', '')::bigint;
+  if v_total_xof is null or v_total_gdj is null
+    or v_total_xof <= 0 or v_total_gdj <> v_total_xof * 4
+    or v_version.total_amount <> v_total_xof then
+    raise exception 'Le total FCFA/GDJ du snapshot PCTD est incohérent.';
+  end if;
+
+  if not found then
+    insert into public.client_quote_decisions (
+      quote_version_id, client_user_id, decision, message
+    ) values (
+      v_version.id, v_user_id, 'accepted', coalesce(p_message, '')
+    );
+  end if;
+
+  v_invoice_number := 'MK-' || to_char(now(), 'YYYYMMDD') || '-' ||
+    lpad(nextval('public.gdj_invoice_number_seq')::text, 6, '0');
+
+  insert into public.client_invoices (
+    quote_version_id, client_user_id, invoice_number, description,
+    currency, total_amount, due_date, created_by,
+    gdj_payment_enabled, payment_status
+  ) values (
+    v_version.id, v_user_id, v_invoice_number, 'Projet MerKora',
+    'XOF', v_total_xof, current_date + 15, v_user_id, true, 'unpaid'
+  ) returning * into v_invoice;
+
+  return jsonb_build_object(
+    'status', 'invoice_created',
+    'decision', 'accepted',
+    'invoice_id', v_invoice.id,
+    'invoice_number', v_invoice.invoice_number,
+    'total_xof', v_total_xof,
+    'total_gdj', v_total_gdj,
+    'payment_status', 'unpaid'
+  );
+end;
+$;
+
+revoke all on function public.pctd_accept_quote_and_create_invoice(uuid, text) from public, anon;
+grant execute on function public.pctd_accept_quote_and_create_invoice(uuid, text) to authenticated;
+
 create or replace function public.gdj_pay_client_invoice(
   p_invoice_id uuid,
   p_operation_id uuid
