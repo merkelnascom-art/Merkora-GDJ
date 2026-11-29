@@ -21,6 +21,7 @@ const navigation = [
   { label: "Mes devis", href: "/account/quotes", icon: "▧" },
   { label: "Mes factures", href: "/account/invoices", icon: "▤" },
   { label: "Portefeuille GDJ", href: "/account/wallet", icon: "◉" },
+  { label: "Mon organisation", href: "/account/organization", icon: "▥" },
   { label: "Abonnement", href: "/subscriptions", icon: "◇" },
 ];
 
@@ -29,12 +30,14 @@ const workspaces = [
   { title: "Concevoir une solution", description: "Explique ton idée avec tes propres mots. Le parcours adapte ses questions à ton besoin.", href: "/conversation", action: "Commencer un diagnostic", icon: "✳", tone: "green" },
   { title: "Catalogue de solutions", description: "Découvre les offres disponibles et configure une solution selon le périmètre proposé.", href: "/catalogue", action: "Explorer le catalogue", icon: "▤", tone: "navy" },
   { title: "Accompagnement humain", description: "Présente ta situation et demande l'accompagnement d'un membre de l'équipe MerKora.", href: "/idp", action: "Demander un accompagnement", icon: "◎", tone: "sky" },
+  { title: "Espace Organisation", description: "Gère les espaces, départements, équipes et projets de ton organisation selon tes permissions.", href: "/account/organization", action: "Ouvrir mon organisation", icon: "▥", tone: "navy" },
 ];
 
 const finances = [
   { title: "Devis", description: "Consulte les propositions tarifaires publiées et prends ta décision.", href: "/account/quotes", icon: "▧" },
   { title: "Factures", description: "Retrouve tes factures, leur état et les possibilités de règlement.", href: "/account/invoices", icon: "▤" },
   { title: "Portefeuille GDJ", description: "Consulte ton solde, tes opérations et tes demandes de recharge.", href: "/account/wallet", icon: "◉" },
+  { title: "Abonnement", description: "Consulte ton offre, ses avantages et ses limites.", href: "/subscriptions", icon: "◇" },
 ];
 
 export const dynamic = "force-dynamic";
