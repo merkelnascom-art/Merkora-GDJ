@@ -40,7 +40,7 @@ Le numéro généré utilise actuellement un identifiant opaque préfixé `GDJ-`
 La migration complémentaire `202611290003_gdj_wallet_credits.sql` ajoute un registre des crédits entrants avec une origine explicite : bienvenue, recharge achetée, promotion, abonnement, parrainage ou ajustement administrateur.
 
 - Chaque crédit possède une clé idempotente unique.
-- Le motif est obligatoire et une recharge achetée doit porter une référence de paiement vérifié.
+- Le motif est obligatoire. Le bonus de bienvenue est limité à 2 000 GDJ une seule fois par portefeuille. Une recharge achetée doit être d'au moins 1 000 GDJ, respecter 4 GDJ par FCFA et porter une référence de paiement unique vérifiée. Un crédit d'abonnement exige une référence d'événement unique.
 - L'écriture de crédit et l'écriture correspondante du ledger sont créées dans la même transaction.
 - Seul l'administrateur MerKora authentifié ou le service backend peut créer un crédit.
 - Le client ne peut que consulter ses crédits et son ledger.
