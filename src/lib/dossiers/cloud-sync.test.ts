@@ -40,7 +40,7 @@ describe("Dossier cloud synchronization", () => {
   });
 
   it("updates with optimistic concurrency and the actual local version", async () => {
-    const local = { ...dossier, syncedVersion: 1 };
+    const local = { ...dossier, journey: "idp" as const, syncedVersion: 1 };
     const fetcher = vi.fn<DossierFetch>().mockResolvedValue(jsonResponse({
       dossier: { id: local.id, version: 3 },
     }));
@@ -52,6 +52,7 @@ describe("Dossier cloud synchronization", () => {
     expect(init?.method).toBe("PATCH");
     expect(JSON.parse(String(init?.body))).toMatchObject({
       id: local.id,
+      journey: "idp",
       expectedVersion: 1,
       version: 3,
     });
