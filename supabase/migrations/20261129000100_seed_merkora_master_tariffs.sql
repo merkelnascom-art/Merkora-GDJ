@@ -2,7 +2,7 @@
 -- Additive and idempotent: never deletes or overwrites administrator-maintained rules.
 -- Capability IDs are unique tariff codes; PCTD composer sets this code and the matching domain.
 -- Provider API/SMS/WhatsApp/email/maps consumption rows are internal-only and intentionally excluded.
--- Client quote prices are the approved MerKora tariff; third-party operating costs are not passed through.
+-- All prices below are reconstructed accessible MerKora tariffs, not unverified legacy quotations.
 insert into public.pctd_tariff_rules
   (rule_key,label,description,capability_id,domain_ids,module_ids,billing_mode,unit_price_xof,unit_label,complexity_multipliers,status,version)
 values
@@ -205,15 +205,5 @@ values
 ('COM-009','Gestion de fournisseurs','Commerce · Fournisseurs · tarif MerKora accessible','COM-009',ARRAY['commerce'],NULL,'fixed',25000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
 ('COM-010','Gestion de promotions et coupons','Commerce · Promotions · tarif MerKora accessible','COM-010',ARRAY['commerce'],NULL,'fixed',15000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
 ('LOG-011','Maintenance de flotte','Transport & logistique · Parc · tarif MerKora accessible','LOG-011',ARRAY['transport-logistique'],NULL,'fixed',30000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('LOG-012','Planification d’entretien','Transport & logistique · Entretien · tarif MerKora accessible','LOG-012',ARRAY['transport-logistique'],NULL,'fixed',20000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-WEB-001','Site professionnel','Web & présence · Sites web · référence récupérée 50000–100000 FCFA','HST-WEB-001',ARRAY['web-presence'],NULL,'fixed',50000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-WEB-002','Blog / média','Web & présence · Contenus · référence récupérée 40000–90000 FCFA','HST-WEB-002',ARRAY['web-presence'],NULL,'fixed',40000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-WEB-003','Site catalogue','Web & présence · Catalogue · référence récupérée 40000–90000 FCFA','HST-WEB-003',ARRAY['web-presence'],NULL,'fixed',40000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-WEB-004','E-commerce','Web & présence · Commerce · référence récupérée 60000–200000 FCFA','HST-WEB-004',ARRAY['web-presence'],NULL,'fixed',60000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-WEB-005','Réservation','Web & présence · Réservation · référence récupérée 30000–80000 FCFA','HST-WEB-005',ARRAY['web-presence'],NULL,'fixed',30000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-WEB-006','Annuaire professionnel','Web & présence · Annuaire · référence récupérée 80000–200000 FCFA','HST-WEB-006',ARRAY['web-presence'],NULL,'fixed',80000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-WEB-007','Portail','Web & présence · Portails · référence récupérée 50000–100000 FCFA','HST-WEB-007',ARRAY['web-presence'],NULL,'fixed',50000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-APP-001','Application web professionnelle','Applications · Applications web · référence récupérée 150000–400000 FCFA','HST-APP-001',ARRAY['applications'],NULL,'fixed',150000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-APP-002','Application mobile simple','Applications · Applications mobiles · référence récupérée 50000–100000 FCFA','HST-APP-002',ARRAY['applications'],NULL,'fixed',50000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1),
-('HST-REA-001','Plateforme de gestion immobilière','Immobilier · Gestion immobilière · référence récupérée 200000–700000 FCFA','HST-REA-001',ARRAY['immobilier'],NULL,'fixed',200000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1)
+('LOG-012','Planification d’entretien','Transport & logistique · Entretien · tarif MerKora accessible','LOG-012',ARRAY['transport-logistique'],NULL,'fixed',20000,'projet','{"simple":0.8,"standard":1,"complex":1.35,"very_complex":1.75}'::jsonb,'active',1)
 on conflict (rule_key) do nothing;
