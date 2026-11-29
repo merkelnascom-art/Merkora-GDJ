@@ -147,7 +147,13 @@ alter table public.organization_workspaces enable row level security;
 alter table public.organization_project_links enable row level security;
 alter table public.organization_audit_events enable row level security;
 
-revoke all on public.organizations, public.organization_memberships, public.organization_departments, public.organization_workspaces, public.organization_project_links, public.organization_audit_events from anon, authenticated;\ngrant select, insert, update on public.organizations to authenticated;\ngrant select, insert, update on public.organization_memberships to authenticated;\ngrant select, insert, update on public.organization_departments to authenticated;\ngrant select, insert, update on public.organization_workspaces to authenticated;\ngrant select, insert, update on public.organization_project_links to authenticated;\ngrant select on public.organization_audit_events to authenticated;
+revoke all on public.organizations, public.organization_memberships, public.organization_departments, public.organization_workspaces, public.organization_project_links, public.organization_audit_events from anon, authenticated;
+grant select, insert, update on public.organizations to authenticated;
+grant select, insert, update on public.organization_memberships to authenticated;
+grant select, insert, update on public.organization_departments to authenticated;
+grant select, insert, update on public.organization_workspaces to authenticated;
+grant select, insert, update on public.organization_project_links to authenticated;
+grant select on public.organization_audit_events to authenticated;
 
 drop policy if exists organizations_read_member on public.organizations;
 create policy organizations_read_member on public.organizations for select to authenticated
