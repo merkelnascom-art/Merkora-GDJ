@@ -5,6 +5,7 @@ import {
   canUseSubscriptionResource,
   evaluateAnnualRenewalBonus,
   evaluateMonthlyRenewal,
+  evaluateSubscriptionAccess,
   type SubscriptionUsage,
 } from "./entitlements";
 
@@ -51,6 +52,22 @@ describe("MerKora subscription entitlements", () => {
       .toMatchObject({ eligible: true, debitGdj: 30000, bonusGdj: 22500 });
     expect(evaluateMonthlyRenewal({ planId: "organisation", availableGdj: 80000, autoRenewEnabled: true }))
       .toMatchObject({ eligible: true, debitGdj: 80000, bonusGdj: 60000 });
+  });
+
+  it("keeps the 15-day and 20-day grace periods without automatic suspension or deletion", () => {
+    expect(SUBSCRIPTION_PLANS.essentiel.graceDays).toBe(15);
+    expect(SUBSCRIPTION_PLANS.createur.graceDays).toBe(15);
+    expect(SUBSCRIPTION_PLANS.organisation.graceDays).toBe(20);
+    expect(evaluateSubscriptionAccess({
+      planId: "organisation",
+      expiresAt: "2026-11-01T00:00:00.000Z",
+      now: "2026-11-15T00:00:00.000Z",
+    })).toMatchObject({ status: "grace_period", daysRemaining: 6 });
+    expect(evaluateSubscriptionAccess({
+      planId: "essentiel",
+      expiresAt: "2026-11-01T00:00:00.000Z",
+      now: "2026-11-20T00:00:00.000Z",
+    })).toMatchObject({ status: "pending_admin_review", automaticSuspension: false, dataDeletion: false });
   });
 
   it("does not invent an annual GDJ bonus before the annual commercial rule is confirmed", () => {
