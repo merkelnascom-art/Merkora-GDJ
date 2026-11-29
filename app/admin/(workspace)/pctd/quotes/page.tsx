@@ -1,3 +1,4 @@
+import { AdminWorkspaceNav } from "@/components/admin/admin-workspace-nav";
 import Link from "next/link";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -8,7 +9,9 @@ export const dynamic = "force-dynamic";
 export default async function PctdQuotesAdminPage() {
   await requireMerkoraAdmin();
   const supabase = await getSupabaseServerClient();
-  if (!supabase) return <main style={{ padding: 30 }}>Connexion à Supabase indisponible.</main>;
+  if (!supabase) return <main style={{ padding: 30 }}>
+      <AdminWorkspaceNav active="/admin/pctd/quotes" />
+Connexion à Supabase indisponible.</main>;
 
   const { data, error } = await supabase.from("client_requests")
     .select("id,user_email,project_id,project_title,payload,admin_status,created_at")
