@@ -455,8 +455,8 @@ grant execute on function public.gdj_pay_client_invoice(uuid, uuid) to authentic
 -- Required before activation:
 -- * convert this draft into a CLI-generated numbered migration;
 -- * review actual client_invoices / wallet ledger columns against the live schema;
--- * add the atomic quote-acceptance + invoice creation endpoint;
--- * connect the outbox to the existing authorized factory worker;
+-- * the atomic quote-acceptance + invoice creation endpoint is included below;
+-- * connect the outbox to a verified, authorized factory worker before automatic launch;
 -- * test on the free local Supabase stack, never by creating a paid branch;
 -- * do not apply to the live project without explicit approval.
 
