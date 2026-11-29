@@ -116,7 +116,7 @@ export async function saveTariff(formData: FormData) {
 }
 
 export async function archiveTariff(formData: FormData) {
-  const admin = await requireMerkoraAdmin();
+  await requireMerkoraAdmin();
   const supabase = await getSupabaseServerClient();
   if (!supabase) fail("Connexion à la base de données indisponible.");
   const id = textValue(formData, "id");
