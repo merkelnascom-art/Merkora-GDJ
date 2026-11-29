@@ -42,6 +42,8 @@ describe("MerKora master tariff catalog", () => {
   it("includes affordable hosting, domain, backup and maintenance tariffs", () => {
     expect(getTariff("INF-001")?.billingUnit).toBe("year");
     expect(getTariff("INF-003")?.tiers.low.merkoraXof).toBeLessThanOrEqual(2500);
+    expect(getTariff("INF-003")?.tiers.medium.merkoraXof).toBe(getTariff("INF-003")?.tiers.low.merkoraXof);
+    expect(getTariff("SUB-003")?.tiers.high.merkoraXof).toBe(20000);
     expect(getTariff("INF-008")?.billingUnit).toBe("month");
     expect(getTariff("INF-009")).toBeDefined();
     expect(getTariff("INF-012")).toBeDefined();
