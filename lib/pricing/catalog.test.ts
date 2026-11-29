@@ -25,7 +25,17 @@ describe("MerKora master tariff catalog", () => {
     expect(REFERRAL_BONUS_GDJ).toBe(1000);
     expect(SUBSCRIPTION_INVITEE_LIMITS).toEqual({ essentiel: 3, createur: 5 });
     expect(SUBSCRIPTION_PLANS.essentiel).toEqual({ priceXof: 2500, priceGdj: 10000, invitedActiveLimit: 3 });
-    expect(SUBSCRIPTION_PLANS.createur).toEqual({ priceXof: 7500, priceGdj: 30000, invitedActiveLimit: 5 });
+    expect(SUBSCRIPTION_PLANS.createur).toMatchObject({
+      priceXof: 7500, yearlyPriceXof: 75000, monthlyGdj: 30000,
+      initialBonusGdj: 15000, renewalBonusGdj: 22500,
+      activeProjects: 6, users: 4, workspaces: 3, invitedActiveLimit: 5,
+    });
+    expect(SUBSCRIPTION_PLANS.organisation).toMatchObject({
+      priceXof: 20000, yearlyPriceXof: 200000, monthlyGdj: 80000,
+      initialBonusGdj: 40000, renewalBonusGdj: 60000,
+      activeProjects: 10, prototypesPerProject: 5, invitedActiveLimit: null,
+      graceDays: 20,
+    });
     expect(SUBSCRIPTION_PLANS.organisation).toMatchObject({
       priceXof: 20000, yearlyPriceXof: 200000, monthlyGdj: 80000,
       initialBonusGdj: 40000, renewalBonusGdj: 60000,
@@ -43,7 +53,7 @@ describe("MerKora master tariff catalog", () => {
   });
 
   it("returns a quote in GDJ while preserving the origin status", () => {
-    const quote = quoteTariff("HST-WEB-004", "essential");
+    const quote = quoteTariff("HST-WEB-004", "low");
     expect(quote.priceXof).toBe(60000);
     expect(quote.priceGdj).toBe(240000);
     expect(quote.status).toBe("historical-recovered");
@@ -51,8 +61,8 @@ describe("MerKora master tariff catalog", () => {
 
   it("totals basket lines individually and never authorizes a debit", () => {
     const basket = quoteBasket([
-      { code: "HST-WEB-004", tier: "essential" },
-      { code: "INT-005", tier: "standard", quantity: 2 },
+      { code: "HST-WEB-004", tier: "low" },
+      { code: "INT-005", tier: "medium", quantity: 2 },
     ]);
     expect(basket.totalGdj).toBe(basket.items.reduce((sum, line) => sum + line.lineTotalGdj, 0));
     expect(basket.debitAllowed).toBe(false);
@@ -60,8 +70,8 @@ describe("MerKora master tariff catalog", () => {
   });
 
   it("rejects unknown tariff codes and invalid quantities", () => {
-    expect(() => quoteTariff("UNKNOWN", "essential")).toThrow("Tarif inconnu");
-    expect(() => quoteTariff("API-001", "essential")).toThrow("Tarif interne non facturable au client");
-    expect(() => quoteBasket([{ code: "HST-WEB-004", tier: "essential", quantity: 0 }])).toThrow();
+    expect(() => quoteTariff("UNKNOWN", "low")).toThrow("Tarif inconnu");
+    expect(() => quoteTariff("API-001", "low")).toThrow("Tarif interne non facturable au client");
+    expect(() => quoteBasket([{ code: "HST-WEB-004", tier: "low", quantity: 0 }])).toThrow();
   });
 });
