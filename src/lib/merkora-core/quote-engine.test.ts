@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAutomaticQuote, type QuoteScopeItem, type QuoteTariffRule } from "./quote-engine";
+import { buildAutomaticQuote, xofToGdj, type QuoteScopeItem, type QuoteTariffRule } from "./quote-engine";
 
 const rule: QuoteTariffRule = {
   id: "module-learners",
@@ -15,8 +15,10 @@ function item(overrides: Partial<QuoteScopeItem> = {}): QuoteScopeItem {
     billingKey: "education:learner-management",
     label: "Gestion des apprenants",
     domainId: "education",
+    capabilityId: "learner-management",
     moduleId: "learner_management",
     billingTreatment: "billable",
+    commercialRole: "module",
     tariffRuleId: "module-learners",
     quantity: 2,
     complexity: "standard",
@@ -29,6 +31,7 @@ describe("PCTD automatic quote engine", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-1",
       journey: "drt",
+      commercialMode: "custom_modular",
       tariffVersion: "2026-11",
       items: [item()],
       tariffRules: [rule],
@@ -38,6 +41,7 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.status).toBe("ready");
     expect(quote.customerCanAccept).toBe(true);
     expect(quote.totalXof).toBe(20000);
+    expect(quote.totalGdj).toBe(80000);
     expect(quote.lines[0]).toMatchObject({ amountXof: 20000, status: "priced" });
   });
 
@@ -45,6 +49,7 @@ describe("PCTD automatic quote engine", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-2",
       journey: "catalogue",
+      commercialMode: "custom_modular",
       tariffVersion: "2026-11",
       items: [item({ billingTreatment: "included" })],
       tariffRules: [],
@@ -59,6 +64,7 @@ describe("PCTD automatic quote engine", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-3",
       journey: "idp",
+      commercialMode: "custom_modular",
       tariffVersion: "2026-11",
       items: [item({ quantity: 1, complexity: "complex" })],
       tariffRules: [rule],
@@ -72,6 +78,7 @@ describe("PCTD automatic quote engine", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-4",
       journey: "drt",
+      commercialMode: "custom_modular",
       tariffVersion: "2026-11",
       items: [item({ tariffRuleId: "missing-rule" })],
       tariffRules: [],
@@ -89,6 +96,7 @@ describe("PCTD automatic quote engine", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-5",
       journey: "drt",
+      commercialMode: "custom_modular",
       tariffVersion: "2026-11",
       items: [item({ domainId: "health" })],
       tariffRules: [rule],
@@ -103,6 +111,7 @@ describe("PCTD automatic quote engine", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-6",
       journey: "drt",
+      commercialMode: "custom_modular",
       tariffVersion: "2026-11",
       items: [
         item(),
@@ -119,6 +128,7 @@ describe("PCTD automatic quote engine", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-7",
       journey: "drt",
+      commercialMode: "custom_modular",
       tariffVersion: "2026-11",
       items: [item({ complexity: "very_complex" })],
       tariffRules: [{ ...rule, complexityMultipliers: { standard: 1 } }],
@@ -126,5 +136,156 @@ describe("PCTD automatic quote engine", () => {
 
     expect(quote.status).toBe("provisional");
     expect(quote.reviewReasons[0].code).toBe("missing_complexity_multiplier");
+  });
+
+  it("does not add separately billed stages to a packaged product price", () => {
+    const packageRule = { ...rule, id: "complete-product", unitPriceXof: 50000 };
+    const stageRule = { ...rule, id: "design-stage", unitPriceXof: 10000 };
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-package",
+      journey: "drt",
+      commercialMode: "packaged_product",
+      tariffVersion: "2026-11",
+      items: [
+        item({ id: "package", label: "Produit complet", commercialRole: "package", tariffRuleId: "complete-product", billingKey: "complete-product", quantity: 1 }),
+        item({ id: "design", label: "Étape de conception", commercialRole: "stage", tariffRuleId: "design-stage", billingKey: "design-stage", quantity: 1 }),
+      ],
+      tariffRules: [packageRule, stageRule],
+    });
+
+    expect(quote.status).toBe("provisional");
+    expect(quote.totalXof).toBe(50000);
+    expect(quote.customerTotalXof).toBe(50000);
+    expect(quote.totalGdj).toBe(200000);
+    expect(quote.lines[1]).toMatchObject({ amountXof: 0, status: "requires_review" });
+    expect(quote.reviewReasons).toEqual([
+      expect.objectContaining({ itemId: "design", code: "commercial_mode_conflict" }),
+    ]);
+  });
+
+  it("does not add a project total to separately billed modules in modular mode", () => {
+    const packageRule = { ...rule, id: "project-total", unitPriceXof: 90000 };
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-modular",
+      journey: "drt",
+      commercialMode: "custom_modular",
+      tariffVersion: "2026-11",
+      items: [
+        item({ id: "project-total", label: "Total du projet", commercialRole: "package", tariffRuleId: "project-total", billingKey: "project-total" }),
+        item({ id: "module-a", label: "Module A", commercialRole: "module", tariffRuleId: "module-learners", billingKey: "module-a" }),
+      ],
+      tariffRules: [packageRule, rule],
+    });
+
+    expect(quote.status).toBe("provisional");
+    expect(quote.totalXof).toBe(20000);
+    expect(quote.reviewReasons).toEqual([
+      expect.objectContaining({ itemId: "project-total", code: "commercial_mode_conflict" }),
+    ]);
+  });
+
+  it("keeps external provider costs separate from MerKora service totals", () => {
+    const packageRule = { ...rule, id: "complete-product", unitPriceXof: 50000 };
+    const domainRule = { ...rule, id: "external-domain", unitPriceXof: 15000 };
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-external",
+      journey: "catalogue",
+      commercialMode: "packaged_product",
+      tariffVersion: "2026-11",
+      items: [
+        item({ id: "package", commercialRole: "package", tariffRuleId: "complete-product", billingKey: "complete-product", quantity: 1 }),
+        item({ id: "domain", label: "Nom de domaine", commercialRole: "external_cost", tariffRuleId: "external-domain", billingKey: "domain", quantity: 1 }),
+      ],
+      tariffRules: [packageRule, domainRule],
+    });
+
+    expect(quote.totalXof).toBe(50000);
+    expect(quote.externalCostsXof).toBe(15000);
+    expect(quote.customerTotalXof).toBe(65000);
+    expect(quote.totalGdj).toBe(200000);
+    expect(quote.lines[1]).toMatchObject({ status: "priced", amountXof: 15000, amountGdj: 0, commercialRole: "external_cost" });
+  });
+
+  it("requires one billable package line in packaged-product mode", () => {
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-no-package",
+      journey: "drt",
+      commercialMode: "packaged_product",
+      tariffVersion: "2026-11",
+      items: [item({ id: "stage", commercialRole: "stage", billingTreatment: "included" })],
+      tariffRules: [rule],
+    });
+
+    expect(quote.status).toBe("provisional");
+    expect(quote.reviewReasons).toEqual([
+      expect.objectContaining({ itemId: "__quote__", code: "missing_primary_line" }),
+    ]);
+  });
+
+  it("prices standalone services without adding project modules or stage totals", () => {
+    const serviceRule = { ...rule, id: "standalone-service", unitPriceXof: 3000 };
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-standalone",
+      journey: "idp",
+      commercialMode: "standalone_service",
+      tariffVersion: "2026-11",
+      items: [
+        item({ id: "extra", label: "Service supplémentaire", commercialRole: "standalone_service", tariffRuleId: "standalone-service", billingKey: "extra" }),
+      ],
+      tariffRules: [serviceRule],
+    });
+
+    expect(quote.status).toBe("ready");
+    expect(quote.totalXof).toBe(6000);
+  });
+
+  it("can quote external costs separately without adding MerKora service revenue", () => {
+    const externalRule = { ...rule, id: "hosting", unitPriceXof: 6000 };
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-external-only",
+      journey: "drt",
+      commercialMode: "external_costs",
+      tariffVersion: "2026-11",
+      items: [
+        item({ id: "hosting", label: "Hébergement externe", commercialRole: "external_cost", tariffRuleId: "hosting", billingKey: "hosting" }),
+      ],
+      tariffRules: [externalRule],
+    });
+
+    expect(quote.status).toBe("ready");
+    expect(quote.totalXof).toBe(0);
+    expect(quote.externalCostsXof).toBe(12000);
+    expect(quote.customerTotalXof).toBe(12000);
+  });
+
+  it("does not sum multiple complete-product prices when the package mode is ambiguous", () => {
+    const packageA = { ...rule, id: "package-a", unitPriceXof: 50000 };
+    const packageB = { ...rule, id: "package-b", unitPriceXof: 80000 };
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-multiple-packages",
+      journey: "catalogue",
+      commercialMode: "packaged_product",
+      tariffVersion: "2026-11",
+      items: [
+        item({ id: "package-a", commercialRole: "package", tariffRuleId: "package-a", billingKey: "package-a", quantity: 1 }),
+        item({ id: "package-b", commercialRole: "package", tariffRuleId: "package-b", billingKey: "package-b", quantity: 1 }),
+      ],
+      tariffRules: [packageA, packageB],
+    });
+
+    expect(quote.status).toBe("provisional");
+    expect(quote.totalXof).toBe(0);
+    expect(quote.lines.every((line) => line.status === "requires_review" && line.amountXof === 0)).toBe(true);
+    expect(quote.reviewReasons).toEqual([
+      expect.objectContaining({ itemId: "__quote__", code: "multiple_primary_lines" }),
+    ]);
+  });
+
+  it("converts FCFA/XOF to GDJ using the approved four-to-one ratio", () => {
+    expect(xofToGdj(250)).toBe(1000);
+    expect(xofToGdj(1)).toBe(4);
+    expect(xofToGdj(0)).toBe(0);
+    expect(() => xofToGdj(-1)).toThrow();
+    expect(() => xofToGdj(1.5)).toThrow();
   });
 });

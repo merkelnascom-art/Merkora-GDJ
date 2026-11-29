@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildAutomaticQuote } from "./quote-engine";
 import {
+  evaluateQuoteWithRegistry,
   resolveTariffRule,
   toQuoteBillingTreatment,
   toQuoteTariffRule,
@@ -45,12 +46,14 @@ describe("tariff registry", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-test",
       journey: "drt",
+      commercialMode: "custom_modular",
       tariffVersion: "tariffs-v1",
       items: [{
         id: "scope-site",
         label: "Site vitrine",
         domainId: "commerce",
         moduleId: "public-site",
+        commercialRole: "module",
         billingTreatment: toQuoteBillingTreatment(configured),
         tariffRuleId: configured.id,
         quantity: 1,
@@ -140,5 +143,105 @@ describe("tariff registry", () => {
       "2026-11-27",
     );
     expect(result.status).toBe("missing");
+  });
+
+  it("evaluates a quote using the single active tariff resolved for each capability", () => {
+    const result = evaluateQuoteWithRegistry({
+      quoteId: "quote-registry-resolved",
+      journey: "drt",
+      commercialMode: "custom_modular",
+      tariffVersion: "tariffs-v1",
+      onDate: "2026-11-27",
+      items: [{
+        id: "scope-site",
+        label: "Site vitrine",
+        domainId: "commerce",
+        moduleId: "public-site",
+        capabilityId: "website-showcase",
+        commercialRole: "module",
+        billingTreatment: "billable",
+        quantity: 1,
+        complexity: "standard",
+      }],
+      tariffRules: [rule()],
+    });
+
+    expect(result.quote.status).toBe("ready");
+    expect(result.quote.totalXof).toBe(75000);
+    expect(result.resolutions["scope-site"]?.status).toBe("resolved");
+  });
+
+  it("keeps a quote provisional when a capability has no active tariff", () => {
+    const result = evaluateQuoteWithRegistry({
+      quoteId: "quote-registry-missing",
+      journey: "drt",
+      commercialMode: "custom_modular",
+      tariffVersion: "tariffs-v1",
+      onDate: "2026-11-27",
+      items: [{
+        id: "scope-site",
+        label: "Site vitrine",
+        domainId: "commerce",
+        moduleId: "public-site",
+        capabilityId: "website-showcase",
+        commercialRole: "module",
+        billingTreatment: "billable",
+        quantity: 1,
+        complexity: "standard",
+      }],
+      tariffRules: [],
+    });
+
+    expect(result.quote.status).toBe("provisional");
+    expect(result.resolutions["scope-site"]?.status).toBe("missing");
+  });
+
+  it("keeps a quote provisional instead of choosing between ambiguous active tariffs", () => {
+    const result = evaluateQuoteWithRegistry({
+      quoteId: "quote-registry-ambiguous",
+      journey: "drt",
+      commercialMode: "custom_modular",
+      tariffVersion: "tariffs-v1",
+      onDate: "2026-11-27",
+      items: [{
+        id: "scope-site",
+        label: "Site vitrine",
+        domainId: "commerce",
+        moduleId: "public-site",
+        capabilityId: "website-showcase",
+        commercialRole: "module",
+        billingTreatment: "billable",
+        quantity: 1,
+        complexity: "standard",
+      }],
+      tariffRules: [rule(), rule({ id: "site-vitrine-alt", unitPriceXof: 60000 })],
+    });
+
+    expect(result.quote.status).toBe("provisional");
+    expect(result.resolutions["scope-site"]?.status).toBe("ambiguous");
+  });
+
+  it("does not require a tariff for a line already included in the offer", () => {
+    const result = evaluateQuoteWithRegistry({
+      quoteId: "quote-registry-included",
+      journey: "drt",
+      commercialMode: "custom_modular",
+      tariffVersion: "tariffs-v1",
+      onDate: "2026-11-27",
+      items: [{
+        id: "included-module",
+        label: "Module inclus",
+        domainId: "commerce",
+        moduleId: "public-site",
+        capabilityId: "website-showcase",
+        commercialRole: "module",
+        billingTreatment: "included",
+      }],
+      tariffRules: [],
+    });
+
+    expect(result.quote.status).toBe("ready");
+    expect(result.quote.totalXof).toBe(0);
+    expect(result.resolutions["included-module"]?.status).toBe("not_required");
   });
 });
