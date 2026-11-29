@@ -5,7 +5,8 @@ create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.idp_requests (
   id uuid primary key default gen_random_uuid(),
-  client_user_id uuid not null references auth.users(id) on delete restrict,
+  client_user_id uuid references auth.users(id) on delete set null,
+  client_anonymized_at timestamptz,
   title text not null check (char_length(btrim(title)) between 1 and 160),
   initial_description text not null check (char_length(btrim(initial_description)) between 1 and 12000),
   client_submission_key uuid not null,
@@ -92,6 +93,24 @@ create index if not exists idp_validations_request_created_idx
   on public.idp_validations (request_id, created_at desc);
 
 -- Staff lookup is private. The public helper only exposes the current user's staff status.
+create or replace function public.idp_mark_client_anonymized()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if old.client_user_id is not null and new.client_user_id is null then
+    new.client_anonymized_at := coalesce(new.client_anonymized_at, now());
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists idp_requests_mark_client_anonymized on public.idp_requests;
+create trigger idp_requests_mark_client_anonymized
+before update of client_user_id on public.idp_requests
+for each row execute function public.idp_mark_client_anonymized();
+
 create or replace function public.is_merkora_staff_user(p_user_id uuid)
 returns boolean
 language sql
@@ -639,7 +658,7 @@ begin
   from public.idp_requests
   where id = p_request_id
   for update;
-  if not found or v_request.client_user_id <> auth.uid() then
+  if not found or v_request.client_user_id is distinct from auth.uid() then
     raise exception 'Cette demande ne vous appartient pas.' using errcode = '42501';
   end if;
 
@@ -719,6 +738,7 @@ for each row execute function public.idp_reject_immutable_mutation();
 
 -- Restrict helper and RPC execution. Trigger-only function is not directly callable.
 revoke all on function public.is_merkora_staff_user(uuid) from public, anon, authenticated;
+revoke all on function public.idp_mark_client_anonymized() from public, anon, authenticated;
 revoke all on function public.is_merkora_staff() from public, anon;
 revoke all on function public.idp_list_staff() from public, anon;
 revoke all on function public.idp_reject_immutable_mutation() from public, anon, authenticated;
