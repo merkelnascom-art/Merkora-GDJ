@@ -67,7 +67,7 @@ export function transitionRealizationProject(
 
     case "confirm_initial_payment":
       if (actor !== "admin" && actor !== "system") return fail("Le paiement doit être confirmé par un administrateur ou un système de paiement autorisé.");
-      if (!["awaiting_payment", "awaiting_quote_acceptance"].includes(project.status)) return fail("Aucun paiement initial n'est attendu à cette étape.");
+      if (project.status !== "awaiting_payment") return fail("Aucun paiement initial n'est attendu à cette étape.");
       next.initialMilestonePaid = true;
       if (project.quoteAcceptedAt) next.status = "ready_to_start";
       return next;
