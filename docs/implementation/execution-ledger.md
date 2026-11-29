@@ -153,6 +153,24 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - Documentation : `docs/architecture/gdj-wallet-ledger.md`.
 - La migration n'a pas été appliquée ; aucune donnée réelle n'a été modifiée.
 
+## Lot 4C — Crédits GDJ contrôlés par origine (préparé, non appliqué)
+
+- [x] Ajouter le registre immuable des crédits entrants avec source et référence externe.
+- [x] Ajouter une clé idempotente unique pour chaque attribution de crédit.
+- [x] Relier chaque crédit à une écriture append-only du ledger.
+- [x] Restreindre les crédits à l'administrateur MerKora authentifié ou au service backend.
+- [x] Exiger une référence de paiement vérifié pour toute recharge achetée.
+- [x] Bloquer explicitement les crédits de parrainage tant que le montant officiel reste contradictoire.
+- [x] Exposer les totaux cumulés crédités par origine sans les confondre avec les soldes disponibles par origine.
+- [x] Ajouter un smoke test SQL de privilèges, RLS, immutabilité et garde de parrainage.
+- [ ] Exécuter les deux smoke tests SQL sur une base isolée.
+- [ ] Ajouter la procédure administrative de validation des paiements et d'attribution des recharges.
+- [ ] Définir et tester l'attribution unique du bonus de bienvenue et des bonus d'abonnement.
+- [ ] Concevoir l'allocation des dépenses entre origines de crédits avant d'afficher des soldes disponibles par catégorie.
+- Migration : `supabase/migrations/202611290003_gdj_wallet_credits.sql`.
+- Test : `supabase/tests/gdj_wallet_credits.sql`.
+- Aucun crédit n'est attribué automatiquement et aucune migration n'est appliquée à la base réelle.
+
 ## Dernier point de reprise
 
 La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
