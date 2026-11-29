@@ -131,6 +131,7 @@ Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifi�
 - [x] Contrôler les réservations, libérations, dépenses et restaurations.
 - [x] Calculer les frais de transfert par tranche complète de 10 GDJ selon les exemples conservés.
 - [x] Construire les deux écritures d'un transfert, avec montant exact au destinataire et frais en supplément pour l'expéditeur.
+- [x] Bloquer les montants fractionnaires de transfert tant que cette granularité n'est pas confirmée ; conserver les demi-GDJ uniquement pour les soldes et frais.
 - [x] Refuser les doublons d'opération, les soldes négatifs et les transferts insuffisamment provisionnés.
 - [x] Tests observés en échec avant implémentation, puis réussis après correction de la règle de tranche.
 - [ ] Ajouter l'origine des crédits et les catégories du portefeuille.
