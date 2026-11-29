@@ -1,0 +1,155 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+type HandoffRow = {
+  outboxId: string;
+  requestId: string;
+  projectId: string | null;
+  projectTitle: string;
+  clientUserId: string;
+  invoiceNumber: string;
+  totalXof: number;
+  status: string;
+  launchMode: "automatic" | "staff_required" | null;
+  budgetApproved: boolean;
+  budgetLimitXof: number | null;
+};
+
+const money = (amount: number) => new Intl.NumberFormat("fr-FR").format(amount);
+
+export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
+  const router = useRouter();
+  const [modes, setModes] = useState<Record<string, "automatic" | "staff_required">>({});
+  const [limits, setLimits] = useState<Record<string, string>>({});
+  const [confirmBudget, setConfirmBudget] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function configure(row: HandoffRow) {
+    const mode = modes[row.requestId] ?? row.launchMode ?? "automatic";
+    const approved = confirmBudget[row.requestId] === true;
+    const limit = Number(limits[row.requestId] ?? row.budgetLimitXof ?? 0);
+    if (approved && (!Number.isSafeInteger(limit) || limit <= 0)) {
+      setError("Saisis un plafond positif avant d'autoriser le budget externe.");
+      return;
+    }
+
+    setBusy(row.requestId);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/requests/${row.requestId}/factory-launch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          launchMode: mode,
+          confirmExternalBudget: approved,
+          ...(approved ? { dispatchBudgetLimitXof: limit } : {}),
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Configuration du lancement impossible.");
+      const statuses = Array.isArray(result.dispatch)
+        ? result.dispatch.map((item: { status?: string }) => item.status).filter(Boolean).join(", ")
+        : "";
+      setMessage(statuses
+        ? `Configuration enregistrée. État de transmission : ${statuses}.`
+        : "Mode de lancement enregistré. Aucun déclenchement payant n'a été demandé.");
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible d'enregistrer la configuration.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function triggerStaff(row: HandoffRow) {
+    setBusy(row.outboxId);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/admin/factory/handoffs/${row.outboxId}/dispatch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? "Déclenchement du personnel impossible.");
+      setMessage(`Action du personnel enregistrée. État : ${result.status ?? "en attente"}.`);
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de déclencher ce dossier.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <section style={{ display: "grid", gap: 14 }}>
+      {error && <p role="alert" style={{ padding: 12, borderRadius: 9, background: "#fff0ed", color: "#9b3328", fontSize: 12 }}>{error}</p>}
+      {message && <p role="status" style={{ padding: 12, borderRadius: 9, background: "#eaf5ef", color: "#176b58", fontSize: 12 }}>{message}</p>}
+      {!rows.length && <article style={panel}><h2 style={{ marginTop: 0 }}>Aucun lancement GDJ en attente</h2><p style={{ color: "#667c84", lineHeight: 1.6 }}>Les dossiers apparaîtront ici après un paiement GDJ confirmé. Les factures et paiements existants ne sont pas modifiés par cette page.</p></article>}
+      {rows.map(row => {
+        const mode = modes[row.requestId] ?? row.launchMode ?? "automatic";
+        const approved = confirmBudget[row.requestId] ?? row.budgetApproved;
+        const statusCanStaffTrigger = row.status === "awaiting_staff";
+        return (
+          <article key={row.outboxId} style={panel}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <div>
+                <div style={{ color: "#19745e", fontSize: 10, fontWeight: 800, letterSpacing: 1 }}>TRANSMISSION GDJ · {row.invoiceNumber}</div>
+                <h2 style={{ margin: "7px 0", color: "#173642", fontSize: 19 }}>{row.projectTitle || "Projet sans titre"}</h2>
+                <p style={{ margin: 0, color: "#6a8088", fontSize: 11 }}>Projet : {row.projectId ?? "Non relié"} · Client : {row.clientUserId}</p>
+              </div>
+              <span style={{ alignSelf: "start", borderRadius: 99, padding: "7px 10px", background: "#eef3f4", color: "#31545f", fontSize: 11, fontWeight: 800 }}>{row.status}</span>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 18, margin: "16px 0", color: "#536c75", fontSize: 12 }}>
+              <span>Facture : <strong>{money(row.totalXof)} FCFA</strong></span>
+              <span>Équivalent : <strong>{money(row.totalXof * 4)} GDJ</strong></span>
+              <span>Budget externe : <strong>{row.budgetApproved ? `autorisé jusqu'à ${money(row.budgetLimitXof ?? 0)} FCFA` : "non autorisé"}</strong></span>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, paddingTop: 14, borderTop: "1px solid #e5ebed" }}>
+              <label style={field}>Mode de lancement
+                <select value={mode} onChange={event => setModes(current => ({ ...current, [row.requestId]: event.target.value as "automatic" | "staff_required" }))} style={control}>
+                  <option value="automatic">Automatique — priorité à l'automatisation</option>
+                  <option value="staff_required">Personnel requis — déclenchement humain</option>
+                </select>
+              </label>
+              <label style={field}>Plafond d'autorisation externe (FCFA)
+                <input inputMode="numeric" type="number" min="1" value={limits[row.requestId] ?? (row.budgetLimitXof ? String(row.budgetLimitXof) : "")} onChange={event => setLimits(current => ({ ...current, [row.requestId]: event.target.value }))} placeholder="Ex. 5000" style={control} />
+              </label>
+            </div>
+
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 9, marginTop: 14, color: "#7b4b1b", fontSize: 11, lineHeight: 1.55 }}>
+              <input type="checkbox" checked={approved} onChange={event => setConfirmBudget(current => ({ ...current, [row.requestId]: event.target.checked }))} style={{ marginTop: 2 }} />
+              <span><strong>J'autorise explicitement l'exécution externe Vercel Sandbox</strong> dans la limite indiquée. Cette autorisation est enregistrée avec mon compte administrateur ; le montant indiqué est un plafond d'autorisation, pas un compteur de facturation fournisseur.</span>
+            </label>
+
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
+              <button type="button" disabled={busy === row.requestId} onClick={() => void configure(row)} style={primary}>
+                {busy === row.requestId ? "Enregistrement…" : "Enregistrer le mode et les autorisations"}
+              </button>
+              {statusCanStaffTrigger && mode === "staff_required" && row.budgetApproved && (
+                <button type="button" disabled={busy === row.outboxId} onClick={() => void triggerStaff(row)} style={secondary}>
+                  {busy === row.outboxId ? "Déclenchement…" : "Déclencher la Fabrique"}
+                </button>
+              )}
+            </div>
+            {mode === "automatic" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>Après configuration, le dispatcher peut transmettre automatiquement le dossier si le paiement, le plan, les validations, le consentement et l'autorisation de budget sont tous vérifiés.</p>}
+            {mode === "staff_required" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>Le dossier sera préparé puis attendra l'action d'un administrateur autorisé. Le bouton de déclenchement n'apparaît qu'après préparation et autorisation du budget.</p>}
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
+const panel = { background: "#fff", border: "1px solid #dce6e8", borderRadius: 14, padding: 20, boxShadow: "0 5px 18px rgba(20,53,65,.035)" };
+const field = { display: "grid", gap: 7, color: "#315762", fontSize: 12, fontWeight: 700 as const };
+const control = { width: "100%", boxSizing: "border-box" as const, border: "1px solid #cddadd", borderRadius: 8, padding: 10, color: "#173b48", background: "#fff", font: "inherit" };
+const primary = { border: 0, borderRadius: 9, padding: "11px 16px", background: "#176b58", color: "#fff", fontWeight: 700, cursor: "pointer" as const, fontSize: 12 };
+const secondary = { border: 0, borderRadius: 9, padding: "11px 16px", background: "#173f57", color: "#fff", fontWeight: 700, cursor: "pointer" as const, fontSize: 12 };
