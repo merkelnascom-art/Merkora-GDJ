@@ -88,7 +88,11 @@ Chaque écran peut présenter :
 - un accès à la question précédente.
 
 Le moteur doit :
-- sauvegarder les réponses ;
+- sauvegarder les réponses localement dès chaque validation ;
+- synchroniser automatiquement le dossier vers le cloud pour un utilisateur authentifié ;
+- utiliser la table existante `user_project_dossiers` et l'API `/api/dossiers`, sans créer un second stockage ;
+- conserver le mode local si le compte ou le cloud est indisponible ;
+- détecter les conflits de version entre appareils sans écraser la copie locale ;
 - permettre la reprise ;
 - éviter les répétitions ;
 - détecter les contradictions ;
