@@ -221,6 +221,14 @@ begin
   end if;
 
   if p_decision = 'approve' then
+    if v_request.external_reference is null and v_request.proof_object_path is not null
+      and not exists (
+        select 1 from storage.objects
+        where bucket_id = 'gdj-wallet-topup-proofs'
+          and name = v_request.proof_object_path
+      ) then
+      raise exception 'Le reçu joint est introuvable dans le stockage privé.';
+    end if;
     v_reference := coalesce(
       v_request.external_reference,
       'preuve-manuel:' || v_request.id::text
