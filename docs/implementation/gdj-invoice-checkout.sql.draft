@@ -196,11 +196,19 @@ begin
   if not found then raise exception 'Facture introuvable pour ce compte.'; end if;
 
   select * into v_existing from public.gdj_invoice_payments
-  where invoice_id = v_invoice.id or operation_id = p_operation_id;
+  where operation_id = p_operation_id;
   if found then
-    if v_existing.invoice_id <> v_invoice.id or v_existing.operation_id <> p_operation_id then
-      raise exception 'Cette référence est déjà associée à une autre opération.';
+    if v_existing.invoice_id <> v_invoice.id then
+      raise exception 'Cette référence est déjà associée à une autre facture.';
     end if;
+    return jsonb_build_object('status', 'already_paid', 'payment_reference', v_existing.payment_reference,
+      'amount_gdj', v_existing.amount_gdj, 'amount_xof', v_existing.amount_xof,
+      'payment_id', v_existing.id, 'factory_handoff_status', 'pending');
+  end if;
+
+  select * into v_existing from public.gdj_invoice_payments
+  where invoice_id = v_invoice.id;
+  if found then
     return jsonb_build_object('status', 'already_paid', 'payment_reference', v_existing.payment_reference,
       'amount_gdj', v_existing.amount_gdj, 'amount_xof', v_existing.amount_xof,
       'payment_id', v_existing.id, 'factory_handoff_status', 'pending');
@@ -271,6 +279,14 @@ begin
   end if;
 
   v_payment_reference := 'GDJ-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 20));
+  if exists (
+    select 1 from public.gdj_wallet_ledger l
+    where l.wallet_account_id = v_wallet.id
+      and l.operation_id = p_operation_id
+  ) then
+    raise exception 'Cette référence GDJ est déjà utilisée par une autre opération ; une réconciliation est nécessaire.';
+  end if;
+
   v_spend := public.gdj_wallet_spend(
     v_total_gdj,
     p_operation_id,
