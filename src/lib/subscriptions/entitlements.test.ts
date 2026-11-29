@@ -35,7 +35,9 @@ describe("MerKora subscription entitlements", () => {
     expect(canUseSubscriptionResource("organisation", { ...usage, users: 10 }, "users", 10)).toBe(false);
   });
 
-  it("does not renew automatically by default and never partially debits", () => {\n    expect(evaluateMonthlyRenewal({ planId: "decouverte", availableGdj: 0, autoRenewEnabled: true }))\n      .toMatchObject({ eligible: false, debitGdj: 0, bonusGdj: 0, reason: "free_plan" });
+  it("does not renew automatically by default and never partially debits", () => {
+    expect(evaluateMonthlyRenewal({ planId: "decouverte", availableGdj: 0, autoRenewEnabled: true }))
+      .toMatchObject({ eligible: false, debitGdj: 0, bonusGdj: 0, reason: "free_plan" });
     expect(evaluateMonthlyRenewal({ planId: "essentiel", availableGdj: 50000, autoRenewEnabled: false }))
       .toMatchObject({ eligible: false, debitGdj: 0, bonusGdj: 0, reason: "auto_renew_disabled" });
     expect(evaluateMonthlyRenewal({ planId: "essentiel", availableGdj: 9999, autoRenewEnabled: true }))
