@@ -7,7 +7,6 @@ const GITHUB_OWNER = "merkelnascom-art";
 const GITHUB_REPOSITORY = "Merkora-GDJ";
 const GITHUB_WORKFLOW = "merkora-factory-worker.yml";
 const GITHUB_WORKFLOW_REF = "feature/merkora-factory-unified-runtime";
-const MAX_ATTEMPTS = 8;
 
 type JsonRecord = Record<string, unknown>;
 
@@ -414,20 +413,6 @@ Deno.serve(async (request: Request) => {
       Number.isSafeInteger(Number(claim.dispatch_budget_limit_xof)) &&
       Number(claim.dispatch_budget_limit_xof) > 0,
     );
-    const decision = {
-      paymentConfirmed: true,
-      requestLinkedToProjectOwner: true,
-      planReadyAndDigestVerified: true,
-      clientScopeApproved: true,
-      adminReviewApproved: true,
-      executionAuthorized: true,
-      aiProcessingConsent: true,
-      launchMode,
-      staffActionRequested,
-      staffAuthorized: isAdmin,
-      dispatchBudgetApproved: budgetApproved,
-    };
-
     if (launchMode === "staff_required" && !staffActionRequested) {
       const payload = buildFactoryJobPayload(verified);
       const { data: created, error: createError } = await admin.rpc("create_factory_job_with_tasks", {
