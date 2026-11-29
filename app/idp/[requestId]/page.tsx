@@ -70,7 +70,9 @@ export default async function IdpRequestPage({
       .order("created_at", { ascending: false }),
   ]);
 
-  const messages = messageResult.data ?? [];
+  const messages = (messageResult.data ?? []).filter((message, index) =>
+    !(index === 0 && message.sender_role === "client" && message.body === request.initial_description)
+  );
   const versions = versionResult.data ?? [];
   const validations = validationResult.data ?? [];
 
