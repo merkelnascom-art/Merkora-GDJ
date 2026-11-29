@@ -20,6 +20,16 @@ type Organization = {
   subscription_plan: string;
   included_seat_limit: number;
   additional_seats: number;
+  subscription_period: string;
+  subscription_status: string;
+  subscription_price_xof: number;
+  subscription_price_gdj: number;
+  subscription_initial_bonus_gdj: number;
+  subscription_renewal_base_gdj: number;
+  subscription_renewal_loyalty_gdj: number;
+  subscription_grace_days: number;
+  subscription_auto_renew_enabled: boolean;
+  subscription_expires_at: string | null;
 };
 
 const roleNames: Record<string, string> = {
@@ -59,7 +69,7 @@ export default async function ClientOrganizationPage({ searchParams }: { searchP
       const organizationIds = memberships.map((membership) => membership.organization_id);
       if (organizationIds.length) {
         const [orgResult, deptResult, workspaceResult, memberListResult] = await Promise.all([
-          supabase.from("organizations").select("id,name,status,subscription_plan,included_seat_limit,additional_seats").in("id", organizationIds),
+          supabase.from("organizations").select("id,name,status,subscription_plan,included_seat_limit,additional_seats,subscription_period,subscription_status,subscription_price_xof,subscription_price_gdj,subscription_initial_bonus_gdj,subscription_renewal_base_gdj,subscription_renewal_loyalty_gdj,subscription_grace_days,subscription_auto_renew_enabled,subscription_expires_at").in("id", organizationIds),
           supabase.from("organization_departments").select("id,organization_id,name,status").in("organization_id", organizationIds),
           supabase.from("organization_workspaces").select("id,organization_id,name,department_id,status").in("organization_id", organizationIds),
           supabase.from("organization_memberships").select("id,organization_id,user_id,role,status").in("organization_id", organizationIds),
@@ -123,6 +133,14 @@ export default async function ClientOrganizationPage({ searchParams }: { searchP
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 10, marginTop: 18 }}>
                   {[
                     ["Offre", organization.subscription_plan.toUpperCase()],
+                    ["Abonnement", organization.subscription_status.toUpperCase()],
+                    ["Prix de la période", new Intl.NumberFormat("fr-FR").format(organization.subscription_price_xof) + " FCFA / " + (organization.subscription_period === "yearly" ? "an" : "mois")],
+                    ["Équivalent GDJ", new Intl.NumberFormat("fr-FR").format(organization.subscription_price_gdj) + " GDJ"],
+                    ["Expiration", organization.subscription_expires_at ? new Date(organization.subscription_expires_at).toLocaleDateString("fr-FR") : "À définir"],
+                    ["Délai de grâce", organization.subscription_grace_days + " jours"],
+                    ["Bonus initial", new Intl.NumberFormat("fr-FR").format(organization.subscription_initial_bonus_gdj) + " GDJ"],
+                    ["Bonus renouvellement", new Intl.NumberFormat("fr-FR").format(organization.subscription_renewal_base_gdj + organization.subscription_renewal_loyalty_gdj) + " GDJ"],
+                    ["Renouvellement automatique", organization.subscription_auto_renew_enabled ? "Activé" : "Désactivé"],
                     ["Places collaborateurs", String(organization.included_seat_limit + organization.additional_seats)],
                     ["Départements actifs", String(orgDepartments.length)],
                     ["Espaces actifs", String(orgWorkspaces.length)],
