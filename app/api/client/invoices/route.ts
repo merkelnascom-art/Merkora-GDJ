@@ -67,7 +67,7 @@ export async function GET() {
   }
   const handoffByPayment = new Map<string, (typeof handoffs)[number]>();
   for (const handoff of handoffs) handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
-  const paymentByInvoice = new Map<string, (typeof payments)[number] & { factory_handoff_status: string | null; factory_job_id: string | null }>();
+  const paymentByInvoice = new Map<string, (typeof payments)[number] & { factory_handoff_status: string | null; factory_job_id: string | null; lines: typeof paymentLines }>();
   for (const payment of payments) {
     if (!paymentByInvoice.has(String(payment.invoice_id))) {
       const handoff = handoffByPayment.get(String(payment.id));
