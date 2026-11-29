@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 const inputStyle: React.CSSProperties = {
   width: "100%", boxSizing: "border-box", border: "1px solid #d8e2e5",
@@ -19,15 +19,15 @@ export function WalletTopUpForm() {
   const [proof, setProof] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number } | null>(null);
+  const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number } | null>(null);\n  const [requests, setRequests] = useState<Array<{ id: string; payment_method: string; amount_xof: number; amount_gdj: number; status: string; review_note: string | null; created_at: string }>>([]);\n  const [historyError, setHistoryError] = useState("");
 
   const amountXof = Number(amount);
   const validAmount = Number.isSafeInteger(amountXof) && amountXof >= 250 && Number.isSafeInteger(amountXof * 4);
   const amountGdj = validAmount ? amountXof * 4 : 0;
   const phone = paymentMethod === "celtiis" ? "0192023534" : "0197731270";
-  const formattedAmount = useMemo(() => money(amountXof), [amountXof]);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+
+  async function refreshRequests() {\n    try {\n      const response = await fetch("/api/wallet/topups", { cache: "no-store" });\n      const body = await response.json().catch(() => ({}));\n      if (!response.ok) throw new Error(body.error ?? "Historique indisponible.");\n      setRequests(Array.isArray(body.requests) ? body.requests : []);\n      setHistoryError("");\n    } catch (cause) {\n      setHistoryError(cause instanceof Error ? cause.message : "Historique indisponible.");\n    }\n  }\n\n  useEffect(() => { void refreshRequests(); }, []);\n\n  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setSuccess(null);
