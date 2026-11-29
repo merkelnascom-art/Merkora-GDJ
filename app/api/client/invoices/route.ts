@@ -36,7 +36,7 @@ export async function GET() {
   }
 
   const availableGdj = Number((walletResult.data as { balance?: { available_gdj?: number } } | null)?.balance?.available_gdj ?? 0);
-  if (!Number.isSafeInteger(availableGdj) || availableGdj < 0) {
+  if (!Number.isFinite(availableGdj) || availableGdj < 0 || !Number.isSafeInteger(availableGdj * 2)) {
     return NextResponse.json({ error: "Le solde GDJ retourné par le portefeuille est invalide." }, { status: 503 });
   }
 
