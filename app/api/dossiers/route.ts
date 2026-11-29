@@ -90,8 +90,10 @@ export async function PATCH(request: NextRequest) {
   };
   if (body.journey !== undefined) update.journey = body.journey;
 
-  const { data, error } = await auth.supabase.from("user_project_dossiers").update(update)
-    .eq("id", body.id).eq("user_id", auth.user.id).eq("version", body.expectedVersion)
+  let query = auth.supabase.from("user_project_dossiers").update(update)
+    .eq("id", body.id).eq("user_id", auth.user.id).eq("version", body.expectedVersion);
+  if (body.journey !== undefined) query = query.eq("journey", body.journey);
+  const { data, error } = await query
     .select("id,title,journey,payload,version,updated_at").maybeSingle();
   if (error) return NextResponse.json({ error: "Unable to update this dossier." }, { status: 500 });
   if (!data) return NextResponse.json({ error: "This dossier changed elsewhere. Reload it before retrying." }, { status: 409 });
