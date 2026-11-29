@@ -129,4 +129,39 @@ describe("MerKora GDJ wallet ledger", () => {
     ];
     expect(() => calculateWalletBalance(ledger, "A")).toThrow("Le registre produirait un solde GDJ négatif.");
   });
+
+  it("rejects transfer fees that do not match the completed-tranche rule", () => {
+    const ledger: WalletLedgerEntry[] = [
+      entry({ id: "credit", operationId: "credit-1", accountId: "A", kind: "credit", amountHalfGdj: 200 }),
+      entry({ id: "out", operationId: "transfer-1", accountId: "A", kind: "transfer_out", amountHalfGdj: 22, transferAmountHalfGdj: 20, feeHalfGdj: 2 }),
+    ];
+    expect(() => calculateWalletBalance(ledger, "A")).toThrow("Les frais du transfert ne respectent pas la règle GDJ.");
+  });
+
+  it("rejects fractional GDJ received through a transfer", () => {
+    const ledger: WalletLedgerEntry[] = [
+      entry({ id: "in", operationId: "transfer-in-1", accountId: "B", kind: "transfer_in", amountHalfGdj: 21 }),
+    ];
+    expect(() => calculateWalletBalance(ledger, "B")).toThrow("Un transfert reçu doit être exprimé en GDJ entiers.");
+  });
+
+  it("rejects a generated transfer entry ID that already exists", () => {
+    const ledger: WalletLedgerEntry[] = [
+      entry({ id: "transfer-1:sender", operationId: "other-operation", accountId: "sender", kind: "credit", amountHalfGdj: 200 }),
+    ];
+    expect(() => createTransferEntries(ledger, {
+      operationId: "transfer-1",
+      senderAccountId: "sender",
+      recipientAccountId: "recipient",
+      amountGdj: 10,
+      createdAt: timestamp,
+    })).toThrow("Identifiant d'écriture GDJ déjà utilisé.");
+  });
+
+  it("rejects ledger entries with invalid timestamps", () => {
+    const ledger: WalletLedgerEntry[] = [
+      entry({ id: "credit", operationId: "credit-1", accountId: "A", kind: "credit", amountHalfGdj: 10, createdAt: "not-a-date" }),
+    ];
+    expect(() => calculateWalletBalance(ledger, "A")).toThrow("Date d'écriture GDJ invalide.");
+  });
 });
