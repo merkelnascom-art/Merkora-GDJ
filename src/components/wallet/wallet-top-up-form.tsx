@@ -84,7 +84,20 @@ export function WalletTopUpForm() {
       <div style={{ color: "#b28c4e", fontSize: 10, fontWeight: 800, letterSpacing: 1.5 }}>RECHARGE MANUELLE</div>
       <h2 style={{ margin: "7px 0", fontSize: 22 }}>Acheter des GDJ</h2>
       <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.65 }}>
-        Envoie d'abord l'argent depuis ton téléphone, puis transmets la référence ou le reçu. Ton portefeuille sera crédité uniquement après vérification par l'administrateur.
+        Cette partie sert uniquement à ajouter des GDJ à ton portefeuille. Envoie d'abord l'argent depuis ton téléphone, puis transmets la référence ou le reçu. Le crédit sera ajouté uniquement après vérification par l'administrateur.
+      </p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,240px),1fr))", gap: 10, marginBottom: 18 }}>
+        <div style={{ border: "1px solid #cfe5d9", borderRadius: 12, padding: 13, background: "#f1f8f5" }}>
+          <strong style={{ display: "block", color: "#176b58", fontSize: 13 }}>1. Recharge = crédit (+ GDJ)</strong>
+          <p style={{ margin: "6px 0 0", color: "#58736a", fontSize: 12, lineHeight: 1.6 }}>Tu paies en FCFA par Celtiis ou MTN. Après contrôle du paiement, MerKora ajoute les GDJ à ton solde.</p>
+        </div>
+        <div style={{ border: "1px solid #e5d9c4", borderRadius: 12, padding: 13, background: "#fbf8f1" }}>
+          <strong style={{ display: "block", color: "#8a6936", fontSize: 13 }}>2. Dépense = débit (− GDJ)</strong>
+          <p style={{ margin: "6px 0 0", color: "#75664e", fontSize: 12, lineHeight: 1.6 }}>Ce n'est pas une recharge : une fonctionnalité payante affichera son prix en GDJ. Tu devras confirmer avant le débit. Si l'opération échoue après réservation des crédits, ceux-ci devront être libérés ou restaurés.</p>
+        </div>
+      </div>
+      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 11, lineHeight: 1.6 }}>
+        Important : les dépenses seront lancées depuis la fonctionnalité concernée, pas depuis ce formulaire de recharge.
       </p>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 12, marginBottom: 18 }}>
