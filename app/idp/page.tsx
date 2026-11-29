@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { getAuthenticatedContext } from "@/lib/supabase/auth-context";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { createIdpRequest } from "./actions";
@@ -67,6 +68,7 @@ export default async function IdpPage({
               <h2>Nouvelle demande d'accompagnement</h2>
               <p>Présente ton activité, ton idée ou la difficulté que tu souhaites résoudre. Tu n'as pas besoin de connaître les termes techniques.</p>
               <form action={createIdpRequest} className="mk2-idp-form">
+                <input type="hidden" name="submissionKey" value={randomUUID()} />
                 <label>
                   <span>Titre de la demande</span>
                   <input name="title" required maxLength={160} placeholder="Ex. : Organiser la gestion de mon centre de formation" />
