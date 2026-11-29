@@ -326,3 +326,16 @@ Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifi�
 - CI GitHub Actions doit être validée sur le dernier SHA de la branche après la série de modifications.
 - Les migrations IDP, dossier et GDJ n'ont pas été appliquées ; leurs smoke tests restent à exécuter sur une base jetable/isolée.
 - Aucun merge, déploiement, paiement fournisseur ou changement de données de production.
+
+
+## Point de reprise — 29 novembre 2026, Organisation et suivi client
+
+- IDP : ajout de `/idp/suivi`, qui affiche au client ses demandes réellement transmises et les événements de statut. Les notes administratives privées ne sont pas exposées.
+- Organisation : ajout de la migration additive `202611290006_organization_workspaces.sql` pour organisations, membres, départements, espaces, rattachements de projets et audit append-only.
+- RLS activée sur chaque table ; les fonctions `is_org_member` et `is_org_admin` limitent l'accès par organisation.
+- Les départements et espaces sont liés à leur organisation par clés étrangères composites ; les rattachements de projet ne peuvent pas pointer vers un espace d'une autre organisation.
+- Le propriétaire initial est créé automatiquement et protégé contre la rétrogradation/suppression par les opérations ordinaires. Une seule adhésion propriétaire par organisation est imposée.
+- Les droits de modification du journal d'audit sont retirés aux utilisateurs authentifiés ; seules les lectures autorisées sont exposées.
+- Smoke test SQL ajouté dans `supabase/tests/organization_workspaces.sql`.
+- L'interface de gestion Organisation, invitations, transfert de propriété, facturation des sièges supplémentaires et tests RLS multi-comptes restent à construire.
+- Les migrations IDP et Organisation ont été durcies pour révoquer les privilèges par défaut avant d'accorder les droits précis. Aucune migration appliquée.
