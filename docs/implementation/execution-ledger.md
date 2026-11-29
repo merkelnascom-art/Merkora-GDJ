@@ -159,7 +159,9 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [x] Ajouter une clé idempotente unique pour chaque attribution de crédit.
 - [x] Relier chaque crédit à une écriture append-only du ledger.
 - [x] Restreindre les crédits à l'administrateur MerKora authentifié ou au service backend.
-- [x] Exiger une référence de paiement vérifié pour toute recharge achetée.
+- [x] Exiger une recharge d'au moins 1 000 GDJ (250 FCFA) et un multiple de 4 GDJ, avec référence de paiement unique vérifiée.
+- [x] Fixer le bonus de bienvenue à 2 000 GDJ et le limiter à une attribution par portefeuille.
+- [x] Exiger une référence d'événement unique pour chaque crédit d'abonnement.
 - [x] Bloquer explicitement les crédits de parrainage tant que le montant officiel reste contradictoire.
 - [x] Exposer les totaux cumulés crédités par origine sans les confondre avec les soldes disponibles par origine.
 - [x] Ajouter un smoke test SQL de privilèges, RLS, immutabilité, garde de parrainage et historique administrateur.
