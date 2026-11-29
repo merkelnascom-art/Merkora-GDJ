@@ -17,7 +17,7 @@ type TariffOption = {
   label: string;
   capabilityId: string;
   domainIds: string[];
-  moduleIds: string[];
+  moduleIds?: string[];
   billingMode: "fixed" | "variable" | "included" | "manual_review";
   unitPriceXof: number;
   unitLabel: string;
