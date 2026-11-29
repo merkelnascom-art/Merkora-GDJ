@@ -512,7 +512,7 @@ Deno.serve(async (request: Request) => {
     try {
       await finish("failed_retryable", null, safeCode, "Le traitement du dossier de lancement a échoué. Une reprise contrôlée est nécessaire.");
     } catch {
-      return json({ error: "handoff_finalize_failed", claimToken }, 503);
+      return json({ error: "handoff_finalize_failed" }, 503);
     }
     return json({ status: "failed_retryable", error: safeCode }, 503);
   }
