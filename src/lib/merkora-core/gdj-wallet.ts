@@ -65,7 +65,7 @@ export function halfUnitsToGdj(amountHalfGdj: number): number {
   return amountHalfGdj / HALF_UNITS_PER_GDJ;
 }
 
-/** 1.5 GDJ is charged for every started 10-GDJ tranche. */
+/** 1.5 GDJ is charged for every completed 10-GDJ tranche. */
 export function calculateTransferFeeGdj(amountGdj: number): number {
   const amountHalfGdj = gdjToHalfUnits(amountGdj);
   if (amountHalfGdj < 20) {
