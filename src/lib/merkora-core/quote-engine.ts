@@ -140,7 +140,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
   );
   const fullyIncludedModularScope =
     input.commercialMode === "custom_modular" &&
-    input.items.length > 0 &&
+    input.items.some((item) => item.commercialRole === "module") &&
     input.items.every((item) => item.billingTreatment === "included");
   if (primaryItems.length === 0 && !fullyIncludedModularScope) {
     reviewReasons.push({
