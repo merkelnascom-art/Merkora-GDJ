@@ -141,7 +141,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   update public.gdj_wallet_accounts
   set user_id = null,
@@ -150,7 +150,7 @@ begin
   where user_id = old.id;
   return old;
 end;
-$;
+$$;
 
 revoke all on function public.gdj_wallet_close_before_user_delete() from public, anon, authenticated;
 drop trigger if exists on_auth_user_deleted_gdj_wallet on auth.users;
@@ -170,7 +170,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user_id uuid := auth.uid();
   v_account public.gdj_wallet_accounts%rowtype;
@@ -256,7 +256,7 @@ begin
     'recent_entries', v_recent_entries
   );
 end;
-$;
+$$;
 
 revoke all on function public.gdj_get_wallet_summary() from public, anon;
 grant execute on function public.gdj_get_wallet_summary() to authenticated;
@@ -269,7 +269,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_account public.gdj_wallet_accounts%rowtype;
   v_display_name text;
@@ -308,7 +308,7 @@ begin
     'display_name', v_display_name
   );
 end;
-$;
+$$;
 
 revoke all on function public.gdj_lookup_wallet_recipient(text) from public, anon;
 grant execute on function public.gdj_lookup_wallet_recipient(text) to authenticated;
