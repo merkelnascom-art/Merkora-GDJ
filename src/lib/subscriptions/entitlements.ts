@@ -106,6 +106,33 @@ export function evaluateMonthlyRenewal(input: {
   };
 }
 
+export type SubscriptionAccessDecision =
+  | { status: "active"; daysRemaining: null; automaticSuspension: false; dataDeletion: false }
+  | { status: "grace_period"; daysRemaining: number; automaticSuspension: false; dataDeletion: false }
+  | { status: "pending_admin_review"; daysRemaining: 0; automaticSuspension: false; dataDeletion: false };
+
+/** After grace expiry, access is reviewed by an administrator; no automatic suspension or deletion occurs. */
+export function evaluateSubscriptionAccess(input: {
+  planId: SubscriptionPlanId;
+  expiresAt: string;
+  now: string;
+}): SubscriptionAccessDecision {
+  const expiry = Date.parse(input.expiresAt);
+  const now = Date.parse(input.now);
+  if (!Number.isFinite(expiry) || !Number.isFinite(now)) {
+    throw new Error("Les dates d'abonnement doivent être valides.");
+  }
+  if (now <= expiry) {
+    return { status: "active", daysRemaining: null, automaticSuspension: false, dataDeletion: false };
+  }
+  const graceEndsAt = expiry + SUBSCRIPTION_PLANS[input.planId].graceDays * 24 * 60 * 60 * 1000;
+  if (now <= graceEndsAt) {
+    const daysRemaining = Math.ceil((graceEndsAt - now) / (24 * 60 * 60 * 1000));
+    return { status: "grace_period", daysRemaining, automaticSuspension: false, dataDeletion: false };
+  }
+  return { status: "pending_admin_review", daysRemaining: 0, automaticSuspension: false, dataDeletion: false };
+}
+
 /** Annual bonus handling is deliberately blocked until the commercial rule is confirmed. */
 export function evaluateAnnualRenewalBonus(planId: SubscriptionPlanId): RenewalDecision {
   return {
