@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { adminSignOut } from "@/lib/supabase/admin-auth-actions";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 import "./workspace.css";
 
 const groups = [
@@ -30,6 +31,21 @@ const modules = [
 
 export default async function AdminWorkspacePage() {
   const admin = await requireMerkoraAdmin();
+  const supabase = await getSupabaseServerClient();
+  const [requestsCount, idpCount, invoicesCount, pendingTopUps, launchesCount] = supabase ? await Promise.all([
+    supabase.from("client_requests").select("id", { count: "exact", head: true }),
+    supabase.from("idp_requests").select("id", { count: "exact", head: true }),
+    supabase.from("client_invoices").select("id", { count: "exact", head: true }),
+    supabase.from("gdj_wallet_topup_requests").select("id", { count: "exact", head: true }).eq("status", "pending_review"),
+    supabase.from("client_project_launches").select("id", { count: "exact", head: true }),
+  ]) : [null, null, null, null, null];
+  const stats = [
+    { label: "Demandes projets", value: requestsCount?.error ? "—" : String(requestsCount?.count ?? 0), note: "Dossiers reçus" },
+    { label: "Demandes IDP", value: idpCount?.error ? "—" : String(idpCount?.count ?? 0), note: "Accompagnements" },
+    { label: "Factures émises", value: invoicesCount?.error ? "—" : String(invoicesCount?.count ?? 0), note: "Registre commercial" },
+    { label: "Recharges à vérifier", value: pendingTopUps?.error ? "—" : String(pendingTopUps?.count ?? 0), note: "Contrôle manuel requis" },
+    { label: "Projets lancés", value: launchesCount?.error ? "—" : String(launchesCount?.count ?? 0), note: "Historique des lancements" },
+  ];
 
   return (
     <main className="mk-admin-shell">
@@ -56,6 +72,10 @@ export default async function AdminWorkspacePage() {
           <section className="mk-admin-hero">
             <div><span className="mk-admin-eyebrow">CENTRE DE COMMANDE · MERKORA GDJ</span><h1>Tout piloter.<br/><em>Au même endroit.</em></h1><p>Supervise les demandes, la conception, les devis, les portefeuilles et la préparation des réalisations depuis ton espace administrateur.</p></div>
             <div className="mk-admin-hero-art" aria-hidden="true"><div className="mk-admin-ring ring-a"/><div className="mk-admin-ring ring-b"/><div className="mk-admin-art-panel"><span>MK</span><strong>ADMIN<br/>WORKSPACE</strong><small>CONTROL · REVIEW · DELIVERY</small></div></div>
+          </section>
+
+          <section className="mk-admin-stats" aria-label="Indicateurs en temps réel">
+            {stats.map((stat) => <article key={stat.label}><strong>{stat.value}</strong><span>{stat.label}</span><small>{stat.note}</small></article>)}
           </section>
 
           <section className="mk-admin-overview">
