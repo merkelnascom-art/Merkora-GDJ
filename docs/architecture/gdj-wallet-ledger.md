@@ -1,0 +1,89 @@
+# Portefeuille GDJ — schéma et sécurité
+
+## Objectif de cette tranche
+
+Préparer un socle persistant pour les portefeuilles GDJ sans toucher à la base Supabase réelle. La migration est un fichier versionné dans le dépôt ; elle n'a pas été appliquée.
+
+## Tables ajoutées
+
+### `gdj_wallet_accounts`
+
+- Un compte de portefeuille par utilisateur authentifié.
+- Identifiant UUID interne et numéro de portefeuille unique généré.
+- Statuts `active`, `frozen`, `closed`.
+- La suppression d'un compte utilisateur anonymise le lien propriétaire (`user_id = null`) sans effacer le portefeuille ni son historique.
+- Un portefeuille est créé à l'inscription ; les comptes déjà existants reçoivent un portefeuille vide lors de l'application de la migration.
+- La création du portefeuille ne crédite aucun GDJ.
+
+Le numéro généré utilise actuellement un identifiant opaque préfixé `GDJ-`. Ce format technique n'est pas une décision de marque irréversible ; il devra être vérifié dans l'interface avant l'ouverture publique.
+
+### `gdj_wallet_transfers`
+
+- Enregistre les deux parties d'un transfert dans une seule opération.
+- Conserve le montant envoyé et les frais séparément, en demi-GDJ entiers.
+- La clé d'idempotence est unique.
+- Le montant envoyé est un nombre entier de GDJ, au minimum 10 GDJ.
+- Les frais suivent la règle confirmée : `floor(montant / 10) × 1,5 GDJ`.
+- Un transfert vers son propre portefeuille est interdit.
+
+### `gdj_wallet_ledger`
+
+- Registre append-only.
+- Montants stockés en demi-GDJ entiers afin de représenter exactement 1,5 GDJ.
+- Une seule écriture par portefeuille et par opération.
+- Les transferts ont une écriture sortante (montant + frais) et une écriture entrante (montant exact reçu).
+- Les réservations, dépenses, libérations et restaurations disposent de champs dédiés.
+- Les écritures et transferts ne peuvent pas être modifiés ou supprimés ; les corrections futures devront être compensatoires.
+
+## Opérations actuellement préparées
+
+### Recherche du destinataire
+
+`gdj_lookup_wallet_recipient(wallet_number)` exige une session authentifiée et ne retourne que le numéro et le nom public du profil. Elle ne révèle ni adresse e-mail ni autres données personnelles. Le transfert est bloqué si le profil n'a pas de nom public renseigné.
+
+### Transfert atomique
+
+`gdj_transfer_gdj(wallet_number, amount_gdj, idempotency_key)` :
+
+1. Vérifie l'authentification et les paramètres.
+2. Identifie les deux portefeuilles.
+3. Empêche l'auto-transfert.
+4. Verrouille les deux lignes de portefeuille dans un ordre déterministe.
+5. Rejoue une opération déjà achevée si la clé idempotente et les paramètres correspondent.
+6. Calcule le solde disponible à partir du ledger.
+7. Vérifie que l'expéditeur peut payer le montant et les frais.
+8. Inscrit le transfert et ses deux écritures dans la même transaction SQL.
+
+Les opérations concurrentes sur un même portefeuille sont sérialisées par verrouillage. Une clé idempotente réutilisée pour un autre transfert est rejetée.
+
+## Sécurité
+
+- RLS activé sur les trois tables.
+- Un utilisateur ne peut lire que son propre portefeuille et son ledger.
+- Un transfert est visible aux deux participants.
+- Les clients authentifiés n'ont aucun droit direct d'insertion, modification ou suppression.
+- Les mutations passent par des RPC contrôlées.
+- Les RPC sont refusées aux utilisateurs anonymes.
+- Les écritures du ledger et les transferts sont protégés par des triggers d'immutabilité.
+- Les fonctions sensibles utilisent `SECURITY DEFINER` avec `search_path = ''` et contrôlent explicitement `auth.uid()`.
+
+## Limites de cette tranche
+
+Cette migration ne met pas encore en place :
+- les recharges et la confirmation des paiements FCFA ;
+- le bonus de bienvenue et les crédits promotionnels ;
+- les crédits par abonnement et parrainage ;
+- les débits de devis/prestations ;
+- les réservations, libérations et restaurations par RPC ;
+- les écrans portefeuille, recharge, transfert et historique ;
+- les notifications, contrôles anti-fraude et outils administrateur.
+
+Ces opérations doivent être ajoutées séparément avec leurs propres clés d'idempotence, validations et tests. Aucun crédit ne doit être créé à partir d'une simple déclaration client de paiement.
+
+## Migration et vérification
+
+- Migration préparée : `supabase/migrations/202611290002_gdj_wallet_core.sql`.
+- Smoke test SQL préparé : `supabase/tests/gdj_wallet_core.sql`.
+- Le test SQL doit être exécuté sur une base locale ou une branche Supabase isolée après application de la migration.
+- La migration n'a pas été appliquée au projet Supabase connecté.
+- Aucune donnée réelle n'a été modifiée.
