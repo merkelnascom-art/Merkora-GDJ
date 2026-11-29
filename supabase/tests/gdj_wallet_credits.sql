@@ -34,6 +34,19 @@ begin
     raise exception 'Wallet credit RPC grants are incorrect.';
   end if;
 
+  if not has_function_privilege('authenticated', 'public.gdj_admin_recent_wallet_credits()', 'EXECUTE')
+    or has_function_privilege('anon', 'public.gdj_admin_recent_wallet_credits()', 'EXECUTE') then
+    raise exception 'Administrator wallet credit history RPC grants are incorrect.';
+  end if;
+
+  if not exists (
+    select 1 from pg_indexes
+    where schemaname = 'public'
+      and indexname = 'gdj_wallet_credits_purchased_reference_once_idx'
+  ) then
+    raise exception 'A purchased payment reference could be credited more than once.';
+  end if;
+
   select p.prosecdef, pg_get_functiondef(p.oid)
   into v_definer, v_definition
   from pg_proc p
