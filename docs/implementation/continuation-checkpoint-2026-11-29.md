@@ -163,3 +163,23 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - Le workflow et le worker de Fabrique existent dans la branche distincte `feature/merkora-factory-unified-runtime`, pas dans la base de la PR #82. Cette branche est fortement divergente (plus de 600 commits de chaque côté) et le worker dépend d'un Vercel Sandbox et d'une confirmation de coût. Il n'a pas été fusionné ni raccordé à l'outbox GDJ pour éviter d'introduire un grand changement ou une dépense non autorisée.
 - Le paiement GDJ crée donc, dans le contrat SQL prévu, une entrée outbox `pending`; il ne déclenche pas encore réellement la Fabrique dans cette PR.
 - Aucun test n'a touché au solde, aux factures, aux recharges ou à d'autres données réelles. Aucun environnement payant, merge, déploiement ou changement de `main`.
+
+
+## Validation réelle du socle GDJ et registre PCTD — 29 novembre 2026, 18:50 UTC
+
+- Projet Supabase vérifié en lecture seule avant intervention : projet MerKora GDJ tvwkickjtqjqwoiidmxj (ne pas confondre avec WALL Trade). Historique antérieur intact ; aucune migration GDJ ni PCTD n'était enregistrée.
+- Migrations additives appliquées avec succès via Supabase MCP, sans reset ni suppression :
+  - gdj_wallet_core : comptes portefeuille, registre append-only, transferts, RLS, provisioning de portefeuilles pour les comptes Auth existants.
+  - gdj_wallet_credits : crédits contrôlés, sources, idempotence, références anti-doublon.
+  - gdj_wallet_operations : dépense, réservation, règlement, libération et restauration compensatoire.
+  - gdj_wallet_topups : demandes Celtiis/MTN, preuves privées, file admin et approbation/refus atomiques.
+  - pctd_tariff_registry : règles tarifaires, historique des tarifs et évaluations PCTD.
+- Le SQL a d'abord été exécuté dans une transaction de validation suivie d'un rollback. Les smoke tests SQL de structure/RLS/grants ont tous réussi. Les scripts de tests ont été corrigés : apostrophes échappées dans la migration des crédits, condition de libération alignée sur l'agrégation du ledger et signature exacte du RPC de recharge.
+- Test transactionnel de comportement exécuté avec deux utilisateurs temporaires créés puis annulés dans la même transaction : provisioning automatique, crédit de test via service role, débit idempotent, réservation, règlement partiel, libération du reste, transfert de 100 GDJ avec frais de 15 GDJ, soumission/rejeu d'une recharge MTN de 250 FCFA, solde final attendu de 735 GDJ et refus d'une dépense excédentaire. Le test a réussi et la transaction a été annulée.
+- Vérification post-application : 4 comptes GDJ pour 4 utilisateurs Auth ; 0 écriture ledger, 0 crédit, 0 demande de recharge ; bucket de preuve présent et privé. Aucun solde n'a été crédité et aucune recharge réelle n'a été déclarée.
+- Les quatre smoke tests SQL GDJ ont ensuite été rejoués en lecture seule sur le schéma réellement installé : succès. Les migrations apparaissent dans l'historique Supabase avec leurs noms et horodatages.
+- Le registre PCTD a été testé avec le brouillon de checkout dans une transaction annulée : le SQL compile et le test de contrat facture passe lorsque le registre PCTD est présent. Le brouillon docs/implementation/gdj-invoice-checkout.sql.draft n'a pas été appliqué : les RPC d'acceptation de devis, création de facture, paiement GDJ et outbox Fabrique ne sont donc pas encore actifs.
+- État de données après les tests : aucun utilisateur temporaire, aucune ligne ledger/crédit/recharge de test. Les comptes GDJ vides sont les enveloppes de portefeuille attendues pour les 4 comptes Auth déjà existants.
+- Conseillers Supabase : avertissement sur 13 fonctions SECURITY DEFINER accessibles aux utilisateurs authentifiés ; ces RPC sont prévues comme points d'entrée et contiennent des contrôles d'identité/propriété ou d'administration, et les smoke tests vérifient leurs droits. L'avertissement Auth sur la protection des mots de passe compromis reste à traiter dans les paramètres Auth. L'audit performance signale aussi plusieurs clés étrangères non indexées (certaines historiques, certaines nouvelles) et des index encore inutilisés ; à revoir avec le trafic réel.
+- CI sur le commit de tête a09dbe7bd39ab825ab410abeeb41326caf4eafed : Verify MerKora run 46297245897 et Quality checks run 46297245900 réussis.
+- PR #82 reste ouverte et en brouillon. Aucun merge, aucun déploiement, aucune modification de main, aucun Sandbox Vercel et aucune dépense payante.
