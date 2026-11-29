@@ -229,7 +229,7 @@ create or replace function public.organization_protect_owner_membership()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if old.role = 'owner' then
     if tg_op = 'DELETE' or new.role <> 'owner' or new.status <> 'active' or new.user_id <> old.user_id then
@@ -238,7 +238,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.organization_protect_owner_membership() from public, anon, authenticated;
 drop trigger if exists organization_owner_membership_protected on public.organization_memberships;
