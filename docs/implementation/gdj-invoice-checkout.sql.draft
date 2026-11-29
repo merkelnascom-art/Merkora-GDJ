@@ -1048,3 +1048,28 @@ grant execute on function private.gdj_admin_configure_factory_launch(uuid, text,
 
 -- IMPORTANT: this remains a reviewed SQL draft. It is not a numbered
 -- migration, has not been applied, and does not activate the dispatcher.
+
+
+-- PostgREST entrypoint. The actual privileged operation remains in the
+-- non-exposed private schema and re-checks the authenticated administrator.
+create or replace function public.gdj_admin_configure_factory_launch(
+  p_request_id uuid,
+  p_launch_mode text,
+  p_confirm_external_budget boolean default false,
+  p_dispatch_budget_limit_xof bigint default null
+)
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $$
+  select private.gdj_admin_configure_factory_launch(
+    p_request_id,
+    p_launch_mode,
+    p_confirm_external_budget,
+    p_dispatch_budget_limit_xof
+  );
+$$;
+
+revoke all on function public.gdj_admin_configure_factory_launch(uuid, text, boolean, bigint) from public, anon;
+grant execute on function public.gdj_admin_configure_factory_launch(uuid, text, boolean, bigint) to authenticated;
