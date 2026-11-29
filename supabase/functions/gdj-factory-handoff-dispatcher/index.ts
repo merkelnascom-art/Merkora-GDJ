@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
-import { buildFactoryJobPayload, type VerifiedFactoryHandoff } from "../../../src/lib/merkora-core/factory-handoff-job.ts";
+import { buildFactoryJobPayload, type VerifiedFactoryHandoff } from "../_shared/factory-handoff-job.ts";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_OWNER = "merkelnascom-art";
