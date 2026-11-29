@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { browserDossierStorage, canRestoreCloudDossier, markDossierSyncedIfNotOlder, readLocalDossiers, saveLocalDossier, type LocalDossier } from "@/lib/dossiers/local-dossiers";
 
-type CloudDossier = { id: string; title: string; payload: unknown; version: number; updated_at: string };
+type CloudDossier = { id: string; title: string; journey: "catalogue" | "idp" | "drt"; payload: unknown; version: number; updated_at: string };
 
 export default function ProjectsPage() {
   const [local, setLocal] = useState<LocalDossier[]>([]);
@@ -61,7 +61,7 @@ export default function ProjectsPage() {
       return;
     }
     try {
-      saveLocalDossier(storage, { id: dossier.id, title: dossier.title, journey: "drt", payload: dossier.payload, version: dossier.version, syncedVersion: dossier.version, updatedAt: new Date().toISOString() });
+      saveLocalDossier(storage, { id: dossier.id, title: dossier.title, journey: dossier.journey, payload: dossier.payload, version: dossier.version, syncedVersion: dossier.version, updatedAt: new Date().toISOString() });
       if (dossier.payload && typeof dossier.payload === "object") window.sessionStorage.setItem("merkora-v2-understanding-session", JSON.stringify(dossier.payload));
       window.sessionStorage.removeItem("merkora-v2-new-journey");
       refreshLocal();
@@ -78,6 +78,7 @@ export default function ProjectsPage() {
     try {
       for (const dossier of local) {
         const exists = cloud.find(item => item.id === dossier.id);
+        if (exists && exists.journey !== (dossier.journey ?? "drt")) { conflicts++; continue; }
         if (exists && dossier.syncedVersion === undefined) { conflicts++; continue; }
         if (exists && dossier.syncedVersion !== undefined) {
           if (exists.version !== dossier.syncedVersion || dossier.version < dossier.syncedVersion) { conflicts++; continue; }
