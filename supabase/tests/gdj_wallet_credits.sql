@@ -1,0 +1,71 @@
+-- Run after 202611290002_gdj_wallet_core.sql and 202611290003_gdj_wallet_credits.sql
+-- on a disposable/local Supabase database. Read-only smoke test.
+
+do $$
+declare
+  v_rls boolean;
+  v_definer boolean;
+  v_definition text;
+begin
+  if to_regclass('public.gdj_wallet_credits') is null then
+    raise exception 'Missing GDJ wallet credits table.';
+  end if;
+
+  select c.relrowsecurity into v_rls
+  from pg_class c
+  where c.oid = 'public.gdj_wallet_credits'::regclass;
+  if v_rls is distinct from true then
+    raise exception 'RLS is not enabled on gdj_wallet_credits.';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.gdj_wallet_credits', 'INSERT')
+    or has_table_privilege('authenticated', 'public.gdj_wallet_credits', 'UPDATE')
+    or has_table_privilege('authenticated', 'public.gdj_wallet_credits', 'DELETE') then
+    raise exception 'Authenticated users must not write wallet credits directly.';
+  end if;
+
+  if not has_table_privilege('authenticated', 'public.gdj_wallet_credits', 'SELECT') then
+    raise exception 'Wallet credit history read grant is missing.';
+  end if;
+
+  if not has_function_privilege('authenticated', 'public.gdj_wallet_credit(text,bigint,text,text,text,text)', 'EXECUTE')
+    or not has_function_privilege('service_role', 'public.gdj_wallet_credit(text,bigint,text,text,text,text)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.gdj_wallet_credit(text,bigint,text,text,text,text)', 'EXECUTE') then
+    raise exception 'Wallet credit RPC grants are incorrect.';
+  end if;
+
+  select p.prosecdef, pg_get_functiondef(p.oid)
+  into v_definer, v_definition
+  from pg_proc p
+  where p.oid = 'public.gdj_wallet_credit(text,bigint,text,text,text,text)'::regprocedure;
+
+  if v_definer is distinct from true then
+    raise exception 'Wallet credit RPC must use SECURITY DEFINER.';
+  end if;
+
+  if position('is_merkora_admin' in v_definition) = 0
+    or position('service_role' in v_definition) = 0
+    or position('referral' in v_definition) = 0 then
+    raise exception 'Wallet credit RPC authorization and referral guard are missing.';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'gdj_wallet_credits_immutable'
+      and not tgisinternal
+  ) then
+    raise exception 'Wallet credit immutability trigger is missing.';
+  end if;
+
+  if not exists (
+    select 1 from pg_attribute
+    where attrelid = 'public.gdj_wallet_ledger'::regclass
+      and attname = 'credit_source'
+      and not attisdropped
+  ) then
+    raise exception 'Wallet ledger credit source field is missing.';
+  end if;
+
+  raise notice 'GDJ wallet credits schema/security smoke test passed.';
+end;
+$$;
