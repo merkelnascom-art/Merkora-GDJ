@@ -270,16 +270,24 @@ begin
     );
   end if;
 
-  if v_sender.status <> 'active' or v_recipient.status <> 'active' then
-    raise exception 'Un des portefeuilles est temporairement indisponible.';
-  end if;
-
   -- A deterministic lock order prevents deadlocks for simultaneous opposite transfers.
   perform 1
   from public.gdj_wallet_accounts a
   where a.id in (v_sender.id, v_recipient.id)
   order by a.id
   for update;
+
+  -- Refresh locked rows so a concurrent freeze cannot be bypassed by stale status values.
+  select * into v_sender
+  from public.gdj_wallet_accounts
+  where id = v_sender.id;
+  select * into v_recipient
+  from public.gdj_wallet_accounts
+  where id = v_recipient.id;
+
+  if v_sender.status <> 'active' or v_recipient.status <> 'active' then
+    raise exception 'Un des portefeuilles est temporairement indisponible.';
+  end if;
 
   -- Recheck after acquiring account locks to serialize concurrent requests.
   select * into v_existing
