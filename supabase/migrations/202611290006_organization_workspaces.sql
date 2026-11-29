@@ -39,13 +39,14 @@ create table if not exists public.organization_departments (
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (organization_id, name)
+  unique (organization_id, name),
+  unique (id, organization_id)
 );
 
 create table if not exists public.organization_workspaces (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete restrict,
-  department_id uuid references public.organization_departments(id) on delete restrict,
+  department_id uuid,
   name text not null check (length(btrim(name)) between 2 and 120),
   description text,
   visibility text not null default 'restricted' check (visibility in ('restricted', 'organization')),
@@ -53,19 +54,26 @@ create table if not exists public.organization_workspaces (
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (organization_id, name)
+  unique (organization_id, name),
+  unique (id, organization_id),
+  constraint organization_workspaces_department_same_org foreign key (department_id, organization_id)
+    references public.organization_departments(id, organization_id) on delete restrict
 );
 
 create table if not exists public.organization_project_links (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete restrict,
   project_ref text not null check (length(btrim(project_ref)) between 1 and 160),
-  department_id uuid references public.organization_departments(id) on delete restrict,
-  workspace_id uuid references public.organization_workspaces(id) on delete restrict,
+  department_id uuid,
+  workspace_id uuid,
   status text not null default 'active' check (status in ('active', 'archived')),
   linked_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
-  unique (organization_id, project_ref)
+  unique (organization_id, project_ref),
+  constraint organization_project_department_same_org foreign key (department_id, organization_id)
+    references public.organization_departments(id, organization_id) on delete restrict,
+  constraint organization_project_workspace_same_org foreign key (workspace_id, organization_id)
+    references public.organization_workspaces(id, organization_id) on delete restrict
 );
 
 create table if not exists public.organization_audit_events (
@@ -77,6 +85,9 @@ create table if not exists public.organization_audit_events (
   details jsonb not null default '{}'::jsonb check (jsonb_typeof(details) = 'object'),
   created_at timestamptz not null default now()
 );
+
+create unique index if not exists organization_one_owner_idx
+  on public.organization_memberships (organization_id) where role = 'owner';
 
 create index if not exists organization_memberships_user_idx
   on public.organization_memberships (user_id, status);
@@ -212,6 +223,28 @@ create trigger organizations_create_owner_membership
 after insert on public.organizations
 for each row execute function public.organization_create_owner_membership();
 
+
+create or replace function public.organization_protect_owner_membership()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if old.role = 'owner' then
+    if tg_op = 'DELETE' or new.role <> 'owner' or new.status <> 'active' or new.user_id <> old.user_id then
+      raise exception 'Le propriétaire principal doit être transféré par une procédure dédiée ; son accès ne peut pas être retiré ici.';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.organization_protect_owner_membership() from public, anon, authenticated;
+drop trigger if exists organization_owner_membership_protected on public.organization_memberships;
+create trigger organization_owner_membership_protected
+before update or delete on public.organization_memberships
+for each row execute function public.organization_protect_owner_membership();
+
 create or replace function public.organization_audit_membership_change()
 returns trigger
 language plpgsql
@@ -231,7 +264,7 @@ begin
       'status', coalesce(new.status, old.status)
     )
   );
-  return coalesce(new, old);
+  return new;
 end;
 $$;
 
