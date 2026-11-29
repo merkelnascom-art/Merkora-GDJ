@@ -9,6 +9,7 @@ const groups = [
     { label: "Tableau de bord", href: "/admin", icon: "⌂", active: true },
     { label: "Demandes clients", href: "/admin/requests", icon: "▤", note: "IDP" },
     { label: "Organisations", href: "/admin/organizations", icon: "▥" },
+    { label: "Abonnements", href: "/admin/subscriptions", icon: "◷" },
   ]},
   { title: "CONCEPTION & TARIFICATION", items: [
     { label: "PCTD · Tarification", href: "/admin/pctd", icon: "₣" },
@@ -29,24 +30,29 @@ const modules = [
   { title: "Recharges GDJ", description: "Vérifie les références et justificatifs avant toute attribution de crédits au portefeuille d'un client.", href: "/admin/wallet/recharges", action: "Examiner les recharges", icon: "↗", category: "CONTRÔLE FINANCIER", color: "sky" },
   { title: "Fabrique & lancement", description: "Examine les prérequis, les autorisations et le mode de lancement. Aucun lancement externe n'est déclenché depuis ce tableau.", href: "/admin/factory-launch", action: "Voir les lancements", icon: "⌁", category: "PRODUCTION", color: "navy" },
   { title: "Organisations & abonnements", description: "Consulte les règles Organisation, les capacités multi-entités, les places contractuelles et les avantages GDJ.", href: "/admin/organizations", action: "Gérer les règles Organisation", icon: "▥", category: "COMPTES & ABONNEMENTS", color: "sky" },
+  { title: "Suivi des abonnements", description: "Surveille les offres, paiements GDJ, périodes de grâce et dossiers nécessitant une décision administrative.", href: "/admin/subscriptions", action: "Examiner les abonnements", icon: "◷", category: "CONTRATS & FIDÉLITÉ", color: "green" },
 ];
 
 export default async function AdminWorkspacePage() {
   const admin = await requireMerkoraAdmin();
   const supabase = await getSupabaseServerClient();
-  const [requestsCount, idpCount, invoicesCount, pendingTopUps, launchesCount] = supabase ? await Promise.all([
+  const [requestsCount, idpCount, invoicesCount, pendingTopUps, launchesCount, subscriptionsCount, reviewCount] = supabase ? await Promise.all([
     supabase.from("client_requests").select("id", { count: "exact", head: true }),
     supabase.from("idp_requests").select("id", { count: "exact", head: true }),
     supabase.from("client_invoices").select("id", { count: "exact", head: true }),
     supabase.from("gdj_wallet_topup_requests").select("id", { count: "exact", head: true }).eq("status", "pending_review"),
     supabase.from("client_project_launches").select("id", { count: "exact", head: true }),
-  ]) : [null, null, null, null, null];
+    supabase.from("client_subscriptions").select("id", { count: "exact", head: true }),
+    supabase.from("client_subscriptions").select("id", { count: "exact", head: true }).eq("status", "pending_admin_review"),
+  ]) : [null, null, null, null, null, null, null];
   const stats = [
     { label: "Demandes projets", value: requestsCount?.error ? "—" : String(requestsCount?.count ?? 0), note: "Dossiers reçus" },
     { label: "Demandes IDP", value: idpCount?.error ? "—" : String(idpCount?.count ?? 0), note: "Accompagnements" },
     { label: "Factures émises", value: invoicesCount?.error ? "—" : String(invoicesCount?.count ?? 0), note: "Registre commercial" },
     { label: "Recharges à vérifier", value: pendingTopUps?.error ? "—" : String(pendingTopUps?.count ?? 0), note: "Contrôle manuel requis" },
     { label: "Projets lancés", value: launchesCount?.error ? "—" : String(launchesCount?.count ?? 0), note: "Historique des lancements" },
+    { label: "Abonnements", value: subscriptionsCount?.error ? "—" : String(subscriptionsCount?.count ?? 0), note: "Comptes et organisations" },
+    { label: "Abonnements à examiner", value: reviewCount?.error ? "—" : String(reviewCount?.count ?? 0), note: "Décision administrative" },
   ];
 
   return (
