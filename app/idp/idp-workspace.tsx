@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { browserDossierStorage, getLatestLocalDossier, type LocalDossier } from "@/src/lib/dossiers/local-dossiers";
-import { persistDossierAndSync } from "@/src/lib/dossiers/save-and-sync";
+import { browserDossierStorage, getLatestLocalDossier, type LocalDossier } from "../../src/lib/dossiers/local-dossiers";
+import { persistDossierAndSync } from "../../src/lib/dossiers/save-and-sync";
 
 type IdpPayload = {
   projectName: string;
