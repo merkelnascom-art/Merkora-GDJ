@@ -1,6 +1,6 @@
 -- MerKora GDJ invoice checkout and hybrid factory handoff.
 -- Additive migration. Review and test in a disposable/local Supabase project before applying.
--- This file is committed to the feature branch only; it has NOT been applied to the connected project.
+-- Applied only to the Supabase Test MerKora project; never applied to production.
 
 -- 1) Existing FCFA invoices remain on their historical payment path.
 -- Only invoices created by the new accepted-PCTD-quote RPC are GDJ-payable.
