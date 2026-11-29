@@ -106,7 +106,7 @@ begin
   if v_user_id is null then
     raise exception 'Authentification requise.' using errcode = '42501';
   end if;
-  if p_payment_method not in ('celtiis', 'mtn') then
+  if p_payment_method is null or p_payment_method not in ('celtiis', 'mtn') then
     raise exception 'Le moyen de paiement doit être Celtiis ou MTN.';
   end if;
   if p_amount_xof is null or p_amount_xof < 250 or p_amount_xof > 1125000000000000 then
@@ -204,7 +204,7 @@ begin
   if auth.uid() is null or not public.is_merkora_admin() then
     raise exception 'Accès administrateur requis.' using errcode = '42501';
   end if;
-  if p_decision not in ('approve', 'reject') then
+  if p_decision is null or p_decision not in ('approve', 'reject') then
     raise exception 'Décision de recharge invalide.';
   end if;
   if p_decision = 'reject' and (v_note is null or char_length(v_note) < 5 or char_length(v_note) > 500) then
