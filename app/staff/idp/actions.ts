@@ -87,7 +87,10 @@ export async function publishIdpDossierVersion(formData: FormData): Promise<void
 
   const requestId = value(formData, "requestId");
   const changeSummary = value(formData, "changeSummary");
-  if (!requestId || !changeSummary) redirectWithError(requestId || "unknown", "missing-fields");
+  const versionKey = value(formData, "versionKey");
+  if (!requestId || !changeSummary || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(versionKey)) {
+    redirectWithError(requestId || "unknown", "missing-fields");
+  }
 
   const payload = {
     project_summary: value(formData, "projectSummary"),
@@ -105,8 +108,9 @@ export async function publishIdpDossierVersion(formData: FormData): Promise<void
     p_request_id: requestId,
     p_payload: payload,
     p_change_summary: changeSummary,
+    p_version_key: versionKey,
   });
-  if (error) redirectWithError(requestId, "version-failed");
+  if (error) redirect(`/staff/idp/${requestId}?error=version-failed&versionKey=${encodeURIComponent(versionKey)}`);
 
   revalidatePath(`/staff/idp/${requestId}`);
   revalidatePath(`/idp/${requestId}`);
