@@ -53,11 +53,13 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | WAL-005 | Ledger | Historique append-only, opérations idempotentes, pas de double débit/crédit, pas de solde négatif. | CONFIRMÉ | Correction par écriture compensatoire. |
 | WAL-006 | Réservation | Réserver les crédits pour les opérations longues, débiter au succès et libérer en cas d'échec. | CONFIRMÉ | Pas de débit si l'opération échoue. |
 | WAL-007 | Transfert | Minimum 10 GDJ ; le destinataire reçoit le montant annoncé ; frais payés en supplément par l'expéditeur. | CONFIRMÉ | Identité du destinataire montrée avant validation. |
-| WAL-008 | Frais transfert | 1,5 GDJ par tranche de 10 GDJ envoyés, et non 1,5 %. | CORRIGÉ | Vérifier l'arrondi exact par tests avant activation. |
+| WAL-008 | Frais transfert | Frais = plancher(montant envoyé / 10) × 1,5 GDJ ; une tranche complète de 10 GDJ ajoute 1,5 GDJ. | CONFIRMÉ | Exemples testés : 10–19 GDJ = 1,5 ; 20–29 GDJ = 3 ; 50–59 GDJ = 7,5. Ne pas arrondir chaque tranche commencée vers le haut. |
 | WAL-009 | Limite transfert | Aucune limite quotidienne a été indiquée. | CONFIRMÉ | Contrôles anti-fraude toujours requis. |
 | WAL-010 | Paiement mixte | Possibilité de combiner GDJ disponibles et paiement FCFA pour un devis. | CONFIRMÉ | Afficher la ventilation avant validation. |
 | WAL-011 | Parrainage | Deux montants contradictoires ont été retrouvés : 500 GDJ chacun et 1 000 GDJ chacun. | BLOQUÉ | Récompense indépendante de l'abonnement ; financée par MerKora, jamais prélevée sur le parrain. Le montant doit être confirmé avant activation. |
 | WAL-012 | Cumul parrainage/bienvenue | Cumul avec le bonus de bienvenue non confirmé. | À CONFIRMER | Ne pas supposer le cumul. |
+| WAL-013 | Précision du solde | Le solde doit accepter les demi-GDJ pour comptabiliser les frais de 1,5 GDJ. | CONFIRMÉ | Les transferts eux-mêmes restent en GDJ entiers jusqu'à validation de leur granularité. |
+| WAL-014 | Montant fractionnaire de transfert | L'envoi de 0,5 GDJ ou autre fraction n'est pas confirmé. | À CONFIRMER | Ne pas activer les transferts fractionnaires ; les frais peuvent néanmoins produire un solde en demi-GDJ. |
 
 ## Décisions consommation et fournisseurs
 
