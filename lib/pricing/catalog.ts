@@ -6,7 +6,7 @@
  * portent le statut "reconstructed" ; les historiques récupérés sont marqués
  * "historical-recovered". Aucun devis ne doit être débité sans acceptation.
  */
-export type TariffStatus = "historical-recovered" | "reconstructed";
+export type TariffStatus = "reconstructed";
 export type BillingAudience = "client" | "internal";
 export type TariffTier = "low" | "medium" | "high";
 
