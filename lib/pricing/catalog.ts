@@ -8,7 +8,7 @@
  */
 export type TariffStatus = "reconstructed";
 export type BillingAudience = "client" | "internal";
-export type TariffTier = "low" | "medium" | "high";
+export type TariffTier = "low" | "medium" | "high" | "very_high";
 
 export interface TierPrice {
   marketLowXof: number;
@@ -35,14 +35,16 @@ const p = (low: number, mid: number, high: number, price: number): TierPrice => 
   marketLowXof: low, marketMidXof: mid, marketHighXof: high, merkoraXof: price,
 });
 const tiers = (base: number): Record<TariffTier, TierPrice> => ({
-  low: p(base * 2, base * 3, base * 4, base),
-  medium: p(base * 2, base * 3, base * 4, Math.round(base * 1.35)),
-  high: p(base * 2, base * 3, base * 4, Math.round(base * 1.75)),
+  low: p(base * 2, base * 3, base * 4, Math.round(base * 0.8)),
+  medium: p(base * 2, base * 3, base * 4, base),
+  high: p(base * 2, base * 3, base * 4, Math.round(base * 1.35)),
+  very_high: p(base * 2, base * 3, base * 4, Math.round(base * 1.75)),
 });
 const fixedTiers = (base: number): Record<TariffTier, TierPrice> => ({
   low: p(base * 2, base * 3, base * 4, base),
   medium: p(base * 2, base * 3, base * 4, base),
   high: p(base * 2, base * 3, base * 4, base),
+  very_high: p(base * 2, base * 3, base * 4, base),
 });
 const item = (
   code: string, domain: string, category: string, name: string, base: number,
