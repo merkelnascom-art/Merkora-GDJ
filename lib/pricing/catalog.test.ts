@@ -25,14 +25,14 @@ describe("MerKora master tariff catalog", () => {
     expect(NEW_ACCOUNT_BONUS_GDJ).toBe(2000);
     expect(REFERRAL_BONUS_GDJ).toBe(1000);
     expect(SUBSCRIPTION_INVITEE_LIMITS).toEqual({ essentiel: 3, createur: 5 });
-    expect(SUBSCRIPTION_PLANS.essentiel).toMatchObject({ priceXof: 2500, yearlyPriceXof: 25000, monthlyGdj: 10000, initialBonusGdj: 5000, renewalBonusGdj: 7500, activeProjects: 3, prototypesPerProject: 2, invitedActiveLimit: 3 });
+    expect(SUBSCRIPTION_PLANS.essentiel).toMatchObject({ priceXof: 2500, yearlyPriceXof: 25000, monthlyPriceGdj: 10000, initialBonusGdj: 5000, renewalBonusGdj: 7500, activeProjects: 3, prototypesPerProject: 2, invitedActiveLimit: 3 });
     expect(SUBSCRIPTION_PLANS.createur).toMatchObject({
-      priceXof: 7500, yearlyPriceXof: 75000, monthlyGdj: 30000,
+      priceXof: 7500, yearlyPriceXof: 75000, monthlyPriceGdj: 30000,
       initialBonusGdj: 15000, renewalBonusGdj: 22500,
       activeProjects: 6, users: 4, workspaces: 3, invitedActiveLimit: 5,
     });
     expect(SUBSCRIPTION_PLANS.organisation).toMatchObject({
-      priceXof: 20000, yearlyPriceXof: 200000, monthlyGdj: 80000,
+      priceXof: 20000, yearlyPriceXof: 200000, monthlyPriceGdj: 80000,
       initialBonusGdj: 40000, renewalBonusGdj: 60000,
       activeProjects: 10, prototypesPerProject: 5, invitedActiveLimit: null,
       graceDays: 20,
