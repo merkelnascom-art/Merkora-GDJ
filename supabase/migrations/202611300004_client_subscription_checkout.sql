@@ -265,8 +265,18 @@ begin
   select * into v_current from public.client_subscriptions
   where user_id = v_user_id for update;
   if found then
+    if v_current.organization_id is not null and v_current.status in ('suspended', 'cancelled') then
+      raise exception 'Cet espace Organisation a été suspendu ou résilié par décision administrative. Contacte l’administration.';
+    end if;
     if v_current.plan_id = 'organisation' and v_current.organization_id is not null and v_plan_id <> 'organisation' then
-      raise exception 'Un abonnement Organisation actif doit être renouvelé ou traité par un administrateur avant tout changement d’offre.';
+      raise exception 'Un abonnement Organisation doit être renouvelé ou traité par un administrateur avant tout changement d’offre.';
+    end if;
+    if v_current.plan_id = 'organisation' and v_current.organization_id is not null
+      and v_current.expires_at is not null and v_current.expires_at <= now() then
+      raise exception 'Utilise le renouvellement Organisation pour conserver l’espace et recevoir le bonus de fidélité prévu.';
+    end if;
+    if v_current.status = 'suspended' then
+      raise exception 'Cet abonnement a été suspendu par l’administration. Contacte le support avant tout nouvel achat.';
     end if;
     if v_current.plan_id <> 'decouverte'
       and v_current.status not in ('cancelled', 'suspended')
