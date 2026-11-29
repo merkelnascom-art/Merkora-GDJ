@@ -295,3 +295,39 @@ This code protects the Next.js admin routes, but it does not rewrite production 
 - Keep the OTP code single-use and do not create a fallback password or browser-only admin flag.
 - Admin server actions that mutate data must call the same server-side admin guard; a protected page layout alone is not sufficient to secure independent route handlers or server actions.
 - Never expose a Supabase service-role/secret key to the browser.
+
+## 14. Commercial modes and protection against double billing
+
+The automatic quote engine now requires one explicit commercial mode for each calculation:
+
+| Mode | Billable lines | Non-billable/internal lines |
+|---|---|---|
+| `packaged_product` | Exactly one complete product/package line | Modules and production stages are included allocations; they are not added to the package price |
+| `custom_modular` | One or more selected modules | Production stages remain internal milestones; a package/project-total line is rejected |
+| `standalone_service` | One or more standalone extra-service lines | Project packages, modules and stages are rejected |
+| `external_costs` | External provider costs only | No MerKora service line is added |
+
+An `external_cost` line may also accompany a package, modular project or standalone service. It is kept outside MerKora's service subtotal.
+
+### Amount semantics
+
+- `totalXof`: subtotal of MerKora services only.
+- `totalGdj`: MerKora service subtotal converted at the approved rate of 4 GDJ per FCFA/XOF.
+- `externalCostsXof`: separate amount for domain, hosting, licences or other external provider costs; these costs are not converted into GDJ.
+- `customerTotalXof`: the customer-facing XOF total, equal to `totalXof + externalCostsXof`.
+- External provider costs are not represented as MerKora GDJ consumption. Their payment channel and supplier terms must be stated separately.
+- A shared capability is deduplicated by its role and stable billing key.
+
+### Provisional quote rules
+
+The engine returns a provisional quote and prevents customer acceptance when:
+- a billable line conflicts with the selected commercial mode;
+- a packaged product has zero or more than one billable package line;
+- a mode requiring a primary line has no billable primary line;
+- tariff resolution, scope or complexity remains ambiguous.
+
+A fully included modular scope may remain a valid zero-charge scope when at least one module is present and every scope line is included. A production stage cannot be added as another billable line to a package or modular project. If a stage is genuinely sold as an independent extra, it must be quoted as a standalone service.
+
+Each billable scope line also carries a stable capability identifier. The registry evaluator resolves exactly one active tariff for the capability, domain, module and calculation date, then passes only resolved rules to the quote engine. Included lines do not require a tariff lookup; missing, ambiguous or invalid-date results are kept in the resolution report and force a provisional quote.
+
+This is a pure calculation-layer safeguard. It does not publish or persist a quote, change an official tariff, create an invoice, debit GDJ or alter the Supabase schema. The engine now returns `totalGdj` and `amountGdj` for MerKora service lines using the approved 4:1 conversion. The interface/payment layer remains responsible for displaying those values and applying the actual wallet debit; external provider costs remain separately expressed in XOF.
