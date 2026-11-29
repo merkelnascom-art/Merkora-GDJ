@@ -57,8 +57,8 @@ export default async function AdminWorkspacePage() {
         <div className="mk-admin-nav-groups">
           {groups.map((group) => <div className="mk-admin-nav-group" key={group.title}>
             <p>{group.title}</p>
-            {group.items.map((item) => <Link key={item.href} href={item.href} aria-current={item.active ? "page" : undefined} className={item.active ? "active" : ""}>
-              <span>{item.icon}</span>{item.label}{item.note && <small>{item.note}</small>}
+            {group.items.map((item) => <Link key={item.href} href={item.href} aria-current={"active" in item && item.active ? "page" : undefined} className={"active" in item && item.active ? "active" : ""}>
+              <span>{item.icon}</span>{item.label}{"note" in item && item.note && <small>{item.note}</small>}
             </Link>)}
           </div>)}
         </div>
