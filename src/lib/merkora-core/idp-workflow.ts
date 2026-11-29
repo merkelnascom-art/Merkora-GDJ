@@ -51,7 +51,7 @@ const STAFF_TRANSITIONS: Readonly<Partial<Record<IdpRequestStatus, readonly IdpR
 /** Owners, assigned counselors and administrators may view a request. */
 export function canViewIdpRequest(actor: IdpActor, request: IdpRequestAccess): boolean {
   if (ADMIN_ROLES.has(actor.role)) return true;
-  if (actor.role === "client" && actor.userId === request.clientUserId) return true;
+  if (actor.userId === request.clientUserId) return true;
   return STAFF_ROLES.has(actor.role) && actor.userId === request.assignedTo;
 }
 
@@ -62,8 +62,8 @@ export function canSendIdpMessage(
   visibility: IdpMessageVisibility,
 ): boolean {
   if (ADMIN_ROLES.has(actor.role)) return true;
-  if (actor.role === "client") {
-    return actor.userId === request.clientUserId && visibility === "client";
+  if (actor.userId === request.clientUserId) {
+    return visibility === "client";
   }
   return STAFF_ROLES.has(actor.role) && actor.userId === request.assignedTo;
 }
@@ -85,9 +85,8 @@ export function canTransitionIdpStatus(
     return true;
   }
 
-  if (actor.role === "client") {
-    return actor.userId === request.clientUserId
-      && from === "ready_for_validation"
+  if (actor.userId === request.clientUserId) {
+    return from === "ready_for_validation"
       && (to === "validated" || to === "changes_requested" || to === "waiting_client");
   }
 
