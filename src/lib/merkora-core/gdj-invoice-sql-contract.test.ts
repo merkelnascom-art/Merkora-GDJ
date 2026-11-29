@@ -51,8 +51,8 @@ describe("GDJ invoice checkout SQL contract", () => {
   it("keeps an accepted quote payable after display expiry or a later version", () => {
     const payment = functionBody("gdj_pay_client_invoice");
     expect(payment).toContain("An accepted snapshot remains payable");
-    expect(payment).toContain("v_quote_total_xof <> v_total_xof");
-    expect(payment).toContain("v_quote_total_gdj <> v_total_gdj");
+    expect(payment).toContain("v_quote_total_xof is distinct from v_total_xof");
+    expect(payment).toContain("v_quote_total_gdj is distinct from v_total_gdj");
     expect(payment).not.toContain("v.valid_until >= current_date");
   });
 
