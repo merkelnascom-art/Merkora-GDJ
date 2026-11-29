@@ -910,3 +910,62 @@
   .mk-header{height:auto;min-height:70px;padding:8px 0;gap:9px;flex-wrap:wrap}
   .mk-header>a:last-child{margin-left:auto}
 }
+
+
+/* ------------------------------------------------------------------
+   MERKORA GDJ — DESIGN SYSTEM GLOBAL V2
+   Palette: ciel dominant, bleu marin structurant, vert clair positif.
+   Les écrans métiers historiques conservent leurs données et actions.
+------------------------------------------------------------------- */
+:root{
+  --ink:#173b53;--muted:#6c8292;--line:#dfebf2;--paper:#f5faff;--white:#fff;
+  --violet:#168bc5;--violet-dark:#123b59;--mint:#e4f8ed;--green:#328a62;
+  --amber:#fff4dc;--shadow:0 12px 35px rgba(18,59,89,.07);
+  --mk-sky:#dff3ff;--mk-sky-strong:#8fd2f5;--mk-navy:#123b59;--mk-green-light:#a9e8c8;
+}
+html{background:#f5faff}
+body{background:#f5faff;color:#173b53}
+:focus-visible{outline:3px solid #72c8ef;outline-offset:3px}
+::selection{background:#c9edff;color:#123b59}
+
+/* Harmonisation des écrans de parcours, connexion, facturation et portefeuille. */
+.mk-v2-page{
+  --mk-night:#f5faff;--mk-panel:#fff;--mk-panel-2:#edf7fc;--mk-gold:#168bc5;
+  --mk-violet:#168bc5;--mk-text:#173b53;--mk-muted:#6c8292;
+  background:radial-gradient(ellipse at 85% 8%,#dff3ff 0%,transparent 38%),
+             radial-gradient(ellipse at 5% 92%,#e7f8ef 0%,transparent 34%),#f5faff!important;
+  color:#173b53!important;
+}
+.mk-header{border-bottom-color:#dfebf2!important}
+.mk-brand{color:#173b53!important}
+.mk-brand-mark{background:linear-gradient(145deg,#8fd2f5,#168bc5)!important;border:1px solid #bfe7fa!important;color:#fff!important;box-shadow:0 8px 22px #168bc526!important}
+.mk-brand small{color:#6c9ab2!important}
+.mk-online,.mk-back-link{color:#52778e!important}
+.mk-eyebrow{color:#398bb1!important}
+.mk-welcome h1,.mk-v2-page h1,.mk-v2-page h2,.mk-v2-page h3{color:#173f5b}
+.mk-welcome h1 em{background:linear-gradient(100deg,#168bc5,#4da9cf)!important;background-clip:text!important;-webkit-background-clip:text!important}
+.mk-intro,.mk-v2-page p{color:#647f91}
+.mk-chat-bubble,.mk-v2-page [style*="rgba(12,17,38"],.mk-v2-page [style*="rgba(255,255,255,.05)"]{
+  background:#fff!important;border-color:#dcebf3!important;color:#315b73!important;
+}
+.mk-v2-page input,.mk-v2-page textarea,.mk-v2-page select{background:#fff!important;color:#173b53!important;border-color:#cfe1eb!important}
+.mk-v2-page button,.mk-v2-page .mk-continue-button{box-shadow:0 7px 17px #168bc51c}
+.mk-v2-page .mk-secondary-button{background:#fff!important;color:#24617f!important;border-color:#cfe1eb!important}
+.mk-v2-page section[style*="rgba(12,17,38"]{background:#fff!important;border-color:#dcebf3!important}
+
+/* Harmonisation des sous-écrans d'administration à styles historiques. */
+.mk-admin-shell{font-family:'DM Sans',Arial,sans-serif}
+main[style*="#f3f6f8"],main[style*="#f3f6f8"]>div{color:#173b53}
+main[style*="#f3f6f8"]{background:#f5faff!important;color:#173b53!important}
+main[style*="#f3f6f8"] a{color:#1682b5!important}
+main[style*="#f3f6f8"] article,main[style*="#f3f6f8"] section{border-color:#dfebf2}
+main[style*="#f3f6f8"] button[type="submit"]{background:#168bc5!important}
+main[style*="#f3f6f8"] input,main[style*="#f3f6f8"] select,main[style*="#f3f6f8"] textarea{border-color:#cfe1eb!important;color:#173b53!important;background:#fff!important}
+main[style*="#f3f6f8"] header p,main[style*="#f3f6f8"] article p{color:#6c8292}
+
+/* Composants de navigation et de contenu communs. */
+.mk2-brand-mark svg{width:29px;height:29px;display:block}
+.mk-brand-mark{font-family:Manrope,sans-serif}
+.mk2-path-card,.mk-account-work-card,.mk-admin-module{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.mk2-path-card:hover,.mk-account-work-card:hover,.mk-admin-module:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(18,59,89,.09);border-color:#b9dff2}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
