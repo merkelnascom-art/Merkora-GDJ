@@ -65,11 +65,12 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 ## Lot 3 — Fondations applicatives
 
 - [ ] Revue de la séparation Catalogue / IDP / DRT sur la prévisualisation.
-- [ ] Persistance des dossiers et reprise multi-appareil.
+- [x] Persistance des dossiers et reprise multi-appareil — code préparé dans la PR #80 ; TypeScript, tests et build CI vérifiés sur son HEAD. PR encore en brouillon.
 - [ ] Authentification et permissions de chaque espace.
 - [ ] Parcours DRT adaptatif complet.
 - [ ] Parcours Catalogue et configurateurs spécialisés.
-- [ ] Workflow IDP, attribution des conseillers, messages et versions de dossier.
+- [x] Workflow IDP — demande persistante, affectation, conversation client/notes internes, versions immuables et validation client implémentés dans la PR #81 ; TypeScript, tests et build CI réussis sur le HEAD cc7a43ae5feddd47e5e7f61ab744e056819ce5f1.
+- [ ] Vérifier la migration IDP dans un environnement Supabase isolé ; 202611290001_idp_human_guided_workflow.sql n'est pas appliquée à la base réelle.
 
 ## Lot 4 — Commerce et finance
 
@@ -111,7 +112,39 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Revue de coûts et des fournisseurs.
 - [ ] Validation explicite de mise en production.
 
-## Dernier point de reprise
+## État actuel vérifié — 2026-11-29
+
+### Branches et pull requests
+- PR #77 — parcours Catalogue/IDP/DRT et fondations PCTD : ouverte, brouillon, non fusionnée.
+- PR #78 — référentiel produit, journal d'exécution et audit PCTD : ouverte, brouillon, non fusionnée. La migration de l'identité administrateur canonique et son test isolé sont ajoutés à cette branche.
+- PR #79 — noyau métier du portefeuille GDJ : ouverte, brouillon ; tests CI réussis sur son HEAD.
+- PR #80 — synchronisation DRT multi-appareil : ouverte, brouillon ; tests CI réussis sur son HEAD.
+- PR #81 — workflow IDP humain : ouverte, brouillon ; TypeScript, tests unitaires, audit npm et build réussis sur le HEAD indiqué ci-dessus.
+- Aucune PR n'a été fusionnée.
+
+### État réel de Supabase
+- Projet tvwkickjtqjqwoiidmxj : actif.
+- Historique des migrations appliquées : dernière version 20261115192400.
+- Les migrations PCTD 202611280001 et IDP 202611290001 ne sont pas appliquées.
+- La migration 202611270001_create_merkora_admin_identity.sql est préparée dans la PR #78 pour rendre l'installation reproductible ; elle n'est pas appliquée.
+- La fonction public.is_merkora_admin() existe déjà dans la base réelle et compare l'e-mail JWT à l'identité administrateur canonique.
+- Aucune table, politique, fonction ou donnée de production n'a été modifiée pendant cette reprise.
+
+### Vérifications et limites
+- CI IDP : TypeScript, tests unitaires, audit des dépendances et build réussis sur le commit cc7a43ae5feddd47e5e7f61ab744e056819ce5f1.
+- Les tests SQL IDP restent à exécuter dans un environnement isolé ; le test statique ne remplace pas une vérification RLS multi-comptes.
+- Aucune pièce jointe, notification externe, SLA, création automatique de devis ou facturation IDP n'est activée.
+- Supabase Advisor signale la protection contre les mots de passe compromis désactivée ; plusieurs avertissements de performance/RLS sont également présents. Aucun réglage de sécurité n'a été changé.
+- Vercel est sur le plan Hobby ; aucun déploiement de production ni achat payant n'a été lancé.
+
+### Prochaines étapes sûres
+1. Terminer la CI de la PR #78 et vérifier la migration d'identité administrateur.
+2. Relire les migrations PCTD et IDP, puis les tester dans un environnement isolé sans données réelles.
+3. Effectuer les tests RLS avec plusieurs comptes clients, conseillers et administrateurs.
+4. Compléter les guides et critères d'acceptation de chaque parcours.
+5. Préparer les PR pour revue ; aucune fusion ou mise en production sans accord explicite.
+
+## Historique du premier point de reprise
 
 La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
 - `supabase/migrations/202611280001_pctd_tariff_registry.sql`
