@@ -62,4 +62,24 @@ describe("Catalogue dossier persistence and synchronization", () => {
     expect(result.sync.status).toBe("unavailable");
     expect(JSON.parse(storage.getItem("merkora:dossiers:v1") ?? "[]")[0].id).toBe("catalogue-3");
   });
+
+  it("keeps IDP as an independent journey when saving and synchronizing its intake draft", async () => {
+    const storage = memoryStorage();
+    const fetcher = vi.fn(async () => response({ dossier: { id: "idp-intake-1", version: 1 } }, 201));
+    const result = await persistDossierAndSync(storage, {
+      id: "idp-intake-1",
+      title: "Accompagnement projet",
+      journey: "idp",
+      payload: { activity: "Formation", difficulty: "Suivi manuel", stage: "draft" },
+      version: 1,
+      updatedAt: "2026-11-29T12:00:00.000Z",
+    }, fetcher);
+
+    expect(result.dossier.journey).toBe("idp");
+    expect(result.sync.status).toBe("synced");
+    const [, init] = fetcher.mock.calls[0];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ journey: "idp", id: "idp-intake-1" });
+    expect(JSON.parse(storage.getItem("merkora:dossiers:v1") ?? "[]")[0].journey).toBe("idp");
+  });
+
 });
