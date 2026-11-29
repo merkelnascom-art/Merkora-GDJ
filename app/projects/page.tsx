@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { browserDossierStorage, readLocalDossiers, saveLocalDossier, type LocalDossier } from "@/lib/dossiers/local-dossiers";
+import { browserDossierStorage, canRestoreCloudDossier, markDossierSyncedIfNotOlder, readLocalDossiers, saveLocalDossier, type LocalDossier } from "@/lib/dossiers/local-dossiers";
 
 type CloudDossier = { id: string; title: string; payload: unknown; version: number; updated_at: string };
 
@@ -37,6 +37,11 @@ export default function ProjectsPage() {
   function restoreCloud(dossier: CloudDossier) {
     const storage = browserDossierStorage();
     if (!storage) { setStatus("Le stockage local de ce navigateur est indisponible."); return; }
+    const localCopy = readLocalDossiers(storage).find(item => item.id === dossier.id);
+    if (!canRestoreCloudDossier(localCopy, dossier.version)) {
+      setStatus("Une copie locale non synchronisée ou une version différente existe. Elle est conservée ; aucune donnée locale n'a été remplacée.");
+      return;
+    }
     try {
       saveLocalDossier(storage, { id: dossier.id, title: dossier.title, payload: dossier.payload, version: dossier.version, syncedVersion: dossier.version, updatedAt: new Date().toISOString() });
       if (dossier.payload && typeof dossier.payload === "object") window.sessionStorage.setItem("merkora-v2-understanding-session", JSON.stringify(dossier.payload));
@@ -65,10 +70,19 @@ export default function ProjectsPage() {
           : await fetch("/api/dossiers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dossier) });
         const body = await response.json().catch(() => ({}));
         if (response.status === 409) conflicts++;
-        else if (response.ok && body.dossier) {
+        else if (response.ok && body.dossier?.version === dossier.version) {
           saved++;
           const storage = browserDossierStorage();
-          if (storage) saveLocalDossier(storage, { ...dossier, syncedVersion: body.dossier.version });
+          if (storage) {
+            const current = readLocalDossiers(storage).find(item => item.id === dossier.id);
+            if (current) {
+              const marked = markDossierSyncedIfNotOlder(current, body.dossier.version);
+              if (marked) saveLocalDossier(storage, marked);
+              else conflicts++;
+            }
+          }
+        } else if (response.ok) {
+          conflicts++;
         } else if (response.status === 401 || response.status === 503) {
           setStatus("Connexion ou configuration cloud nécessaire. Aucun dossier local n'a été supprimé.");
           return;
