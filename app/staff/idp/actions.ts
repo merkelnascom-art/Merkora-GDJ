@@ -16,7 +16,7 @@ function redirectWithError(requestId: string, code: string): never {
 }
 
 export async function sendIdpStaffMessage(formData: FormData): Promise<void> {
-  const actor = await requireMerkoraStaff();
+  await requireMerkoraStaff();
   const supabase = await getSupabaseServerClient();
   if (!supabase) redirect("/staff/idp?error=unconfigured");
 
