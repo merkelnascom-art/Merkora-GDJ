@@ -47,14 +47,17 @@ export function markDossierSyncedIfNotOlder<T>(
   dossier: LocalDossier<T>,
   syncedVersion: number,
 ): LocalDossier<T> | null {
+  const previousSyncedVersion = dossier.syncedVersion ?? 0;
   if (
     !Number.isSafeInteger(dossier.version) || dossier.version < 1 ||
-    !Number.isSafeInteger(syncedVersion) || syncedVersion < 1 ||
-    dossier.version < syncedVersion
+    !Number.isSafeInteger(previousSyncedVersion) || previousSyncedVersion < 0 ||
+    !Number.isSafeInteger(syncedVersion) || syncedVersion < 1
   ) {
     return null;
   }
-  return { ...dossier, syncedVersion };
+  const highestSyncedVersion = Math.max(previousSyncedVersion, syncedVersion);
+  if (dossier.version < highestSyncedVersion) return null;
+  return { ...dossier, syncedVersion: highestSyncedVersion };
 }
 
 /** A cloud restore is safe only when it cannot replace an unsynced or divergent local copy. */
