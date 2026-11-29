@@ -37,6 +37,24 @@ export default function ProjectsPage() {
   function restoreCloud(dossier: CloudDossier) {
     const storage = browserDossierStorage();
     if (!storage) { setStatus("Le stockage local de ce navigateur est indisponible."); return; }
+    try {
+      const activeRaw = window.sessionStorage.getItem("merkora-v2-understanding-session");
+      if (activeRaw) {
+        const active = JSON.parse(activeRaw) as { id?: unknown; version?: unknown };
+        if (typeof active.id !== "string" || typeof active.version !== "number" || !Number.isSafeInteger(active.version)) {
+          setStatus("La session DRT ouverte ne peut pas être vérifiée. Aucune restauration n'a été effectuée.");
+          return;
+        }
+        const activeLocal = readLocalDossiers(storage).find(item => item.id === active.id);
+        if (!activeLocal || activeLocal.version < active.version) {
+          setStatus("Une conversation DRT contient des changements qui ne sont pas encore sauvegardés localement. Elle est protégée ; aucune restauration n'a été effectuée.");
+          return;
+        }
+      }
+    } catch {
+      setStatus("Impossible de vérifier la session DRT ouverte. Aucune restauration n'a été effectuée.");
+      return;
+    }
     const localCopy = readLocalDossiers(storage).find(item => item.id === dossier.id);
     if (!canRestoreCloudDossier(localCopy, dossier.version)) {
       setStatus("Une copie locale non synchronisée ou une version différente existe. Elle est conservée ; aucune donnée locale n'a été remplacée.");
