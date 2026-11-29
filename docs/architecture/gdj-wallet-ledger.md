@@ -35,6 +35,20 @@ Le numéro généré utilise actuellement un identifiant opaque préfixé `GDJ-`
 - Les réservations, dépenses, libérations et restaurations disposent de champs dédiés.
 - Les écritures et transferts ne peuvent pas être modifiés ou supprimés ; les corrections futures devront être compensatoires.
 
+## Origine des crédits
+
+La migration complémentaire `202611290003_gdj_wallet_credits.sql` ajoute un registre des crédits entrants avec une origine explicite : bienvenue, recharge achetée, promotion, abonnement, parrainage ou ajustement administrateur.
+
+- Chaque crédit possède une clé idempotente unique.
+- Le motif est obligatoire et une recharge achetée doit porter une référence de paiement vérifié.
+- L'écriture de crédit et l'écriture correspondante du ledger sont créées dans la même transaction.
+- Seul l'administrateur MerKora authentifié ou le service backend peut créer un crédit.
+- Le client ne peut que consulter ses crédits et son ledger.
+- Le montant de parrainage reste bloqué dans le RPC tant que la récompense officielle n'est pas confirmée.
+- Aucun bonus de bienvenue, d'abonnement ou promotionnel n'est automatiquement attribué par cette migration.
+
+Le résumé expose les totaux cumulés crédités par origine. Ces totaux historiques ne doivent pas être présentés comme le solde disponible par origine : la ventilation des dépenses entre catégories reste à concevoir.
+
 ## Opérations actuellement préparées
 
 ### Recherche du destinataire
@@ -92,8 +106,8 @@ Ces opérations doivent être ajoutées séparément avec leurs propres clés d'
 
 ## Migration et vérification
 
-- Migration préparée : `supabase/migrations/202611290002_gdj_wallet_core.sql`.
-- Smoke test SQL préparé : `supabase/tests/gdj_wallet_core.sql`.
+- Migrations préparées : `supabase/migrations/202611290002_gdj_wallet_core.sql` et `supabase/migrations/202611290003_gdj_wallet_credits.sql`.
+- Smoke tests SQL préparés : `supabase/tests/gdj_wallet_core.sql` et `supabase/tests/gdj_wallet_credits.sql`.
 - Le test SQL doit être exécuté sur une base locale ou une branche Supabase isolée après application de la migration.
 - La migration n'a pas été appliquée au projet Supabase connecté.
 - Aucune donnée réelle n'a été modifiée.
