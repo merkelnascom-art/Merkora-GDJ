@@ -9,7 +9,9 @@ const uuid = (value: unknown): value is string =>
 export async function POST(request: NextRequest, context: RouteContext) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
-  if (!origin || !host || new URL(origin).host !== host) {
+  let originHost = "";
+  try { originHost = origin ? new URL(origin).host : ""; } catch { originHost = ""; }
+  if (!originHost || !host || originHost !== host) {
     return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 });
   }
 
