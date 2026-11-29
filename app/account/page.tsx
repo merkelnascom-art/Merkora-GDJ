@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-badge";
 import { getAuthenticatedContext } from "@/lib/supabase/auth-context";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { signOut } from "@/lib/supabase/auth-actions";
 import "./workspace.css";
 
@@ -36,10 +37,25 @@ const finances = [
   { title: "Portefeuille GDJ", description: "Consulte ton solde, tes opérations et tes demandes de recharge.", href: "/account/wallet", icon: "◉" },
 ];
 
+export const dynamic = "force-dynamic";
+
 export default async function AccountPage() {
   const context = await getAuthenticatedContext();
   if (!context) redirect("/auth");
   const name = context.displayName?.trim() || "Bienvenue";
+  const supabase = await getSupabaseServerClient();
+  const [dossiers, requests, idp, invoices] = supabase ? await Promise.all([
+    supabase.from("user_project_dossiers").select("id", { count: "exact", head: true }).eq("user_id", context.userId),
+    supabase.from("client_requests").select("id", { count: "exact", head: true }).eq("user_id", context.userId),
+    supabase.from("idp_requests").select("id", { count: "exact", head: true }).eq("client_user_id", context.userId),
+    supabase.from("client_invoices").select("id", { count: "exact", head: true }).eq("client_user_id", context.userId),
+  ]) : [null, null, null, null];
+  const metrics = [
+    { label: "Dossiers enregistrés", value: dossiers?.error ? "—" : String(dossiers?.count ?? 0), note: "Sur cet espace cloud" },
+    { label: "Demandes projets", value: requests?.error ? "—" : String(requests?.count ?? 0), note: "Parcours de réalisation" },
+    { label: "Accompagnements", value: idp?.error ? "—" : String(idp?.count ?? 0), note: "Demandes IDP" },
+    { label: "Factures", value: invoices?.error ? "—" : String(invoices?.count ?? 0), note: "Documents émis" },
+  ];
 
   return (
     <main className="mk-account-shell">
