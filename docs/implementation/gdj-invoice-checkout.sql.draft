@@ -995,7 +995,8 @@ begin
   if v_admin_id is null or not public.is_merkora_admin() then
     raise exception 'Accès administrateur requis.' using errcode = '42501';
   end if;
-  if p_request_id is null or p_launch_mode is null or p_launch_mode not in ('automatic', 'staff_required') then
+  if p_request_id is null or p_launch_mode is null or p_launch_mode not in ('automatic', 'staff_required')
+    or p_confirm_external_budget is null then
     raise exception 'Demande ou mode de lancement invalide.' using errcode = '22023';
   end if;
   if p_confirm_external_budget is true and
@@ -1074,3 +1075,8 @@ $$;
 
 revoke all on function public.gdj_admin_configure_factory_launch(uuid, text, boolean, bigint) from public, anon;
 grant execute on function public.gdj_admin_configure_factory_launch(uuid, text, boolean, bigint) to authenticated;
+
+
+-- The dispatcher uses the existing atomic job/task RPC under service_role.
+-- This grant does not expose the RPC to browser or authenticated client roles.
+grant execute on function public.create_factory_job_with_tasks(jsonb, jsonb) to service_role;
