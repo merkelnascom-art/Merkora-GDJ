@@ -7,7 +7,7 @@
 - Registre PCTD : 'public.pctd_tariff_rules'.
 - Amorçage SQL : 'supabase/migrations/20261129000100_seed_merkora_master_tariffs.sql'.
 
-Le catalogue comprend plus de 160 entrées réparties entre les projets métiers, les modules, les abonnements, l'hébergement et les services d'infrastructure. Les entrées API, SMS, WhatsApp, e-mail et cartographie sont classées comme coûts internes fournisseurs : elles servent au calcul de rentabilité et ne sont pas directement ajoutées à la facture du client.
+Le catalogue comprend 206 entrées réparties entre les projets métiers, les modules, les abonnements, l'hébergement et les services d'infrastructure. Les six entrées API, SMS, WhatsApp, e-mail et cartographie sont classées comme coûts internes fournisseurs : elles servent au calcul de rentabilité et ne sont pas directement ajoutées à la facture du client.
 
 ## Statut des montants
 
