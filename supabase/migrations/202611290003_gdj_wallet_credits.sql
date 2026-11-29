@@ -64,6 +64,14 @@ create unique index if not exists gdj_wallet_credits_purchased_reference_once_id
   on public.gdj_wallet_credits (external_reference)
   where credit_source = 'purchased' and external_reference is not null;
 
+create unique index if not exists gdj_wallet_credits_welcome_once_idx
+  on public.gdj_wallet_credits (wallet_account_id)
+  where credit_source = 'welcome';
+
+create unique index if not exists gdj_wallet_credits_subscription_event_once_idx
+  on public.gdj_wallet_credits (wallet_account_id, external_reference)
+  where credit_source = 'subscription' and external_reference is not null;
+
 create or replace function public.gdj_wallet_credit(
   p_wallet_number text,
   p_amount_gdj bigint,
@@ -103,6 +111,12 @@ begin
   if p_credit_source = 'referral' then
     raise exception 'Les crédits de parrainage restent désactivés tant que leur montant officiel n’est pas confirmé.';
   end if;
+  if p_credit_source = 'welcome' and p_amount_gdj <> 2000 then
+    raise exception 'Le bonus de bienvenue doit être exactement de 2 000 GDJ.';
+  end if;
+  if p_credit_source = 'purchased' and (p_amount_gdj < 1000 or p_amount_gdj % 4 <> 0) then
+    raise exception 'Une recharge doit représenter au moins 250 FCFA et respecter 4 GDJ par FCFA.';
+  end if;
   if p_idempotency_key is null or char_length(btrim(p_idempotency_key)) not between 8 and 160 then
     raise exception 'Une clé idempotente valide est obligatoire.';
   end if;
@@ -114,6 +128,9 @@ begin
   end if;
   if p_credit_source = 'purchased' and v_external_reference is null then
     raise exception 'Une référence de paiement vérifié est obligatoire pour créditer une recharge.';
+  end if;
+  if p_credit_source = 'subscription' and v_external_reference is null then
+    raise exception 'Une référence d'événement d'abonnement est obligatoire.';
   end if;
 
   select * into v_account
@@ -183,6 +200,22 @@ begin
             and external_reference = v_external_reference
         ) then
         raise exception 'Cette référence de paiement a déjà été créditée.';
+      end if;
+      if p_credit_source = 'welcome'
+        and exists (
+          select 1 from public.gdj_wallet_credits
+          where wallet_account_id = v_account.id and credit_source = 'welcome'
+        ) then
+        raise exception 'Le bonus de bienvenue a déjà été attribué à ce portefeuille.';
+      end if;
+      if p_credit_source = 'subscription'
+        and exists (
+          select 1 from public.gdj_wallet_credits
+          where wallet_account_id = v_account.id
+            and credit_source = 'subscription'
+            and external_reference = v_external_reference
+        ) then
+        raise exception 'Ce bonus a déjà été attribué pour cet événement d'abonnement.';
       end if;
       raise exception 'Cette clé idempotente est déjà utilisée par une autre opération GDJ.';
     end if;
