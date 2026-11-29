@@ -384,8 +384,6 @@ export default function ConversationPage() {
         <WalletBalanceBadge />
         <a className="mk-back-link" href="/">← Retour</a>
       </header>
-
-      <section className="mk-conversation-layout">
       <AccountWorkspaceNav active="/conversation" />
 
       <section className="mk-conversation-layout">
