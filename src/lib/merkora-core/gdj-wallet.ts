@@ -41,6 +41,15 @@ function assertHalfUnitAmount(value: number, label: string): void {
   }
 }
 
+function assertIntegerTransferAmount(amountGdj: number): void {
+  if (!Number.isSafeInteger(amountGdj)) {
+    throw new Error("Les transferts doivent être exprimés en GDJ entiers.");
+  }
+  if (amountGdj < 10) {
+    throw new Error("Le transfert minimum est de 10 GDJ.");
+  }
+}
+
 function assertNonEmpty(value: string, label: string): void {
   if (!value.trim()) throw new Error(`${label} est obligatoire.`);
 }
@@ -67,11 +76,8 @@ export function halfUnitsToGdj(amountHalfGdj: number): number {
 
 /** 1.5 GDJ is charged for every completed 10-GDJ tranche. */
 export function calculateTransferFeeGdj(amountGdj: number): number {
-  const amountHalfGdj = gdjToHalfUnits(amountGdj);
-  if (amountHalfGdj < 20) {
-    throw new Error("Le transfert minimum est de 10 GDJ.");
-  }
-  return Math.floor(amountHalfGdj / 20) * 1.5;
+  assertIntegerTransferAmount(amountGdj);
+  return Math.floor(amountGdj / 10) * 1.5;
 }
 
 /**
