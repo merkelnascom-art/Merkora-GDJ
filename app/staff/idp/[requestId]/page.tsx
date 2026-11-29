@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import {
   canTransitionIdpStatus,
@@ -148,6 +149,7 @@ export default async function StaffIdpRequestPage({
           ))}
         </div>
         {request.status !== "closed" && request.status !== "cancelled" && <form action={sendIdpStaffMessage} className="mk-idp-form">
+          <input type="hidden" name="messageKey" value={randomUUID()} />
           <input type="hidden" name="requestId" value={request.id} />
           <label><span>Message</span><textarea name="body" rows={4} required maxLength={10000} placeholder="Écris une réponse ou une note de travail..." /></label>
           <label><span>Visibilité</span><select name="visibility" defaultValue="client"><option value="client">Visible par le client</option><option value="internal">Note interne à l'équipe</option></select></label>
