@@ -69,7 +69,10 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Authentification et permissions de chaque espace.
 - [ ] Parcours DRT adaptatif complet.
 - [ ] Parcours Catalogue et configurateurs spécialisés.
-- [x] Workflow IDP — demande persistante, affectation, conversation client/notes internes, versions immuables et validation client implémentés dans la PR #81 ; TypeScript, tests et build CI réussis sur le HEAD cc7a43ae5feddd47e5e7f61ab744e056819ce5f1.
+- [x] Workflow IDP — demande persistante, affectation, messages idempotents, notes internes, versions immuables et validation client implémentés dans la PR #81.
+- [x] Rendre la publication d'une version de dossier idempotente avec une clé stable et une contrainte unique par demande ; une nouvelle tentative ne crée pas de version doublon.
+- [x] Masquer le formulaire client tant que le schéma IDP n'est pas accessible dans l'environnement.
+- [ ] Exécuter le test SQL IDP et les scénarios RLS dans un environnement Supabase isolé.
 - [ ] Vérifier la migration IDP dans un environnement Supabase isolé ; 202611290001_idp_human_guided_workflow.sql n'est pas appliquée à la base réelle.
 - [x] Ajouter le guide d'utilisation IDP pour le client, le conseiller et l'administrateur : docs/user-guide/guide-idp.md.
 
@@ -132,8 +135,8 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - Aucune table, politique, fonction ou donnée de production n'a été modifiée pendant cette reprise.
 
 ### Vérifications et limites
-- CI IDP : TypeScript, tests unitaires, audit des dépendances et build réussis sur le commit cc7a43ae5feddd47e5e7f61ab744e056819ce5f1.
-- Le guide IDP et le registre des décisions ont été ajoutés/mis à jour sur le commit e907c891621f983839fc68b43712b29adc1c9d65 ; les workflows de cette mise à jour documentaire sont en cours.
+- CI IDP : TypeScript, tests unitaires, audit des dépendances et build réussis sur le commit 72eb8a8089a4b26075ca5546c79aca489fd3dfea.
+- Le guide IDP et le registre des décisions sont présents ; le contrôle CI complet du HEAD 72eb8a8089a4b26075ca5546c79aca489fd3dfea est réussi.
 - Les tests SQL IDP restent à exécuter dans un environnement isolé ; le test statique ne remplace pas une vérification RLS multi-comptes.
 - Aucune pièce jointe, notification externe, SLA, création automatique de devis ou facturation IDP n'est activée.
 - Supabase Advisor signale la protection contre les mots de passe compromis désactivée ; plusieurs avertissements de performance/RLS sont également présents. Aucun réglage de sécurité n'a été changé.
