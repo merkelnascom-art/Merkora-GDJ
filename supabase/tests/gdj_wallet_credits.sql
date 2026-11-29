@@ -102,6 +102,15 @@ begin
     raise exception 'Wallet ledger credit source field is missing.';
   end if;
 
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.gdj_wallet_ledger'::regclass
+      and conname = 'gdj_wallet_ledger_credit_shape'
+      and pg_get_constraintdef(oid) ilike '%credit_source IS NOT NULL%'
+  ) then
+    raise exception 'Credit ledger entries must have a non-null source.';
+  end if;
+
   raise notice 'GDJ wallet credits schema/security smoke test passed.';
 end;
 $$;
