@@ -225,6 +225,29 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       continue;
     }
 
+    if (
+      input.commercialMode === "packaged_product" &&
+      primaryItems.length > 1 &&
+      item.commercialRole === "package" &&
+      item.billingTreatment === "billable"
+    ) {
+      lines.push({
+        itemId: item.id,
+        label: item.label,
+        domainId: item.domainId,
+        moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
+        quantity: item.quantity ?? 1,
+        unitPriceXof: 0,
+        multiplier: 1,
+        amountXof: 0,
+        status: "requires_review",
+        reason: "Plusieurs prix globaux ont été fournis pour un seul produit packagé.",
+        tariffRuleId: item.tariffRuleId,
+      });
+      continue;
+    }
+
     if (item.billingTreatment === "included") {
       lines.push({
         itemId: item.id,
