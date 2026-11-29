@@ -189,7 +189,7 @@ export default function IdpWorkspace() {
         <section className="mk2-space-empty" style={{ textAlign: "left", marginTop: 16 }}>
           <h2>3. Enregistre ton dossier</h2>
           <p>La sauvegarde locale est prioritaire. Si tu es connecté et que le cloud est disponible, une copie sera synchronisée sur ton compte.</p>
-          <p><strong>L'enregistrement conserve un brouillon personnel. Le bouton de transmission envoie séparément une demande à l'équipe, si ton compte et le service sont disponibles. Aucun conseiller n'est affecté automatiquement et aucun devis n'est créé.</p>
+          <p><strong>L'enregistrement conserve un brouillon personnel. Le bouton de transmission envoie séparément une demande à l'équipe, si ton compte et le service sont disponibles. Aucun conseiller n'est affecté automatiquement et aucun devis n'est créé.</strong></p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             <button type="button" onClick={save} disabled={busy} style={{ border: "1px solid #176b58", borderRadius: 10, padding: "13px 18px", background: "#fff", color: "#176b58", fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? .7 : 1 }}>
               Enregistrer mon brouillon
