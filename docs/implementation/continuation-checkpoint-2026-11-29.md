@@ -111,3 +111,17 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - Les migrations 007 et 008 sont des scripts préparés dans le dépôt ; elles doivent encore être recréées/validées dans un espace local avec la Supabase CLI, puis appliquées et testées uniquement sur un environnement isolé autorisé. Elles ne sont pas activées sur le projet réel.
 - Les recharges manuelles sont donc prêtes côté interface/API et schéma proposé, mais ne peuvent pas créditer un vrai portefeuille tant que la migration n'a pas été validée et appliquée.
 - Les opérations de débit/réservation/libération/restauration sont codées au niveau RPC, mais aucune prestation payante n'est encore branchée sur une grille de prix serveur et une confirmation client de bout en bout.
+
+
+## Modèle unifié de paiement des factures en GDJ — 29 novembre 2026
+
+- Décision produit confirmée : le devis et la facture affichent le total client en GDJ, avec l'équivalent FCFA. Le portefeuille GDJ est l'unique moyen de régler une facture de projet.
+- Le FCFA sert uniquement à recharger le portefeuille au taux de 4 GDJ par FCFA. Si le solde est insuffisant, le client recharge uniquement le complément nécessaire ; aucun paiement mixte GDJ + FCFA sur une même facture.
+- Le moteur PCTD conserve `totalGdj` comme sous-total des prestations MerKora et ajoute `customerTotalGdj` calculé sur le total client complet, y compris les coûts externes/hébergement. Le snapshot versionné distingue désormais les deux montants.
+- Nouveau modèle pur `src/lib/merkora-core/gdj-invoice-payment.ts` et tests : facture 100 % GDJ, solde restant, complément FCFA minimal, arrondi au pas de recharge de 1 FCFA (4 GDJ), facture déjà payée/non payable et précision de 0,5 GDJ.
+- Nouvelle page client `/account/invoices` et API `GET /api/client/invoices`, `POST /api/client/invoices/[invoiceId]/pay`. L'API ne reçoit aucun montant du navigateur : elle demande au RPC serveur de calculer et débiter le montant exact de la facture. Le client peut ouvrir son portefeuille pour recharger le complément.
+- Contrat SQL de conception ajouté dans `docs/implementation/gdj-invoice-checkout.sql.draft` : génération de facture depuis un devis accepté, paiement atomique en GDJ, reçu unique et outbox durable pour le handoff vers la Fabrique.
+- Le SQL est un brouillon de conception, pas une migration. Le dépôt ne contient pas la CLI Supabase ni `supabase/config.toml` dans cet environnement ; aucune migration n'a été appliquée et aucune branche Supabase payante n'a été créée.
+- Le raccordement complet reste à faire : acceptation du devis et génération automatique de facture dans une seule transaction, conversion du brouillon SQL en migration CLI, raccordement de l'outbox au worker/factory existant, puis vérification CI et tests locaux gratuits. Aucun paiement GDJ de facture n'est actif en production à ce stade.
+- CI sur le commit `b70e450312e99595b76081aca63ed16164936def` : Verify MerKora réussi et Quality checks réussi. Les modifications ultérieures du helper de précision, de l'API et du lien de recharge doivent recevoir leur propre run complet.
+- Aucun merge, aucun déploiement, aucune modification de `main`, aucune migration ou donnée Supabase réelle modifiée.
