@@ -107,6 +107,11 @@ begin
     raise exception 'Private staff lookup must not be directly callable by clients.';
   end if;
 
+  if not has_function_privilege('authenticated', 'public.idp_list_staff()', 'EXECUTE')
+    or has_function_privilege('anon', 'public.idp_list_staff()', 'EXECUTE') then
+    raise exception 'The staff directory must be administrator-only through its RPC.';
+  end if;
+
   select p.prosecdef into v_rls
   from pg_proc p
   where p.oid = 'public.idp_create_request(text,text)'::regprocedure;
