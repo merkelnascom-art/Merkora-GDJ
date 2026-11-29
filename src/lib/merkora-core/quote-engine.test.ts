@@ -288,4 +288,32 @@ describe("PCTD automatic quote engine", () => {
     expect(() => xofToGdj(-1)).toThrow();
     expect(() => xofToGdj(1.5)).toThrow();
   });
+
+  it("sets the approved fifteen-day validity window on every quote snapshot", () => {
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-validity",
+      journey: "idp",
+      commercialMode: "standalone_service",
+      tariffVersion: "2026-11",
+      items: [item({ commercialRole: "standalone_service", tariffRuleId: "module-learners" })],
+      tariffRules: [rule],
+      createdAt: "2026-11-29T12:00:00.000Z",
+    });
+
+    expect(quote.validityDays).toBe(15);
+    expect(quote.expiresAt).toBe("2026-12-14T12:00:00.000Z");
+  });
+
+  it("rejects an invalid quote creation timestamp", () => {
+    expect(() => buildAutomaticQuote({
+      quoteId: "quote-invalid-date",
+      journey: "idp",
+      commercialMode: "standalone_service",
+      tariffVersion: "2026-11",
+      items: [item({ commercialRole: "standalone_service", tariffRuleId: "module-learners" })],
+      tariffRules: [rule],
+      createdAt: "not-a-date",
+    })).toThrow(/date de création/i);
+  });
+
 });
