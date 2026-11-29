@@ -68,8 +68,10 @@ export default async function AdminRequestsPage({ searchParams }: { searchParams
                       {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                   </label>
-                  <label style={field}>ID administrateur affecté
-                    <input name="assigned_admin" defaultValue={item.assigned_admin ?? ""} placeholder="UUID du conseiller/admin" style={control} />
+                  <label style={{ ...field, display: "flex", alignItems: "center", gap: 9, paddingTop: 25 }}>
+                    <input type="checkbox" name="assign_to_me" defaultChecked={false} />
+                    M'affecter cette demande
+                    <small style={{ color: "#71858b", fontWeight: 400 }}>Affectation à ton compte administrateur vérifié.</small>
                   </label>
                   <label style={{ ...field, gridColumn: "1 / -1" }}>Note interne / prochaine action
                     <textarea name="admin_notes" defaultValue={item.admin_notes ?? ""} rows={3} maxLength={5000} style={control} placeholder="Consigne interne, question à poser, étape à organiser…" />
