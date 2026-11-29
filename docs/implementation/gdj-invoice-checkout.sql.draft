@@ -457,3 +457,234 @@ grant execute on function public.gdj_pay_client_invoice(uuid, uuid) to authentic
 -- * connect the outbox to the existing authorized factory worker;
 -- * test on the free local Supabase stack, never by creating a paid branch;
 -- * do not apply to the live project without explicit approval.
+
+
+-- Save an immutable PCTD quote draft and its deterministic evaluation atomically.
+create or replace function public.pctd_save_quote_draft(
+  p_quote_group jsonb,
+  p_quote_version jsonb,
+  p_evaluation jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_admin_id uuid := auth.uid();
+  v_request_id uuid;
+  v_client_id uuid;
+  v_group_id uuid;
+  v_existing_group public.client_quotes%rowtype;
+  v_expected_version integer;
+  v_version_id uuid;
+  v_evaluation_id uuid;
+  v_snapshot jsonb;
+  v_quote jsonb;
+  v_total_xof bigint;
+  v_total_gdj bigint;
+begin
+  if v_admin_id is null or not public.is_merkora_admin() then
+    raise exception 'Accès administrateur requis.' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_quote_group) <> 'object'
+    or jsonb_typeof(p_quote_version) <> 'object'
+    or jsonb_typeof(p_evaluation) <> 'object' then
+    raise exception 'Les trois documents PCTD doivent être des objets JSON.';
+  end if;
+
+  v_request_id := (p_quote_group ->> 'request_id')::uuid;
+  v_client_id := (p_quote_group ->> 'client_user_id')::uuid;
+  v_group_id := (p_quote_group ->> 'id')::uuid;
+  v_version_id := (p_quote_version ->> 'id')::uuid;
+  v_evaluation_id := (p_evaluation ->> 'id')::uuid;
+  if v_request_id is null or v_client_id is null or v_group_id is null
+    or v_version_id is null or v_evaluation_id is null then
+    raise exception 'Identifiants du dossier, du devis et de l’évaluation obligatoires.';
+  end if;
+
+  perform 1 from public.client_requests r
+  where r.id = v_request_id and r.user_id = v_client_id
+  for update;
+  if not found then raise exception 'La demande client ne correspond pas au propriétaire du devis.'; end if;
+
+  select * into v_existing_group
+  from public.client_quotes
+  where request_id = v_request_id
+  for update;
+  if found then
+    if v_existing_group.id <> v_group_id or v_existing_group.client_user_id <> v_client_id then
+      raise exception 'Cette demande possède déjà un autre groupe de devis.';
+    end if;
+  else
+    insert into public.client_quotes (id, request_id, client_user_id, created_by)
+    values (v_group_id, v_request_id, v_client_id, v_admin_id);
+  end if;
+
+  select coalesce(max(version_number), 0) + 1 into v_expected_version
+  from public.client_quote_versions
+  where quote_id = v_group_id;
+  if (p_quote_version ->> 'version_number')::integer <> v_expected_version
+    or (p_quote_version ->> 'quote_id')::uuid <> v_group_id
+    or (p_quote_version ->> 'client_user_id')::uuid <> v_client_id
+    or nullif(p_quote_version ->> 'published_at', '') is not null then
+    raise exception 'La version de brouillon ne correspond pas à la prochaine version attendue.';
+  end if;
+
+  v_snapshot := p_quote_version -> 'snapshot';
+  v_quote := coalesce(v_snapshot -> 'quote', v_snapshot);
+  v_total_xof := nullif(v_quote ->> 'customerTotalXof', '')::bigint;
+  v_total_gdj := nullif(v_quote ->> 'customerTotalGdj', '')::bigint;
+  if v_total_xof is null or v_total_gdj is null
+    or v_total_xof <> (p_quote_version ->> 'total_amount')::bigint
+    or v_total_gdj <> v_total_xof * 4 then
+    raise exception 'Le snapshot PCTD doit conserver le total client FCFA/GDJ.';
+  end if;
+
+  insert into public.client_quote_versions (
+    id, quote_id, client_user_id, version_number, snapshot,
+    currency, total_amount, valid_until, published_at, created_by
+  ) values (
+    v_version_id, v_group_id, v_client_id, v_expected_version, v_snapshot,
+    'XOF', v_total_xof, (p_quote_version ->> 'valid_until')::date, null, v_admin_id
+  );
+
+  insert into public.pctd_quote_evaluations (
+    id, journey, source_type, source_id, client_user_id,
+    scope_snapshot, tariff_snapshot, calculation_snapshot,
+    tariff_set_version, currency, total_amount_xof, status, quote_version_id
+  ) values (
+    v_evaluation_id,
+    p_evaluation ->> 'journey',
+    p_evaluation ->> 'source_type',
+    p_evaluation ->> 'source_id',
+    v_client_id,
+    p_evaluation -> 'scope_snapshot',
+    p_evaluation -> 'tariff_snapshot',
+    p_evaluation -> 'calculation_snapshot',
+    p_evaluation ->> 'tariff_set_version',
+    'XOF',
+    v_total_xof,
+    p_evaluation ->> 'status',
+    v_version_id
+  );
+
+  return jsonb_build_object(
+    'status', 'draft_saved',
+    'quote_id', v_group_id,
+    'quote_version_id', v_version_id,
+    'evaluation_id', v_evaluation_id,
+    'version_number', v_expected_version,
+    'customer_total_xof', v_total_xof,
+    'customer_total_gdj', v_total_gdj
+  );
+end;
+$$;
+
+revoke all on function public.pctd_save_quote_draft(jsonb, jsonb, jsonb) from public, anon;
+grant execute on function public.pctd_save_quote_draft(jsonb, jsonb, jsonb) to authenticated;
+
+-- Publish by inserting a new immutable version. The draft remains untouched.
+create or replace function public.pctd_publish_quote_draft(p_quote_version_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_admin_id uuid := auth.uid();
+  v_draft public.client_quote_versions%rowtype;
+  v_existing_publication public.client_quote_versions%rowtype;
+  v_evaluation public.pctd_quote_evaluations%rowtype;
+  v_snapshot jsonb;
+  v_quote jsonb;
+  v_latest integer;
+  v_published_id uuid := gen_random_uuid();
+  v_published_number integer;
+begin
+  if v_admin_id is null or not public.is_merkora_admin() then
+    raise exception 'Accès administrateur requis.' using errcode = '42501';
+  end if;
+  select * into v_draft
+  from public.client_quote_versions
+  where id = p_quote_version_id
+  for update;
+  if not found then raise exception 'Brouillon de devis introuvable.'; end if;
+
+  if v_draft.published_at is not null then
+    return jsonb_build_object('status', 'already_published',
+      'quote_version_id', v_draft.id, 'version_number', v_draft.version_number);
+  end if;
+
+  select * into v_existing_publication
+  from public.client_quote_versions
+  where quote_id = v_draft.quote_id
+    and published_at is not null
+    and snapshot = v_draft.snapshot
+    and version_number > v_draft.version_number
+  order by version_number desc
+  limit 1;
+  if found then
+    return jsonb_build_object('status', 'already_published',
+      'quote_version_id', v_existing_publication.id,
+      'version_number', v_existing_publication.version_number);
+  end if;
+
+  select coalesce(max(version_number), 0) into v_latest
+  from public.client_quote_versions
+  where quote_id = v_draft.quote_id;
+  if v_latest <> v_draft.version_number then
+    raise exception 'Un brouillon plus récent existe. Publiez la dernière version uniquement.';
+  end if;
+
+  v_snapshot := v_draft.snapshot;
+  v_quote := coalesce(v_snapshot -> 'quote', v_snapshot);
+  if coalesce((v_quote ->> 'customerCanAccept')::boolean, false) is not true then
+    raise exception 'Un devis provisoire ou incomplet ne peut pas être publié.';
+  end if;
+
+  select * into v_evaluation
+  from public.pctd_quote_evaluations
+  where quote_version_id = v_draft.id
+  order by created_at desc
+  limit 1;
+  if not found or v_evaluation.status <> 'ready' then
+    raise exception 'Une évaluation PCTD valide est obligatoire avant publication.';
+  end if;
+
+  v_published_number := v_latest + 1;
+  insert into public.client_quote_versions (
+    id, quote_id, client_user_id, version_number, snapshot,
+    currency, total_amount, valid_until, published_at, created_by
+  ) values (
+    v_published_id, v_draft.quote_id, v_draft.client_user_id,
+    v_published_number, v_draft.snapshot, v_draft.currency,
+    v_draft.total_amount, v_draft.valid_until, now(), v_admin_id
+  );
+
+  insert into public.pctd_quote_evaluations (
+    journey, source_type, source_id, client_user_id,
+    scope_snapshot, tariff_snapshot, calculation_snapshot,
+    tariff_set_version, currency, total_amount_xof, status, quote_version_id
+  ) values (
+    v_evaluation.journey, v_evaluation.source_type, v_evaluation.source_id,
+    v_evaluation.client_user_id, v_evaluation.scope_snapshot,
+    v_evaluation.tariff_snapshot, v_evaluation.calculation_snapshot,
+    v_evaluation.tariff_set_version, v_evaluation.currency,
+    v_evaluation.total_amount_xof, v_evaluation.status, v_published_id
+  );
+
+  return jsonb_build_object(
+    'status', 'published',
+    'quote_id', v_draft.quote_id,
+    'quote_version_id', v_published_id,
+    'version_number', v_published_number,
+    'published_at', now(),
+    'total_xof', v_draft.total_amount,
+    'total_gdj', v_draft.total_amount * 4
+  );
+end;
+$$;
+
+revoke all on function public.pctd_publish_quote_draft(uuid) from public, anon;
+grant execute on function public.pctd_publish_quote_draft(uuid) to authenticated;
