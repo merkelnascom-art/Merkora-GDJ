@@ -49,6 +49,8 @@ export default async function AdminWalletPage({ searchParams }: { searchParams: 
         <p style={{ margin: 0, color: "#70848b", fontSize: 13 }}>Crédits contrôlés, traçables et idempotents. Aucun crédit ne doit être attribué sans motif et preuve appropriée.</p>
       </header>
 
+      <div style={{ margin: "14px 0" }}><Link href="/admin/wallet/recharges" style={{ display: "inline-flex", alignItems: "center", borderRadius: 9, padding: "11px 15px", background: "#176b58", color: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 800 }}>Ouvrir les demandes de recharge en attente →</Link></div>
+
       {params.error && <p role="alert" style={{ background: "#fff0ed", color: "#a33a2b", borderRadius: 9, padding: 12, fontSize: 12 }}>{params.error}</p>}
       {params.credited && <p role="status" style={{ background: "#e7f5ef", color: "#176b58", borderRadius: 9, padding: 12, fontSize: 12 }}>Crédit enregistré. Le ledger et l'historique ont été mis à jour.</p>}
       {loadError && <p role="alert" style={{ background: "#fff0ed", color: "#a33a2b", borderRadius: 9, padding: 12, fontSize: 12 }}>Lecture indisponible : {loadError}. Vérifiez que les migrations GDJ sont présentes dans l'environnement.</p>}
