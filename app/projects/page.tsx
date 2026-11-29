@@ -1,6 +1,6 @@
 "use client";
 
-import { WalletBalanceBadge } from "@/components/wallet/wallet-balance-badge";
+import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-badge";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
