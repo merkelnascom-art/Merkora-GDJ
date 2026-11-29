@@ -22,7 +22,7 @@ export type SubscriptionPlan = {
 export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlan> = {
   decouverte: {
     id: "decouverte", label: "Découverte", priceXof: { monthly: 0, yearly: 0 },
-    gdjEquivalentMonthly: 0, initialBonusGdj: 2000, renewalBaseGdj: 0, renewalLoyaltyGdj: 0,
+    gdjEquivalentMonthly: 0, initialBonusGdj: 0, renewalBaseGdj: 0, renewalLoyaltyGdj: 0,
     activeProjects: 1, users: 1, prototypesPerProject: 1, workspaces: 1, invitedClients: 0,
     organizationGraceDays: 0, graceDays: 0, autoRenewDefault: false,
   },
