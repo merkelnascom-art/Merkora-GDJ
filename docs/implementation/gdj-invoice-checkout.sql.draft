@@ -66,7 +66,13 @@ create table if not exists public.gdj_factory_handoff_outbox (
 
 alter table public.gdj_factory_handoff_outbox enable row level security;
 revoke all on public.gdj_factory_handoff_outbox from anon, authenticated;
+grant select on public.gdj_factory_handoff_outbox to authenticated;
 grant all on public.gdj_factory_handoff_outbox to service_role;
+
+drop policy if exists gdj_factory_handoff_select_own on public.gdj_factory_handoff_outbox;
+create policy gdj_factory_handoff_select_own
+on public.gdj_factory_handoff_outbox for select to authenticated
+using (client_user_id = (select auth.uid()) or public.is_merkora_admin());
 
 create or replace function public.pctd_create_invoice_from_accepted_quote(
   p_quote_version_id uuid,
