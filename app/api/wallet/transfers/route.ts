@@ -44,7 +44,21 @@ export async function POST(request: NextRequest) {
     if (unavailableSchema(error.code)) {
       return NextResponse.json({ error: "Les transferts GDJ ne sont pas encore activés sur cet environnement." }, { status: 503 });
     }
-    return NextResponse.json({ error: error.message || "Le transfert GDJ n'a pas pu être effectué." }, { status: 400 });
+    const safePrefixes = [
+      "Le transfert minimum",
+      "Le montant du transfert",
+      "Le numéro du portefeuille",
+      "Portefeuille destinataire",
+      "Un transfert GDJ vers soi-même",
+      "Cette clé idempotente",
+      "Solde GDJ insuffisant",
+      "Un des portefeuilles",
+    ];
+    const message = error.message ?? "";
+    const publicMessage = safePrefixes.some(prefix => message.startsWith(prefix))
+      ? message
+      : "Le transfert GDJ n'a pas pu être effectué.";
+    return NextResponse.json({ error: publicMessage }, { status: 400 });
   }
 
   return NextResponse.json({ transfer: data }, { headers: { "Cache-Control": "no-store" } });
