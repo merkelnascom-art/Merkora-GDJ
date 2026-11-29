@@ -6,7 +6,7 @@ Ce document complète le journal historique d'exécution. Il constitue le point 
 
 - Dépôt : `merkelnascom-art/Merkora-GDJ`
 - Branche de travail : `feature/merkora-wallet-drt-integration`
-- Dernier commit vérifié : `991249dc1554c590fd9b84d059a46feef146e468`
+- Dernier commit CI vérifié : `6c61024d829f86a83b3d3b5c4aa7bd6c4c7f75d4`
 - PR : [#82](https://github.com/merkelnascom-art/Merkora-GDJ/pull/82), ouverte et en brouillon.
 - Branche cible : `feature/merkora-full-system-foundation`.
 - La branche `main` n'a pas été modifiée pendant cette continuation.
@@ -76,5 +76,13 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - File admin ajoutée : `/admin/wallet/recharges`. L'administrateur consulte la référence et le reçu via un lien signé temporaire, puis approuve ou refuse avec motif. L'approbation appelle la fonction de crédit GDJ et la mise à jour de la demande dans une même transaction Postgres ; les demandes déjà traitées ne peuvent pas être approuvées une seconde fois.
 - Ébauche SQL additive et politiques RLS/Storage/RPC : `docs/implementation/wallet-topups-schema.sql.draft`. Elle n'est volontairement pas appliquée au projet réel et doit être convertie en migration numérotée avec la Supabase CLI avant activation.
 - Aucun moyen de paiement automatique n'est connecté. Le paiement doit être vérifié manuellement sur l'opérateur ; la photo seule ne déclenche jamais le crédit.
-- Le premier contrôle TypeScript du composant historique a échoué à cause de séquences de retours à la ligne insérées littéralement ; corrigé dans le commit `7d17f5463fd517402cff21baa022aaece03d0735`. La CI de ce commit reste à vérifier.
+- Un premier contrôle TypeScript du composant historique a détecté des séquences de retours à la ligne littérales. Après correction, les workflows **Verify MerKora** `46285022664` et **Quality checks** `46285022738` ont réussi sur le commit `6c61024d829f86a83b3d3b5c4aa7bd6c4c7f75d4`.
 - Aucun changement de `main`, aucune migration appliquée, aucun déploiement ou paiement réel.
+
+
+## Vérification du lot recharge manuelle
+
+- **Verify MerKora** `46285022664` : succès.
+- **Quality checks** `46285022738` : succès complet.
+- Ces workflows valident TypeScript, tests unitaires, audit dépendances et build de production sur le commit `6c61024d829f86a83b3d3b5c4aa7bd6c4c7f75d4`.
+- Le schéma recharge reste un script de conception dans `docs/implementation/wallet-topups-schema.sql.draft`, pas une migration Supabase activée. L'interface et les API attendent donc l'installation de cette migration pour fonctionner avec une base réelle.
