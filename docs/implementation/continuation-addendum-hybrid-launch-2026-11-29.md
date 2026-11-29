@@ -42,7 +42,7 @@ Projet : `tvwkickjtqjqwoiidmxj`.
 
 ## Limites de vérification
 
-- Les nouveaux tests de l'orchestration n'ont pas encore de résultat CI vérifié.
+- CI vérifiée sur le commit `21a94cf2ccbce8f6a2d52a70b9b57e39d6548905` : **Quality checks** run `46304596750` et **Verify MerKora** run `46304596794` réussis. Le job Quality a confirmé TypeScript, audit dépendances, build de production et **85 fichiers / 564 tests réussis**.
 - Aucun dispatcher runtime n'appelle encore la fonction pure.
 - Aucun RPC de claim/lease de l'outbox n'est ajouté.
 - Aucun raccordement automatique au workflow GitHub n'est actif.
