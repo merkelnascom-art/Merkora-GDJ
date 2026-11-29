@@ -91,3 +91,25 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ request: data }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
+
+
+export async function GET() {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) {
+    return NextResponse.json({ error: "Le portefeuille cloud attend la configuration de Supabase." }, { status: 503 });
+  }
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+  }
+  const { data, error } = await supabase
+    .from("gdj_wallet_topup_requests")
+    .select("id,payment_method,amount_xof,amount_gdj,status,review_note,created_at")
+    .eq("requested_by", user.id)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) {
+    return NextResponse.json({ error: "L'historique des demandes de recharge n'est pas encore disponible." }, { status: 503 });
+  }
+  return NextResponse.json({ requests: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
+}
