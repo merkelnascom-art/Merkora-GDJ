@@ -47,7 +47,7 @@ export function buildWalletTopUpRequest(input: WalletTopUpInput): WalletTopUpReq
     throw new Error("Une recharge doit être d'au moins 250 FCFA.");
   }
   const amountGdj = input.amountXof * 4;
-  if (!Number.isSafeInteger(amountGdj)) {
+  if (!Number.isSafeInteger(amountGdj) || amountGdj > 4_500_000_000_000_000) {
     throw new Error("Le montant converti en GDJ dépasse la capacité autorisée.");
   }
 
