@@ -1,4 +1,4 @@
-import { WalletBalanceBadge } from "@/components/wallet/wallet-balance-badge";
+import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-badge";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthenticatedContext } from "@/lib/supabase/auth-context";
