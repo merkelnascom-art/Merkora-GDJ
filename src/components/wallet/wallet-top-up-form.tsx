@@ -19,7 +19,9 @@ export function WalletTopUpForm() {
   const [proof, setProof] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number } | null>(null);\n  const [requests, setRequests] = useState<Array<{ id: string; payment_method: string; amount_xof: number; amount_gdj: number; status: string; review_note: string | null; created_at: string }>>([]);\n  const [historyError, setHistoryError] = useState("");
+  const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number } | null>(null);
+  const [requests, setRequests] = useState<Array<{ id: string; payment_method: string; amount_xof: number; amount_gdj: number; status: string; review_note: string | null; created_at: string }>>([]);
+  const [historyError, setHistoryError] = useState("");
 
   const amountXof = Number(amount);
   const validAmount = Number.isSafeInteger(amountXof) && amountXof >= 250 && Number.isSafeInteger(amountXof * 4);
@@ -27,7 +29,21 @@ export function WalletTopUpForm() {
   const phone = paymentMethod === "celtiis" ? "0192023534" : "0197731270";
 
 
-  async function refreshRequests() {\n    try {\n      const response = await fetch("/api/wallet/topups", { cache: "no-store" });\n      const body = await response.json().catch(() => ({}));\n      if (!response.ok) throw new Error(body.error ?? "Historique indisponible.");\n      setRequests(Array.isArray(body.requests) ? body.requests : []);\n      setHistoryError("");\n    } catch (cause) {\n      setHistoryError(cause instanceof Error ? cause.message : "Historique indisponible.");\n    }\n  }\n\n  useEffect(() => { void refreshRequests(); }, []);\n\n  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function refreshRequests() {
+    try {
+      const response = await fetch("/api/wallet/topups", { cache: "no-store" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Historique indisponible.");
+      setRequests(Array.isArray(body.requests) ? body.requests : []);
+      setHistoryError("");
+    } catch (cause) {
+      setHistoryError(cause instanceof Error ? cause.message : "Historique indisponible.");
+    }
+  }
+
+  useEffect(() => { void refreshRequests(); }, []);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setSuccess(null);
