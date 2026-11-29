@@ -119,7 +119,7 @@ git commit -m "feat(idp): add human-guided workflow rules"
 
 **Interfaces:**
 - Tables: `idp_requests`, `idp_messages`, `idp_assignments`, `idp_request_events`, `idp_dossier_versions`, `idp_validations`.
-- Functions: `is_merkora_staff_user(uuid)`, `is_merkora_staff()`, `idp_create_request(text,text)`, `idp_send_message(uuid,text,text)`, `idp_assign_request(uuid,uuid,text)`, `idp_set_request_status(uuid,text,text)`, `idp_create_dossier_version(uuid,jsonb,text)`, and `idp_validate_dossier(uuid,text,text)`.
+- Functions: `is_merkora_staff_user(uuid)`, `is_merkora_staff()`, `idp_create_request(text,text,uuid)`, `idp_send_message(uuid,text,text,uuid)`, `idp_assign_request(uuid,uuid,text)`, `idp_set_request_status(uuid,text,text)`, `idp_create_dossier_version(uuid,jsonb,text)`, and `idp_validate_dossier(uuid,text,text)`.
 
 - [ ] **Step 1: Add focused SQL assertions**
 
@@ -181,8 +181,8 @@ git commit -m "feat(idp): add isolated request and collaboration schema"
 - Test: `src/lib/merkora-core/idp-workflow.test.ts` (extend for client-facing message and version display rules)
 
 **Interfaces:**
-- Server action `createIdpRequest(formData)`.
-- Server action `sendIdpClientMessage(formData)`.
+- Server action `createIdpRequest(formData)` with a stable per-form submission key.
+- Server action `sendIdpClientMessage(formData)` with a stable per-form message key.
 - Supabase RPC `idp_create_request` and `idp_send_message`.
 
 - [ ] **Step 1: Add focused failing tests**
