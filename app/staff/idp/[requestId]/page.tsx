@@ -76,7 +76,9 @@ export default async function StaffIdpRequestPage({
       .order("created_at", { ascending: false }),
   ]);
 
-  const messages = messageResult.data ?? [];
+  const messages = (messageResult.data ?? []).filter((message, index) =>
+    !(index === 0 && message.sender_role === "client" && message.body === request.initial_description)
+  );
   const versions = versionResult.data ?? [];
   const validations = validationResult.data ?? [];
   const assignments = assignmentResult.data ?? [];
@@ -145,12 +147,12 @@ export default async function StaffIdpRequestPage({
             </article>
           ))}
         </div>
-        <form action={sendIdpStaffMessage} className="mk-idp-form">
+        {request.status !== "closed" && request.status !== "cancelled" && <form action={sendIdpStaffMessage} className="mk-idp-form">
           <input type="hidden" name="requestId" value={request.id} />
           <label><span>Message</span><textarea name="body" rows={4} required maxLength={10000} placeholder="Écris une réponse ou une note de travail..." /></label>
           <label><span>Visibilité</span><select name="visibility" defaultValue="client"><option value="client">Visible par le client</option><option value="internal">Note interne à l'équipe</option></select></label>
           <button type="submit">Enregistrer le message</button>
-        </form>
+        </form>}
       </section>
 
       {(request.status === "in_progress" || request.status === "changes_requested") && (
