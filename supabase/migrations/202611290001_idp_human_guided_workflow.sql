@@ -277,7 +277,8 @@ begin
 
   select * into v_request
   from public.idp_requests
-  where id = p_request_id;
+  where id = p_request_id
+  for update;
   if not found then
     raise exception 'Demande IDP introuvable.';
   end if;
@@ -343,7 +344,8 @@ begin
 
   select * into v_request
   from public.idp_requests
-  where id = p_request_id;
+  where id = p_request_id
+  for update;
   if not found then
     raise exception 'Demande IDP introuvable.';
   end if;
@@ -400,7 +402,8 @@ begin
 
   select * into v_request
   from public.idp_requests
-  where id = p_request_id;
+  where id = p_request_id
+  for update;
   if not found then
     raise exception 'Demande IDP introuvable.';
   end if;
@@ -472,7 +475,8 @@ begin
 
   select * into v_request
   from public.idp_requests
-  where id = p_request_id;
+  where id = p_request_id
+  for update;
   if not found then
     raise exception 'Demande IDP introuvable.';
   end if;
@@ -540,7 +544,8 @@ begin
 
   select * into v_request
   from public.idp_requests
-  where id = p_request_id;
+  where id = p_request_id
+  for update;
   if not found or v_request.client_user_id <> auth.uid() then
     raise exception 'Cette demande ne vous appartient pas.' using errcode = '42501';
   end if;
