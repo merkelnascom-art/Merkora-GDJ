@@ -45,12 +45,14 @@ describe("tariff registry", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-test",
       journey: "drt",
+      commercialMode: "custom_modular",
       tariffVersion: "tariffs-v1",
       items: [{
         id: "scope-site",
         label: "Site vitrine",
         domainId: "commerce",
         moduleId: "public-site",
+        commercialRole: "module",
         billingTreatment: toQuoteBillingTreatment(configured),
         tariffRuleId: configured.id,
         quantity: 1,
