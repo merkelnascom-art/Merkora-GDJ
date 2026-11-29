@@ -24,7 +24,7 @@ export async function sendIdpStaffMessage(formData: FormData): Promise<void> {
   const body = value(formData, "body");
   const visibility = value(formData, "visibility");
   const messageKey = value(formData, "messageKey");
-  if (!requestId || !body || !messageKey || !["client", "internal"].includes(visibility)) {
+  if (!requestId || !body || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(messageKey) || !["client", "internal"].includes(visibility)) {
     redirectWithError(requestId || "unknown", "missing-fields");
   }
 
@@ -34,7 +34,7 @@ export async function sendIdpStaffMessage(formData: FormData): Promise<void> {
     p_visibility: visibility,
     p_message_key: messageKey,
   });
-  if (error) redirectWithError(requestId, "message-failed");
+  if (error) redirect(`/staff/idp/${requestId}?error=message-failed&messageKey=${encodeURIComponent(messageKey)}`);
 
   revalidatePath(`/staff/idp/${requestId}`);
   revalidatePath(`/idp/${requestId}`);
