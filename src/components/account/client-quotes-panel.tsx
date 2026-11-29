@@ -91,7 +91,7 @@ export function ClientQuotesPanel() {
           const totalGdj = Number(quote.customerTotalGdj ?? totalXof * 4);
           const decision = data?.decisions.find(item => item.quote_version_id === version.id);
           const accepted = decision?.decision === "accepted";
-          const canAccept = quote.customerCanAccept !== false && version.valid_until >= new Date().toISOString().slice(0, 10) && !decision;
+          const canAccept = quote.customerCanAccept === true && version.valid_until >= new Date().toISOString().slice(0, 10) && !decision;
           return (
             <article key={version.id} style={{ padding: 17, border: "1px solid rgba(255,255,255,.12)", borderRadius: 16, background: "rgba(255,255,255,.035)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
