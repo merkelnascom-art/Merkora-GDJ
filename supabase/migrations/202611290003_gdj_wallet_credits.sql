@@ -60,6 +60,10 @@ revoke insert, update, delete on public.gdj_wallet_credits from authenticated;
 grant select on public.gdj_wallet_credits to authenticated;
 grant all on public.gdj_wallet_credits to service_role;
 
+create unique index if not exists gdj_wallet_credits_purchased_reference_once_idx
+  on public.gdj_wallet_credits (external_reference)
+  where credit_source = 'purchased' and external_reference is not null;
+
 create or replace function public.gdj_wallet_credit(
   p_wallet_number text,
   p_amount_gdj bigint,
@@ -319,6 +323,46 @@ $;
 
 revoke all on function public.gdj_get_wallet_summary() from public, anon;
 grant execute on function public.gdj_get_wallet_summary() to authenticated;
+
+-- Administrator-only read paths for credit control and audit.
+create or replace function public.gdj_admin_recent_wallet_credits()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_rows jsonb;
+begin
+  if auth.uid() is null or not public.is_merkora_admin() then
+    raise exception 'Accès administrateur requis.' using errcode = '42501';
+  end if;
+
+  select coalesce(jsonb_agg(to_jsonb(recent) order by recent.created_at desc), '[]'::jsonb)
+  into v_rows
+  from (
+    select
+      c.id,
+      a.wallet_number,
+      p.display_name,
+      c.amount_half_gdj::numeric / 2 as amount_gdj,
+      c.credit_source,
+      c.external_reference,
+      c.reason,
+      c.created_at
+    from public.gdj_wallet_credits c
+    join public.gdj_wallet_accounts a on a.id = c.wallet_account_id
+    left join public.user_profiles p on p.user_id = a.user_id
+    order by c.created_at desc
+    limit 50
+  ) recent;
+
+  return v_rows;
+end;
+$;
+
+revoke all on function public.gdj_admin_recent_wallet_credits() from public, anon;
+grant execute on function public.gdj_admin_recent_wallet_credits() to authenticated;
 
 comment on table public.gdj_wallet_credits is 'Crédits GDJ autorisés, idempotents et classés par origine.';
 comment on function public.gdj_wallet_credit(text, bigint, text, text, text, text) is 'Crée un crédit GDJ après autorisation administrateur ou service_role ; ne valide pas lui-même un paiement externe.';
