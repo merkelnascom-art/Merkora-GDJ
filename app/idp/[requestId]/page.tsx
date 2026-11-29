@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { notFound, redirect } from "next/navigation";
 import { getAuthenticatedContext } from "@/lib/supabase/auth-context";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -107,6 +108,7 @@ export default async function IdpRequestPage({
           </div>
           {request.status !== "closed" && request.status !== "cancelled" && (
             <form action={sendIdpClientMessage} className="mk2-idp-form">
+              <input type="hidden" name="messageKey" value={randomUUID()} />
               <input type="hidden" name="requestId" value={request.id} />
               <label><span>Répondre à ton conseiller</span><textarea name="body" rows={4} maxLength={10000} required placeholder="Écris ton message..." /></label>
               <button type="submit">Envoyer le message</button>
