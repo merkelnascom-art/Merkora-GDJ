@@ -23,11 +23,14 @@ describe("MerKora GDJ wallet ledger", () => {
     expect(() => gdjToHalfUnits(0.1)).toThrow("Un montant GDJ doit être un multiple de 0,5.");
   });
 
-  it("charges 1.5 GDJ for each started tranche of 10 GDJ", () => {
+  it("charges 1.5 GDJ for each completed tranche of 10 GDJ", () => {
     expect(calculateTransferFeeGdj(10)).toBe(1.5);
     expect(calculateTransferFeeGdj(15)).toBe(1.5);
     expect(calculateTransferFeeGdj(20)).toBe(3);
     expect(calculateTransferFeeGdj(25)).toBe(3);
+    expect(calculateTransferFeeGdj(29.5)).toBe(3);
+    expect(calculateTransferFeeGdj(30)).toBe(4.5);
+    expect(calculateTransferFeeGdj(35)).toBe(4.5);
     expect(calculateTransferFeeGdj(50)).toBe(7.5);
     expect(calculateTransferFeeGdj(10.5)).toBe(1.5);
     expect(calculateTransferFeeGdj(19.5)).toBe(1.5);
