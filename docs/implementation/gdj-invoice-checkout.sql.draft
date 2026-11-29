@@ -77,11 +77,11 @@ using (client_user_id = (select auth.uid()) or public.is_merkora_admin());
 -- Contractual history is append-only. Corrections create a new version/decision.
 create or replace function public.pctd_reject_quote_history_mutation()
 returns trigger language plpgsql set search_path = ''
-as $
+as $pctd_history$
 begin
   raise exception 'L’historique des devis et des décisions client est immuable. Créez une nouvelle version ou une nouvelle décision.';
 end;
-$;
+$pctd_history$;
 
 revoke all on function public.pctd_reject_quote_history_mutation() from public, anon, authenticated;
 
