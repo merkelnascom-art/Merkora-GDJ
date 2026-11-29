@@ -85,8 +85,9 @@ export default async function AdminSubscriptionsPage({
                 {sub.status !== "cancelled" && <form action={updateSubscriptionStatus} style={{ display: "grid", gridTemplateColumns: "minmax(130px,180px) minmax(180px,1fr) auto", gap: 8, marginTop: 12 }}>
                   <input type="hidden" name="subscriptionId" value={String(sub.id)} />
                   <select name="status" defaultValue={sub.status === "suspended" ? "active" : "suspended"} style={{ minWidth: 0, border: "1px solid #d7e3eb", borderRadius: 8, padding: 9, background: "#fff", color: "#173b53", fontSize: 10 }}>
+                    <option value="pending_admin_review">Renvoyer en revue administrative</option>
                     <option value="suspended">Suspendre</option>
-                    <option value="active">Réactiver</option>
+                    <option value="active">Réactiver si la période est payée</option>
                     <option value="cancelled">Résilier</option>
                   </select>
                   <input name="reason" required minLength={8} maxLength={500} placeholder="Motif obligatoire de la décision administrative" style={{ minWidth: 0, border: "1px solid #d7e3eb", borderRadius: 8, padding: 9, fontSize: 10 }} />
