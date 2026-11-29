@@ -28,8 +28,8 @@ const ADMIN_ROLES: ReadonlySet<IdpRole> = new Set(["admin", "superadmin"]);
 const STAFF_ROLES: ReadonlySet<IdpRole> = new Set(["designer", "developer"]);
 
 const ALLOWED_TRANSITIONS: Readonly<Record<IdpRequestStatus, readonly IdpRequestStatus[]>> = {
-  submitted: ["triage", "assigned", "cancelled"],
-  triage: ["assigned", "in_progress", "cancelled"],
+  submitted: ["triage", "cancelled"],
+  triage: ["in_progress", "cancelled"],
   assigned: ["in_progress", "waiting_client", "cancelled"],
   in_progress: ["waiting_client", "ready_for_validation", "cancelled"],
   waiting_client: ["in_progress", "cancelled"],
@@ -50,7 +50,10 @@ const STAFF_TRANSITIONS: Readonly<Partial<Record<IdpRequestStatus, readonly IdpR
 
 /** Owners, assigned counselors and administrators may view a request. */
 export function canViewIdpRequest(actor: IdpActor, request: IdpRequestAccess): boolean {
-  if (ADMIN_ROLES.has(actor.role)) return true;
+  if (ADMIN_ROLES.has(actor.role)) {
+    if ((to === "in_progress" || to === "waiting_client") && request.assignedTo === null) return false;
+    return true;
+  }
   if (actor.role === "client" && actor.userId === request.clientUserId) return true;
   return STAFF_ROLES.has(actor.role) && actor.userId === request.assignedTo;
 }
