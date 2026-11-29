@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
   const tariffVersion = managedRules.map(rule => `${rule.id}@${rule.version}`).sort().join("|") || `no-active-rules-${onDate}`;
   const evaluation = evaluateQuoteWithRegistry({
     quoteId: quoteGroupId,
-    journey: journey as QuoteScopeItem extends never ? never : typeof journeys[number],
+    journey: journey as (typeof journeys)[number],
     commercialMode: commercialMode as QuoteCommercialMode,
     tariffVersion,
     items,
