@@ -21,7 +21,7 @@ export function WalletTopUpForm() {
   const [submissionLocked, setSubmissionLocked] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number } | null>(null);
+  const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number; status: string } | null>(null);
   const [requests, setRequests] = useState<Array<{ id: string; payment_method: string; amount_xof: number; amount_gdj: number; status: string; review_note: string | null; created_at: string }>>([]);
   const [historyError, setHistoryError] = useState("");
 
@@ -77,6 +77,7 @@ export function WalletTopUpForm() {
         requestId: String(body.request?.request_id ?? ""),
         amountGdj: Number(body.request?.amount_gdj ?? amountGdj),
         amountXof: Number(body.request?.amount_xof ?? amountXof),
+        status: String(body.request?.status ?? "pending_review"),
       });
       setReference("");
       setProof(null);
@@ -157,8 +158,8 @@ export function WalletTopUpForm() {
         {submissionLocked && <p role="status" style={{ gridColumn: "1 / -1", margin: 0, color: "#8a6936", fontSize: 11 }}>Une tentative peut déjà avoir été enregistrée. Réessaie avec les mêmes informations : la même clé empêchera une demande en double.</p>}
         {error && <p role="alert" style={{ gridColumn: "1 / -1", margin: 0, color: "#a33a2b", fontSize: 12 }}>{error}</p>}
         {success && <div role="status" style={{ gridColumn: "1 / -1", padding: 13, borderRadius: 10, background: "#eaf6ef", color: "#176b58", fontSize: 12, lineHeight: 1.6 }}>
-          <strong>Demande envoyée, en attente de vérification.</strong><br />
-          {money(success.amountXof)} FCFA · {money(success.amountGdj)} GDJ. Aucun crédit n'a encore été ajouté à ton portefeuille. Référence de demande : {success.requestId}
+          <strong>{success.status === "approved" ? "Recharge déjà validée." : success.status === "rejected" ? "Cette demande a été refusée." : "Demande envoyée, en attente de vérification."}</strong><br />
+          {money(success.amountXof)} FCFA · {money(success.amountGdj)} GDJ. {success.status === "approved" ? "Le crédit a déjà été ajouté à ton portefeuille." : success.status === "rejected" ? "Consulte le motif dans l'historique de tes demandes." : "Aucun crédit n'a encore été ajouté à ton portefeuille."} Référence de demande : {success.requestId}
         </div>}
         <button type="submit" disabled={busy || !validAmount} style={{ gridColumn: "1 / -1", border: 0, borderRadius: 9, padding: "13px 18px", background: "#176b58", color: "#fff", fontWeight: 800, cursor: busy ? "wait" : "pointer", opacity: busy || !validAmount ? .6 : 1 }}>
           {busy ? "Envoi de la demande…" : submissionLocked ? "Réessayer la même demande" : "J'ai effectué le paiement — envoyer la preuve"}
