@@ -258,3 +258,17 @@ Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifi�
 - [ ] Brancher les sauvegardes Catalogue et IDP sur `syncDossierToCloud` sans mélanger leurs états avec la session DRT.
 - [ ] Ajouter la reprise spécifique de chaque parcours depuis `merkora:active-dossier:v1`.
 - [ ] Ajouter des tests de restauration et de conflits séparés pour Catalogue, IDP et DRT.
+
+
+## Point de reprise — 29 novembre 2026, raccordement Catalogue
+
+- Branche de travail : `feature/merkora-wallet-drt-integration`, PR #82 ouverte en brouillon.
+- Dernier commit de code : `88c1fc90dc41e7334761eb63e998791a39ea41dc`.
+- Le configurateur Catalogue conservait déjà un brouillon local par métier et construisait un dossier `journey: "catalogue"`, mais ne synchronisait pas ce dossier avec le cloud.
+- Ajout de `src/lib/dossiers/save-and-sync.ts` : sauvegarde locale avant réseau, version locale incrémentée lors d'une modification réelle, synchronisation optimiste, marqueur cloud mis à jour uniquement après confirmation, copie locale conservée en cas d'indisponibilité ou de conflit.
+- Ajout de `src/lib/dossiers/save-and-sync.test.ts` : ordre local avant réseau, incrément de version/contrôle optimiste et conservation locale lors d'une indisponibilité.
+- Le configurateur spécialisé appelle maintenant ce service et informe le client de l'état local/cloud.
+- Vérification GitHub Actions : workflow `Verify MerKora` run `46257005222` lancé sur le commit ci-dessus ; au dernier relevé, le job qualité était encore en cours. Ne pas marquer ce lot comme validé avant conclusion CI réussie.
+- Le parcours IDP reste un écran de présentation en préparation ; il n'a pas encore de demande, dossier structuré, messagerie conseiller, affectation ou synchronisation.
+- Les smoke tests SQL du portefeuille et du dossier `journey` restent à exécuter en environnement isolé. Aucune migration Supabase appliquée.
+- Aucune fusion ni mise en production.
