@@ -62,8 +62,11 @@ export default function ProjectsPage() {
     }
     try {
       saveLocalDossier(storage, { id: dossier.id, title: dossier.title, journey: dossier.journey, payload: dossier.payload, version: dossier.version, syncedVersion: dossier.version, updatedAt: new Date().toISOString() });
-      if (dossier.payload && typeof dossier.payload === "object") window.sessionStorage.setItem("merkora-v2-understanding-session", JSON.stringify(dossier.payload));
-      window.sessionStorage.removeItem("merkora-v2-new-journey");
+      window.sessionStorage.setItem("merkora:active-dossier:v1", JSON.stringify({ id: dossier.id, journey: dossier.journey, payload: dossier.payload, version: dossier.version }));
+      if (dossier.journey === "drt") {
+        window.sessionStorage.setItem("merkora-v2-understanding-session", JSON.stringify(dossier.payload));
+        window.sessionStorage.removeItem("merkora-v2-new-journey");
+      }
       refreshLocal();
       setStatus("Dossier restauré sur cet appareil. L'original cloud reste intact.");
     } catch {
@@ -85,7 +88,7 @@ export default function ProjectsPage() {
           if (dossier.version === dossier.syncedVersion) continue;
         }
         const response = exists
-          ? await fetch("/api/dossiers", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dossier.id, title: dossier.title, payload: dossier.payload, expectedVersion: dossier.syncedVersion, version: dossier.version }) })
+          ? await fetch("/api/dossiers", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dossier.id, title: dossier.title, journey: dossier.journey ?? "drt", payload: dossier.payload, expectedVersion: dossier.syncedVersion, version: dossier.version }) })
           : await fetch("/api/dossiers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dossier) });
         const body = await response.json().catch(() => ({}));
         if (response.status === 409) conflicts++;
@@ -127,7 +130,7 @@ export default function ProjectsPage() {
         <h2>Dossiers sur cet appareil ({local.length})</h2>
         {local.length === 0 ? <p>Aucun dossier local enregistré pour le moment. Commence une conversation pour créer ton premier dossier.</p> : <div style={{ display: "grid", gap: 12 }}>{local.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>Mis à jour : {new Date(item.updatedAt).toLocaleString("fr-FR")} · Version locale {item.version}{item.syncedVersion !== undefined ? ` · Version cloud synchronisée ${item.syncedVersion}` : " · Non synchronisé"}</p></article>)}</div>}
         <h2 style={{ marginTop: 32 }}>Dossiers synchronisés ({cloud.length})</h2>
-        {cloud.length === 0 ? <p>Aucun dossier cloud chargé. Connecte-toi et configure la synchronisation pour les retrouver sur d'autres appareils.</p> : <div style={{ display: "grid", gap: 12 }}>{cloud.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>Version cloud {item.version} · {new Date(item.updated_at).toLocaleString("fr-FR")}</p><button className="mk-secondary-button" onClick={() => restoreCloud(item)}>Restaurer sur cet appareil</button></article>)}</div>}
+        {cloud.length === 0 ? <p>Aucun dossier cloud chargé. Connecte-toi et configure la synchronisation pour les retrouver sur d'autres appareils.</p> : <div style={{ display: "grid", gap: 12 }}>{cloud.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>{item.journey.toUpperCase()} · Version cloud {item.version} · {new Date(item.updated_at).toLocaleString("fr-FR")}</p><button className="mk-secondary-button" onClick={() => restoreCloud(item)}>Restaurer sur cet appareil</button></article>)}</div>}
       </section>
     </main>
   );
