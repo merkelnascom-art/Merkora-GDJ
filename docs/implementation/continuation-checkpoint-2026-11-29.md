@@ -86,3 +86,18 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - **Quality checks** `46285022738` : succès complet.
 - Ces workflows valident TypeScript, tests unitaires, audit dépendances et build de production sur le commit `6c61024d829f86a83b3d3b5c4aa7bd6c4c7f75d4`.
 - Le schéma recharge reste un script de conception dans `docs/implementation/wallet-topups-schema.sql.draft`, pas une migration Supabase activée. L'interface et les API attendent donc l'installation de cette migration pour fonctionner avec une base réelle.
+
+
+## Lot de finalisation GDJ — 29 novembre 2026
+
+- Migrations additives préparées :
+  - `202611290007_gdj_wallet_operations.sql` : débit direct idempotent, réservation, règlement d'une réservation, libération en cas d'échec/annulation et restauration compensatoire réservée à l'administration/backend.
+  - `202611290008_gdj_wallet_topups.sql` : demandes de recharge Celtiis/MTN, preuve privée, file d'administration et validation atomique du crédit après contrôle humain.
+- Smoke tests SQL en lecture seule ajoutés : `supabase/tests/gdj_wallet_operations.sql` et `supabase/tests/gdj_wallet_topups.sql`.
+- La soumission de recharge utilise désormais une clé idempotente produite par le formulaire. Après une réponse réseau incertaine, le formulaire conserve la même clé et verrouille les données de la tentative ; le serveur retrouve la demande existante au lieu d'en créer une seconde.
+- Les reçus utilisent un chemin privé stable par tentative. Une relance réutilise le même fichier ; un échec réseau ne supprime plus une preuve qui pourrait déjà être liée à une demande créée.
+- Le document SQL de conception a été marqué comme remplacé par la migration numérotée 008.
+- Les migrations restent non appliquées au projet Supabase connecté. Les smoke tests SQL n'ont pas été exécutés faute d'un environnement Supabase local/jetable disponible et autorisé. Aucune branche Supabase payante n'a été créée.
+- La confirmation du prix et le débit automatique doivent encore être raccordés à chaque action payante PCTD/DRT. Les primitives transactionnelles du portefeuille sont prêtes, mais elles ne doivent pas être présentées comme un parcours de facturation déjà activé.
+- CI du commit précédent au présent ajout : à recontrôler sur le dernier SHA après le dernier commit de documentation.
+- Aucune fusion, aucun déploiement, aucune modification de `main`, aucune modification de données Supabase réelles.
