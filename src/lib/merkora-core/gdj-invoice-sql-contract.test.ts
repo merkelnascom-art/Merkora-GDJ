@@ -37,6 +37,33 @@ describe("GDJ invoice checkout SQL contract", () => {
     expect(acceptance).toContain("insert into public.client_invoices");
   });
 
+  it("makes quote versions and client decisions append-only", () => {
+    expect(checkoutSql).toContain("create trigger client_quote_versions_append_only");
+    expect(checkoutSql).toContain("create trigger client_quote_decisions_append_only");
+    expect(checkoutSql).toContain("before update or delete on public.client_quote_versions");
+    expect(checkoutSql).toContain("before update or delete on public.client_quote_decisions");
+  });
+
+  it("keeps an accepted quote payable after display expiry or a later version", () => {
+    const payment = functionBody("gdj_pay_client_invoice");
+    expect(payment).toContain("An accepted snapshot remains payable");
+    expect(payment).toContain("v_quote_total_xof <> v_total_xof");
+    expect(payment).toContain("v_quote_total_gdj <> v_total_gdj");
+    expect(payment).not.toContain("v.valid_until >= current_date");
+  });
+
+  it("creates the commercial launch prerequisite atomically with invoice payment", () => {
+    const payment = functionBody("gdj_pay_client_invoice");
+    const spend = payment.indexOf("public.gdj_wallet_spend(");
+    const outbox = payment.indexOf("insert into public.gdj_factory_handoff_outbox");
+    const launch = payment.indexOf("insert into public.client_project_launches");
+    expect(spend).toBeGreaterThanOrEqual(0);
+    expect(outbox).toBeGreaterThan(spend);
+    expect(launch).toBeGreaterThan(outbox);
+    expect(payment).toContain("v_existing_launch.invoice_id <> v_invoice.id");
+    expect(payment).toContain("'project_launch_recorded', true");
+  });
+
   it("debits GDJ and writes the invoice receipt and factory outbox in one transaction", () => {
     const payment = functionBody("gdj_pay_client_invoice");
     const spend = payment.indexOf("public.gdj_wallet_spend(");
