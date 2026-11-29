@@ -33,6 +33,7 @@ export default async function AccountPage() {
         <p style={{ opacity: .75 }}>Tes projets enregistrés et leur synchronisation sont accessibles depuis ton espace projets. Tes dossiers locaux restent conservés sur cet appareil.</p>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 28 }}>
           <Link className="mk-continue-button" href="/projects">Mes projets <span>→</span></Link>
+          <Link className="mk-secondary-button" href="/account/wallet">Mon portefeuille GDJ <span>→</span></Link>
           <form action={handleSignOut}><button className="mk-secondary-button" type="submit">Se déconnecter</button></form>
         </div>
       </section>
