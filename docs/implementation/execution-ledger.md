@@ -111,6 +111,19 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Revue de coûts et des fournisseurs.
 - [ ] Validation explicite de mise en production.
 
+## Dernier point de reprise
+
+La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
+- `supabase/migrations/202611280001_pctd_tariff_registry.sql`
+- `app/admin/(workspace)/pctd/actions.ts`
+- `app/admin/(workspace)/pctd/page.tsx`
+
+Les documents ajoutés :
+- `docs/product/merkora-gdj-master-specification.md`
+- `docs/decisions/decision-register.md`
+
+Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifiée. Aucune PR n'a été fusionnée. Aucun déploiement de production n'a été lancé.
+
 ## Lot 4A — Noyau métier GDJ (en cours)
 
 - [x] Définir un ledger append-only en demi-GDJ pour représenter exactement les frais de 1,5 GDJ.
