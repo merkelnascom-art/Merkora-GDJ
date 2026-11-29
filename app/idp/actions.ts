@@ -16,11 +16,13 @@ export async function createIdpRequest(formData: FormData): Promise<void> {
 
   const title = safeText(formData.get("title"));
   const initialMessage = safeText(formData.get("initialMessage"));
-  if (!title || !initialMessage) redirect("/idp?error=missing-fields");
+  const submissionKey = safeText(formData.get("submissionKey"));
+  if (!title || !initialMessage || !submissionKey) redirect("/idp?error=missing-fields");
 
   const { data: requestId, error } = await supabase.rpc("idp_create_request", {
     p_title: title,
     p_initial_message: initialMessage,
+    p_submission_key: submissionKey,
   });
   if (error || typeof requestId !== "string") redirect("/idp?error=create-failed");
 
@@ -36,12 +38,14 @@ export async function sendIdpClientMessage(formData: FormData): Promise<void> {
 
   const requestId = safeText(formData.get("requestId"));
   const body = safeText(formData.get("body"));
-  if (!requestId || !body) redirect("/idp?error=missing-fields");
+  const messageKey = safeText(formData.get("messageKey"));
+  if (!requestId || !body || !messageKey) redirect("/idp?error=missing-fields");
 
   const { error } = await supabase.rpc("idp_send_message", {
     p_request_id: requestId,
     p_body: body,
     p_visibility: "client",
+    p_message_key: messageKey,
   });
   if (error) redirect(`/idp/${requestId}?error=message-failed`);
 
