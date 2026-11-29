@@ -344,7 +344,7 @@ Règles visibles dans les échanges :
 - transfert définitif après confirmation ;
 - aucune limite quotidienne de transfert a été indiquée.
 
-Les frais montrés dans les échanges sont de 1,5 GDJ par tranche de 10 GDJ envoyés, et non 1,5 %. Cette règle doit être conservée comme décision de travail, avec vérification de son arrondi exact dans les tests avant mise en service.
+Les frais de transfert sont calculés par tranche complète : plancher(montant envoyé / 10) × 1,5 GDJ. Exemples testés : 10 et 15 GDJ => 1,5 GDJ ; 20 et 25 GDJ => 3 GDJ ; 50 GDJ => 7,5 GDJ. Le solde utilise des demi-unités pour représenter exactement les frais de 1,5 GDJ. Les montants envoyés restent des GDJ entiers tant que les transferts fractionnaires n'ont pas été explicitement validés.
 
 ### 9.7. Parrainage
 
@@ -740,3 +740,13 @@ Toute nouvelle décision doit être ajoutée au registre des décisions avec :
 - tests à ajouter ou mettre à jour.
 
 Les valeurs contradictoires restent marquées « à confirmer ». Elles ne doivent pas être activées dans le produit tant qu'elles ne sont pas résolues.
+
+
+## Synchronisation des dossiers DRT
+
+- Chaque réponse validée est sauvegardée immédiatement sur l'appareil.
+- Pour un compte authentifié, le dossier est synchronisé automatiquement vers le cloud.
+- La synchronisation réutilise `user_project_dossiers` et `/api/dossiers` ; aucun stockage parallèle n'est créé.
+- Si le compte ou le cloud est indisponible, le parcours local continue et le dossier reste conservé sur l'appareil.
+- Les versions concurrentes sont détectées. Une copie locale récente n'est jamais écrasée silencieusement.
+- Une restauration cloud est refusée lorsqu'une copie locale n'est pas synchronisée, lorsqu'une version diverge ou lorsqu'une session active n'est pas sauvegardée localement.

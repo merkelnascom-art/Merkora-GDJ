@@ -12,7 +12,8 @@ import {
   buildSpecializedProjectDossier,
   formatSpecializedProjectDossierForConversation,
 } from "../../../src/lib/merkora-core/specialized-project-dossier";
-import { browserDossierStorage, saveLocalDossier } from "../../../src/lib/dossiers/local-dossiers";
+import { browserDossierStorage } from "../../../src/lib/dossiers/local-dossiers";
+import { persistDossierAndSync } from "../../../src/lib/dossiers/save-and-sync";
 import { canTransitionJourney } from "../../../src/lib/merkora-core/journey-boundaries";
 
 const optionLabels: Record<string, string> = {
@@ -222,18 +223,26 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
     if (!dossier) return null;
     const storage = browserDossierStorage();
     if (storage) {
-      try {
-        saveLocalDossier(storage, {
-          id: dossier.id,
-          title: dossier.title,
-          journey: "catalogue",
-          payload: dossier,
-          version: 1,
-          updatedAt: dossier.createdAt,
-        });
-      } catch {
-        setValidationMessage("Le dossier a été préparé, mais le navigateur n'a pas permis de l'enregistrer dans tes projets locaux.");
-      }
+      void persistDossierAndSync(storage, {
+        id: dossier.id,
+        title: dossier.title,
+        journey: "catalogue",
+        payload: dossier,
+        version: 1,
+        updatedAt: dossier.createdAt,
+      }).then(({ sync }) => {
+        if (sync.status === "synced" || sync.status === "unchanged") {
+          setValidationMessage("Configuration enregistrée sur cet appareil et synchronisée sur ton compte.");
+        } else if (sync.status === "conflict") {
+          setValidationMessage("Ta configuration est conservée sur cet appareil. Une autre version existe dans le cloud ; vérifie-la dans Mes projets.");
+        } else if (sync.status === "unavailable" || sync.status === "error") {
+          setValidationMessage("Ta configuration est conservée sur cet appareil. La synchronisation cloud pourra être reprise depuis Mes projets.");
+        }
+      }).catch(() => {
+        setValidationMessage("Ta configuration est conservée sur cet appareil. La synchronisation cloud pourra être reprise depuis Mes projets.");
+      });
+    } else {
+      setValidationMessage("Le stockage local de ce navigateur est indisponible. Le dossier n'a pas pu être sauvegardé.");
     }
     return dossier;
   }

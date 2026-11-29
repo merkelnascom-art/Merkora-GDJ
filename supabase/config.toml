@@ -1,0 +1,11 @@
+project_id = "tvwkickjtqjqwoiidmxj"
+
+# The worker authenticates GitHub Actions OIDC itself. Supabase's generic JWT
+# gateway check must be disabled only for this endpoint.
+[functions.factory-worker]
+verify_jwt = false
+
+# The handoff dispatcher requires a real Supabase user JWT and verifies the
+# caller's ownership or administrator privileges in its handler.
+[functions.gdj-factory-handoff-dispatcher]
+verify_jwt = true

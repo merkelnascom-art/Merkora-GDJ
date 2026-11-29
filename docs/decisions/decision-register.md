@@ -22,6 +22,7 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | PROD-006 | Catalogue | Les domaines sont des portes d'entrée ; les projets hybrides sont pris en charge. | CONFIRMÉ | Objectifs : environ 20 familles, 100 domaines, 2 000–3 000 métiers. |
 | PROD-007 | Dossier | Dossier universel structuré, versionné et validé par le client. | CONFIRMÉ | Inclut diagnostic, rôles, fonctionnalités, données, intégrations, sécurité, design, architecture et tests. |
 | PROD-008 | Transitions | Aucun passage automatique entre Catalogue, IDP et DRT. | CONFIRMÉ | IDP vers DRT requiert également l'approbation du conseiller affecté. |
+| PROD-010 | Persistance DRT | Sauvegarde locale immédiate et synchronisation cloud automatique pour les comptes authentifiés, avec contrôle de version et sans écrasement silencieux. | CONFIRMÉ | Réutilise `user_project_dossiers` et `/api/dossiers` existants ; aucun nouveau schéma. En cas de conflit, conserver la copie locale. |
 | PROD-009 | Marque | Nom complet MerKora GDJ et identité bleu nuit, champagne, violet lumineux et blanc nacré. | CONFIRMÉ | Ne pas réintroduire la formule « L'union fait la force ». Aucun slogan n'est retenu dans ce référentiel. |
 
 ## Décisions abonnements
@@ -60,6 +61,12 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | WAL-012 | Cumul parrainage/bienvenue | Cumul avec le bonus de bienvenue non confirmé. | À CONFIRMER | Ne pas supposer le cumul. |
 | WAL-013 | Précision du solde | Le solde doit accepter les demi-GDJ pour comptabiliser les frais de 1,5 GDJ. | CONFIRMÉ | Les transferts eux-mêmes restent en GDJ entiers jusqu'à validation de leur granularité. |
 | WAL-014 | Montant fractionnaire de transfert | L'envoi de 0,5 GDJ ou autre fraction n'est pas confirmé. | À CONFIRMER | Ne pas activer les transferts fractionnaires ; les frais peuvent néanmoins produire un solde en demi-GDJ. |
+| WAL-015 | Recharge achetée | Minimum 1 000 GDJ, montants multiples de 4 GDJ, soit 4 GDJ par FCFA. | CONFIRMÉ | Une référence de paiement unique et vérifiée est obligatoire avant crédit. |
+| WAL-016 | Attribution du crédit | Les crédits sont attribués par un administrateur autorisé ou le backend ; motif et clé idempotente obligatoires. | CONFIRMÉ | Aucune écriture directe depuis le navigateur client. |
+| WAL-017 | Bonus de bienvenue | 2 000 GDJ exactement, une seule attribution par portefeuille. | CONFIRMÉ | Protection d'unicité en base ; pas d'attribution automatique dans la tranche actuelle. |
+| WAL-018 | Bonus d'abonnement | Chaque attribution doit être liée à un événement de renouvellement unique. | CONFIRMÉ | Montants selon offre ; attribution automatique encore à construire. |
+| WAL-019 | Parrainage | Le crédit de parrainage reste désactivé tant que le montant officiel et son cumul ne sont pas résolus. | CONFIRMÉ | Ne pas utiliser la fonction de crédit pour le parrainage avant validation. |
+| WAL-020 | Suppression du compte | La suppression du compte ferme le portefeuille et conserve le ledger financier. | CONFIRMÉ | Le lien propriétaire est anonymisé ; aucun crédit ni transfert nouveau n'est permis. |
 
 ## Décisions consommation et fournisseurs
 
@@ -125,7 +132,7 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 
 1. Montant du parrainage : 500 GDJ ou 1 000 GDJ pour chaque personne.
 2. Cumul éventuel du parrainage avec le bonus de bienvenue.
-3. Arrondi exact des frais de transfert de 1,5 GDJ par tranche de 10 GDJ.
+3. Autoriser ou non les transferts fractionnaires (0,5 GDJ ou autre).
 4. Bonus d'abonnement annuel et fréquence de son attribution.
 5. Limites précises des clients invités pour Découverte et Organisation.
 6. Politique finale de suppression/récupération de compte et délais.
@@ -133,6 +140,7 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 8. Politique de migration technique payante.
 9. Assistance prioritaire Organisation.
 10. Règles de conservation et export des pièces jointes IDP.
+11. Format public définitif du numéro de portefeuille GDJ.
 
 ## Historique de cette version
 

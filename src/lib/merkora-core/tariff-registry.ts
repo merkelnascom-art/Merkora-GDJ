@@ -174,6 +174,14 @@ export function evaluateQuoteWithRegistry(input: RegistryQuoteInput): RegistryQu
       return item;
     }
 
+    if (item.billingTreatment === "manual_review") {
+      resolutions[item.id] = {
+        status: "not_required",
+        reason: "Cette capacité a été explicitement marquée pour une vérification humaine.",
+      };
+      return item;
+    }
+
     const resolution = resolveTariffRule({
       domainId: item.domainId,
       moduleId: item.moduleId,
@@ -184,7 +192,11 @@ export function evaluateQuoteWithRegistry(input: RegistryQuoteInput): RegistryQu
 
     if (resolution.status === "resolved") {
       selectedRules.set(resolution.rule.id, resolution.rule);
-      return { ...item, tariffRuleId: resolution.rule.id };
+      return {
+        ...item,
+        billingTreatment: toQuoteBillingTreatment(resolution.rule),
+        tariffRuleId: resolution.rule.id,
+      };
     }
 
     return { ...item, billingTreatment: "manual_review", tariffRuleId: undefined };

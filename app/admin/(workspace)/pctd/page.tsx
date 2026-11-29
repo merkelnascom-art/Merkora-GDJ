@@ -1,3 +1,4 @@
+import { AdminWorkspaceNav } from "@/components/admin/admin-workspace-nav";
 import Link from "next/link";
 import { archiveTariff, saveTariff } from "./actions";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
@@ -61,12 +62,19 @@ export default async function PctdAdminPage({ searchParams }: { searchParams: Pr
   const archived = rules.filter((rule) => rule.status === "archived").length;
 
   return <main style={{ minHeight: "100vh", background: "#f3f6f8", padding: "28px clamp(16px,4vw,48px)", color: "#17313b", fontFamily: "Arial,Helvetica,sans-serif" }}>
+      <AdminWorkspaceNav active="/admin/pctd" />
+
     <div style={{ maxWidth: 1240, margin: "0 auto" }}>
       <Link href="/admin" style={{ color: "#176b58", textDecoration: "none", fontSize: 12, fontWeight: 700 }}>← Retour au tableau de bord</Link>
       <header style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 14, margin: "22px 0" }}>
         <div><div style={{ color: "#168263", fontSize: 10, fontWeight: 800, letterSpacing: 2 }}>CENTRE DE CONTRÔLE FINANCIER</div><h1 style={{ margin: "7px 0", fontSize: "clamp(24px,4vw,34px)", color: "#102f3d" }}>PCTD · Tarification & devis</h1><p style={{ margin: 0, color: "#70848b", fontSize: 13 }}>Un référentiel commun aux parcours Catalogue, IDP et DRT.</p></div>
         <span style={{ background: "#e4f2ed", color: "#176b58", borderRadius: 99, padding: "8px 12px", fontSize: 10, fontWeight: 800 }}>ADMINISTRATEUR</span>
       </header>
+      <div style={{ marginBottom: 16 }}>
+        <Link href="/admin/pctd/quotes" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "11px 15px", borderRadius: 9, background: "#173f57", color: "#fff", textDecoration: "none", fontSize: 12, fontWeight: 800 }}>
+          Composer et publier les devis PCTD →
+        </Link>
+      </div>
 
       {params.error && <p role="alert" style={{ background: "#fff0ed", color: "#a33a2b", borderRadius: 9, padding: 12, fontSize: 12 }}>{params.error}</p>}
       {params.saved && <p role="status" style={{ background: "#e7f5ef", color: "#176b58", borderRadius: 9, padding: 12, fontSize: 12 }}>Tarif enregistré. L'historique a été alimenté par la base.</p>}

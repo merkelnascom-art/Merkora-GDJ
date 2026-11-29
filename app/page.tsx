@@ -34,7 +34,14 @@ const pathways = [
 ];
 
 function BrandMark() {
-  return <span className="mk2-brand-mark" aria-hidden="true">M</span>;
+  return (
+    <span className="mk2-brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 40 40" role="img" focusable="false">
+        <path d="M7 29V11l9 10 4-5 4 5 9-10v18" fill="none" stroke="currentColor" strokeWidth="3.1" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M29 7.5h4.5M31.25 5.25v4.5" stroke="#b9f0d1" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    </span>
+  );
 }
 
 function HeroVisual() {

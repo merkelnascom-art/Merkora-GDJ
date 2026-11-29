@@ -171,6 +171,59 @@ describe("tariff registry", () => {
     expect(result.resolutions["scope-site"]?.status).toBe("resolved");
   });
 
+  it("does not price a tariff configured for manual review", () => {
+    const result = evaluateQuoteWithRegistry({
+      quoteId: "quote-registry-manual-review",
+      journey: "drt",
+      commercialMode: "custom_modular",
+      tariffVersion: "tariffs-v1",
+      onDate: "2026-11-27",
+      items: [{
+        id: "scope-site",
+        label: "Site vitrine",
+        domainId: "commerce",
+        moduleId: "public-site",
+        capabilityId: "website-showcase",
+        commercialRole: "module",
+        billingTreatment: "billable",
+        quantity: 1,
+        complexity: "standard",
+      }],
+      tariffRules: [rule({ billingMode: "manual_review" })],
+    });
+
+    expect(result.quote.status).toBe("provisional");
+    expect(result.quote.totalXof).toBe(0);
+    expect(result.quote.lines[0]).toMatchObject({ status: "requires_review", amountXof: 0 });
+    expect(result.quote.reviewReasons.some(reason => reason.code === "manual_review_required")).toBe(true);
+  });
+
+  it("does not charge a tariff configured as included", () => {
+    const result = evaluateQuoteWithRegistry({
+      quoteId: "quote-registry-tariff-included",
+      journey: "drt",
+      commercialMode: "custom_modular",
+      tariffVersion: "tariffs-v1",
+      onDate: "2026-11-27",
+      items: [{
+        id: "scope-site",
+        label: "Site vitrine",
+        domainId: "commerce",
+        moduleId: "public-site",
+        capabilityId: "website-showcase",
+        commercialRole: "module",
+        billingTreatment: "billable",
+        quantity: 1,
+        complexity: "standard",
+      }],
+      tariffRules: [rule({ billingMode: "included", unitPriceXof: 0 })],
+    });
+
+    expect(result.quote.status).toBe("ready");
+    expect(result.quote.totalXof).toBe(0);
+    expect(result.quote.lines[0].status).toBe("included");
+  });
+
   it("keeps a quote provisional when a capability has no active tariff", () => {
     const result = evaluateQuoteWithRegistry({
       quoteId: "quote-registry-missing",
