@@ -44,6 +44,7 @@ const formatXof = (value: number) => new Intl.NumberFormat("fr-FR").format(value
 function handoffLabel(value: string | null | undefined) {
   if (!value) return "En attente du traitement de fabrication";
   const labels: Record<string, string> = {
+    pending: "Transmission en attente",
     queued: "Dans la file de fabrication",
     already_queued: "Fabrication déjà programmée",
     handoff_pending: "Transmission à réconcilier",
