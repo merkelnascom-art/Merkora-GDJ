@@ -29,7 +29,7 @@ begin
   if not public.is_merkora_admin() then
     raise exception 'Action réservée à l’administration MerKora.' using errcode = '42501';
   end if;
-  if p_subscription_id is null or v_status not in ('active','suspended','cancelled')
+  if p_subscription_id is null or v_status not in ('active','grace_period','pending_admin_review','suspended','cancelled')
     or length(v_reason) not between 8 and 500 then
     raise exception 'Statut ou motif administratif invalide.';
   end if;
@@ -60,6 +60,8 @@ begin
   ) values (
     v_subscription.id, v_subscription.user_id, v_subscription.organization_id,
     case when v_status = 'active' then 'admin_reactivated'
+      when v_status = 'grace_period' then 'grace_period_started'
+      when v_status = 'pending_admin_review' then 'admin_review_required'
       when v_status = 'suspended' then 'subscription_suspended'
       else 'subscription_cancelled' end,
     v_subscription.billing_period, 0, 0, 0,
