@@ -126,6 +126,7 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Faire une revue SQL/RLS indépendante et corriger tout résultat.
 - [ ] Ajouter les RPC de crédit, recharge confirmée, réservation, débit et restauration.
 - [x] Ajouter la page portefeuille client, le masquage du solde, l'équivalent FCFA, la vérification du destinataire et l'historique récent.
+- [x] Afficher un badge compact de solde GDJ dans les en-têtes des espaces compte, projets et conversation.
 - [x] Ajouter les routes API authentifiées pour synthèse, recherche de destinataire et transfert.
 - [ ] Tester les transferts concurrents et les scénarios de rejeu sur PostgreSQL.
 - Migration préparée : `supabase/migrations/202611290002_gdj_wallet_core.sql`.
