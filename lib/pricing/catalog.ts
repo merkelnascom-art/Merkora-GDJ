@@ -245,7 +245,7 @@ const reconstructed: TariffItem[] = [
   item("API-003","Coûts internes fournisseurs","Communication","Coût fournisseur WhatsApp",25,"usage","internal"),
   item("API-004","Coûts internes fournisseurs","Communication","Coût fournisseur e-mails transactionnels",1,"usage","internal"),
   item("API-005","Coûts internes fournisseurs","Cartographie","Coût fournisseur cartographie",10,"usage","internal"),
-  item("API-006","Consommations externes","Paiements","Frais d'intégration fournisseur de paiement",5000,"project"),
+  item("API-006","Coûts internes fournisseurs","Paiements","Coût fournisseur intégration de paiement",5000,"project","internal"),
   // Intégrations et modules transversaux
   item("INT-001","Intégrations","Communication","Intégration e-mail",5000,"module"),
   item("INT-002","Intégrations","Communication","Intégration WhatsApp (connecteur)",10000,"module"),
@@ -279,6 +279,10 @@ export const XOF_PER_GDJ = 0.25;
 export const NEW_ACCOUNT_BONUS_GDJ = 2000;
 export const REFERRAL_BONUS_GDJ = 1000;
 export const SUBSCRIPTION_INVITEE_LIMITS = { essentiel: 3, createur: 5 } as const;
+export const SUBSCRIPTION_PLANS = {
+  essentiel: { priceXof: 2500, priceGdj: 10000, invitedActiveLimit: 3 },
+  createur: { priceXof: 7500, priceGdj: 30000, invitedActiveLimit: 5 },
+} as const;
 
 export function xofToGdj(xof: number): number {
   if (!Number.isSafeInteger(xof) || xof < 0) throw new RangeError("Le montant FCFA doit être un entier positif ou nul.");
