@@ -14,6 +14,7 @@ const quote: AutomaticQuote = {
   totalGdj: 200000,
   externalCostsXof: 15000,
   customerTotalXof: 65000,
+  customerTotalGdj: 260000,
   lines: [{
     itemId: "module-a",
     label: "Gestion des apprenants",
@@ -95,12 +96,16 @@ describe("PCTD persistence adapter", () => {
       externalCostsXof: 15000,
       customerTotalXof: 65000,
       totalGdj: 200000,
+      customerTotalGdj: 260000,
     });
     expect(records.quoteVersion.snapshot).toMatchObject({
       quote,
       merKoraServiceTotalXof: 50000,
       externalCostsXof: 15000,
       customerTotalXof: 65000,
+      merKoraServiceTotalGdj: 200000,
+      customerTotalGdj: 260000,
+      totalGdj: 260000,
     });
   });
 
