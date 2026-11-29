@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 import { SUBSCRIPTION_PLANS } from "@/lib/subscriptions/entitlements";
 import { AdminWorkspaceNav } from "@/components/admin/admin-workspace-nav";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,31 @@ const roles = [
 
 export default async function AdminOrganizationsPage() {
   await requireMerkoraAdmin();
+  const supabase = await getSupabaseServerClient();
+  let organizations: Array<Record<string, any>> = [];
+  let memberships: Array<Record<string, any>> = [];
+  let subscriptionEvents: Array<Record<string, any>> = [];
+  let dataError = "";
+  if (supabase) {
+    const orgResult = await supabase.from("organizations")
+      .select("id,name,status,subscription_plan,included_seat_limit,additional_seats,subscription_period,subscription_status,subscription_price_xof,subscription_price_gdj,subscription_initial_bonus_gdj,subscription_renewal_base_gdj,subscription_renewal_loyalty_gdj,subscription_grace_days,subscription_auto_renew_enabled,subscription_expires_at,created_at")
+      .order("created_at", { ascending: false }).limit(200);
+    if (orgResult.error) dataError = orgResult.error.message;
+    else {
+      organizations = orgResult.data ?? [];
+      const ids = organizations.map((org) => String(org.id));
+      if (ids.length) {
+        const [memberResult, eventResult] = await Promise.all([
+          supabase.from("organization_memberships").select("organization_id,role,status").in("organization_id", ids),
+          supabase.from("organization_subscription_events").select("organization_id,event_type,amount_xof,amount_gdj,total_credit_gdj,created_at").in("organization_id", ids).order("created_at", { ascending: false }).limit(50),
+        ]);
+        if (!memberResult.error) memberships = memberResult.data ?? [];
+        if (!eventResult.error) subscriptionEvents = eventResult.data ?? [];
+      }
+    }
+  } else {
+    dataError = "Connexion à Supabase indisponible.";
+  }
 
   return (
     <main style={{ minHeight: "100vh", background: "#f3f8fb", color: "#173b53", padding: "24px clamp(14px,3vw,36px)", fontFamily: "Arial,Helvetica,sans-serif" }}>
@@ -40,6 +66,36 @@ export default async function AdminOrganizationsPage() {
             ["Bonus renouvellement", money(plan.renewalBaseGdj + plan.renewalLoyaltyGdj) + " GDJ"],
             ["Délai de grâce", plan.organizationGraceDays + " jours"],
           ].map(([label, value]) => <article key={label} style={{ padding: 16, border: "1px solid #dceaf1", borderRadius: 13, background: "#fff" }}><small style={{ color: "#7b91a0", fontSize: 10 }}>{label}</small><strong style={{ display: "block", marginTop: 7, color: "#173f5b", fontSize: 21 }}>{value}</strong></article>)}
+        </section>
+
+        <section style={{ marginTop: 16, padding: 20, border: "1px solid #dceaf1", borderRadius: 14, background: "#fff" }}>
+          <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>Organisations enregistrées</h2>
+          {dataError && <p role="alert" style={{ color: "#9e382b", fontSize: 11 }}>Lecture du registre impossible : {dataError}</p>}
+          {!dataError && organizations.length === 0 && <p style={{ color: "#708795", fontSize: 12 }}>Aucune organisation enregistrée pour le moment.</p>}
+          <div style={{ display: "grid", gap: 10 }}>
+            {organizations.map((organization) => {
+              const orgMembers = memberships.filter((member) => member.organization_id === organization.id);
+              const activeMembers = orgMembers.filter((member) => member.status === "active").length;
+              const orgEvents = subscriptionEvents.filter((event) => event.organization_id === organization.id).slice(0, 4);
+              return <article key={organization.id} style={{ padding: 15, border: "1px solid #e5edf2", borderRadius: 11, background: "#fbfdff" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
+                  <div><strong style={{ fontSize: 14 }}>{organization.name}</strong><p style={{ margin: "5px 0 0", color: "#708795", fontSize: 10 }}>{organization.subscription_plan.toUpperCase()} · {organization.status}</p></div>
+                  <span style={{ padding: "6px 9px", borderRadius: 30, background: organization.subscription_status === "active" ? "#e5f7ed" : "#fff4e5", color: organization.subscription_status === "active" ? "#267d58" : "#93611d", fontSize: 9, fontWeight: 850 }}>{organization.subscription_status.toUpperCase()}</span>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8, marginTop: 12 }}>
+                  {[
+                    ["Prix", money(Number(organization.subscription_price_xof)) + " FCFA / " + (organization.subscription_period === "yearly" ? "an" : "mois")],
+                    ["Équivalent GDJ", money(Number(organization.subscription_price_gdj)) + " GDJ"],
+                    ["Membres actifs", String(activeMembers)],
+                    ["Places au contrat", String(Number(organization.included_seat_limit) + Number(organization.additional_seats))],
+                    ["Expire le", organization.subscription_expires_at ? new Date(organization.subscription_expires_at).toLocaleDateString("fr-FR") : "Non défini"],
+                    ["Renouvellement auto", organization.subscription_auto_renew_enabled ? "Activé" : "Désactivé"],
+                  ].map(([label, value]) => <div key={label} style={{ padding: 9, borderRadius: 8, background: "#f0f7fb" }}><small style={{ display: "block", color: "#8196a4", fontSize: 9 }}>{label}</small><strong style={{ display: "block", marginTop: 4, fontSize: 11 }}>{value}</strong></div>)}
+                </div>
+                {orgEvents.length > 0 && <div style={{ marginTop: 11, paddingTop: 10, borderTop: "1px solid #e5edf2" }}><small style={{ color: "#8196a4", fontSize: 9, fontWeight: 800 }}>DERNIERS ÉVÉNEMENTS D'ABONNEMENT</small>{orgEvents.map((event, index) => <p key={String(event.event_type) + index} style={{ margin: "5px 0", color: "#617b8d", fontSize: 10 }}>{String(event.event_type)} · {new Date(String(event.created_at)).toLocaleDateString("fr-FR")}</p>)}</div>}
+              </article>;
+            })}
+          </div>
         </section>
 
         <section style={{ marginTop: 16, padding: 20, border: "1px solid #dceaf1", borderRadius: 14, background: "#fff" }}>
