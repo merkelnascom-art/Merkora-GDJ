@@ -1,5 +1,6 @@
-import { WalletBalanceBadge } from "@/components/wallet/wallet-balance-badge";
 "use client";
+
+import { WalletBalanceBadge } from "@/components/wallet/wallet-balance-badge";
 
 import React, { useEffect, useState } from "react";
 import { browserDossierStorage, getLatestLocalDossier, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
