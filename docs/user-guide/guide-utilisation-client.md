@@ -91,7 +91,7 @@ Ouvre `/projects` pour consulter :
 - la version cloud connue ;
 - la date de dernière mise à jour.
 
-Tu peux lancer une synchronisation manuelle ou restaurer une copie cloud sur l'appareil. La restauration ne supprime pas l'original cloud.
+Tu peux lancer une synchronisation manuelle ou restaurer une copie cloud sur l'appareil. La restauration ne supprime pas l'original cloud. Si une copie locale non synchronisée ou une version divergente existe, MerKora bloque la restauration et conserve la copie locale : synchronise-la ou résous le conflit avant de réessayer.
 
 Si un conflit est signalé, ne force pas un remplacement avant d'avoir comparé les versions.
 
