@@ -55,7 +55,7 @@ Les noms finaux doivent être alignés sur les contraintes du schéma réel avan
 - Un mode `staff_required` ne peut être converti en `automatic` que par une personne autorisée, avec auteur, date et motif journalisés.
 - Un changement de mode après le début du traitement ne doit pas provoquer un second lancement.
 - Clés d'idempotence, verrouillage/claim atomique de l'outbox, journal d'événements et reprise contrôlée sont obligatoires.
-- Les déclenchements susceptibles d'engager un coût externe (notamment Vercel Sandbox) restent désactivés tant que le coût, le budget et l'autorisation correspondante ne sont pas approuvés.
+- Les déclenchements susceptibles d'engager un coût externe (notamment Vercel Sandbox) exigent une autorisation de budget explicite, côté serveur, distincte du paiement et des validations métier. Sans budget préautorisé, l'événement reste en `awaiting_cost_authorization` ; aucun workflow payant n'est déclenché. Cette règle s'applique aux modes automatique et personnel.
 - Aucun déploiement, merge, migration de production ou changement de données réelles n'est autorisé par cette décision seule.
 
 ## Options considérées
@@ -76,15 +76,15 @@ Les noms finaux doivent être alignés sur les contraintes du schéma réel avan
 
 ### Coûts et limites
 - Il faut définir le mode de lancement au niveau du type/parcours de projet.
-- Le dispatcher d'outbox et son raccordement sécurisé au worker restent à implémenter et tester.
+- Le dispatcher d'outbox et son raccordement sécurisé au worker restent à implémenter et tester. La fonction pure de décision existe, mais n'est pas encore appelée par un dispatcher runtime.
 - Les approbations de projet, le consentement et les coûts externes doivent rester distincts du simple paiement.
 
 ## Prochaines actions
 
 1. Auditer les contrats réels du worker, les états SQL existants, les approbations et les identifiants de workflow avant de choisir les valeurs persistées.
 2. Écrire des tests comportementaux du dispatcher : mode automatique, mode personnel, autorisation absente, doublon d'événement, échec récupérable et reprise.
-3. Implémenter la logique pure de décision du mode et les transitions d'état.
-4. Concevoir le claim idempotent de l'outbox et le contrat d'appel du worker.
+3. Implémenter la logique pure de décision du mode et les transitions d'état (première tranche ajoutée dans `src/lib/merkora-core/factory-handoff-orchestration.ts`).
+4. Concevoir le claim idempotent de l'outbox et le contrat d'appel du worker (`docs/architecture/factory-handoff-dispatcher-contract.md`).
 5. Tester sur environnement local gratuit ou isolé déjà autorisé ; ne pas créer de ressource payante.
 6. Présenter séparément toute demande de migration réelle, déploiement ou dépense externe.
 
