@@ -8,6 +8,7 @@ type WalletEntry = {
   amount_half_gdj: number;
   transfer_amount_half_gdj?: number | null;
   fee_half_gdj?: number | null;
+  credit_source?: string | null;
   metadata?: Record<string, unknown>;
   created_at: string;
 };
@@ -24,9 +25,12 @@ type WalletSummary = {
     transfer_fees_gdj: number;
   };
   recent_entries: WalletEntry[];
+  credited_by_source?: Record<string, number>;
 };
 
 type Recipient = { wallet_number: string; display_name: string };
+
+const sourceLabels: Record<string, string> = { welcome: "Bienvenue", purchased: "Recharge achetée", promotional: "Promotion", subscription: "Abonnement", referral: "Parrainage", admin_adjustment: "Ajustement administrateur" };
 
 const labels: Record<string, string> = {
   credit: "Crédit GDJ",
@@ -175,6 +179,12 @@ export function WalletDashboard() {
             <span>Reçus : <strong>{showBalance ? gdj(summary.balance.received_gdj) : "•••"} GDJ</strong></span>
           </div>
           <p style={{ margin: "18px 0 0", color: "#c5cddd", fontSize: 11 }}>Numéro du portefeuille : <strong style={{ color: "#fff", letterSpacing: 1 }}>{summary.wallet.wallet_number}</strong></p>
+          {summary.credited_by_source && Object.keys(summary.credited_by_source).length > 0 && <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,.15)" }}>
+            <p style={{ margin: "0 0 8px", color: "#dfc58f", fontSize: 10, fontWeight: 800, letterSpacing: 1 }}>TOTAL DES CRÉDITS REÇUS PAR ORIGINE</p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "7px 18px", color: "#d4dbea", fontSize: 11 }}>
+              {Object.entries(summary.credited_by_source).map(([source, value]) => <span key={source}>{sourceLabels[source] ?? source} : <strong>{showBalance ? gdj(value) : "•••"} GDJ</strong></span>)}
+            </div>
+          </div>}
         </> : <div style={{ marginTop: 22, padding: 16, borderRadius: 14, background: "rgba(255,255,255,.08)", color: "#f3e8cb", fontSize: 13, lineHeight: 1.7 }}>{error || "Le portefeuille n'est pas disponible."}</div>}
         {summary && <button type="button" onClick={() => void refresh()} disabled={loading} style={{ marginTop: 18, border: "1px solid rgba(255,255,255,.25)", borderRadius: 10, padding: "9px 13px", background: "transparent", color: "#fff", cursor: "pointer" }}>Actualiser le solde</button>}
       </section>
@@ -217,7 +227,7 @@ export function WalletDashboard() {
             const value = entryAmount(entry);
             const counterpart = typeof entry.metadata?.recipient_wallet_number === "string" ? entry.metadata.recipient_wallet_number : typeof entry.metadata?.sender_wallet_number === "string" ? entry.metadata.sender_wallet_number : "";
             return <article key={entry.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, padding: "13px 0", borderTop: "1px solid #edf1f3" }}>
-              <div style={{ minWidth: 0 }}><strong style={{ display: "block", fontSize: 13 }}>{labels[entry.entry_kind] ?? "Opération GDJ"}</strong><span style={{ display: "block", marginTop: 4, color: "#7a8c95", fontSize: 10 }}>{new Date(entry.created_at).toLocaleString("fr-FR")}{counterpart ? ` · ${counterpart}` : ""}</span>{entry.entry_kind === "transfer_out" && <span style={{ display: "block", color: "#7a8c95", fontSize: 10 }}>Frais : {gdj((entry.fee_half_gdj ?? 0) / 2)} GDJ</span>}</div>
+              <div style={{ minWidth: 0 }}><strong style={{ display: "block", fontSize: 13 }}>{entry.entry_kind === "credit" && entry.credit_source ? `Crédit · ${sourceLabels[entry.credit_source] ?? entry.credit_source}` : labels[entry.entry_kind] ?? "Opération GDJ"}</strong><span style={{ display: "block", marginTop: 4, color: "#7a8c95", fontSize: 10 }}>{new Date(entry.created_at).toLocaleString("fr-FR")}{counterpart ? ` · ${counterpart}` : ""}</span>{entry.entry_kind === "transfer_out" && <span style={{ display: "block", color: "#7a8c95", fontSize: 10 }}>Frais : {gdj((entry.fee_half_gdj ?? 0) / 2)} GDJ</span>}</div>
               <strong style={{ flexShrink: 0, color: incoming ? "#176b58" : "#334f5b", fontSize: 14 }}>{incoming ? "+" : "−"}{gdj(value)} GDJ</strong>
             </article>;
           })}
