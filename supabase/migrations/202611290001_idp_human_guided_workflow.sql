@@ -430,6 +430,14 @@ begin
   if v_request.status in ('closed','cancelled') then
     raise exception 'Une demande clôturée ou annulée ne peut pas être affectée.';
   end if;
+  if v_request.assigned_to = p_assigned_to then
+    select id into v_assignment_id
+    from public.idp_assignments
+    where request_id = p_request_id and assigned_to = p_assigned_to
+    order by created_at desc
+    limit 1;
+    return v_assignment_id;
+  end if;
 
   v_assignment_type := case when v_request.assigned_to is null then 'assigned' else 'reassigned' end;
   v_new_status := case when v_request.status in ('submitted','triage','assigned') then 'assigned' else v_request.status end;
