@@ -344,7 +344,7 @@ Règles visibles dans les échanges :
 - transfert définitif après confirmation ;
 - aucune limite quotidienne de transfert a été indiquée.
 
-Les frais montrés dans les échanges sont de 1,5 GDJ par tranche de 10 GDJ envoyés, et non 1,5 %. Cette règle doit être conservée comme décision de travail, avec vérification de son arrondi exact dans les tests avant mise en service.
+Les frais montrés dans les échanges sont de 1,5 GDJ par tranche complète de 10 GDJ envoyés, et non 1,5 %. Exemples : 10 et 15 GDJ => 1,5 GDJ ; 20 et 25 GDJ => 3 GDJ ; 50 GDJ => 7,5 GDJ. Le moteur utilise des demi-unités pour représenter exactement les frais. La granularité autorisée des montants transférés (entiers ou demi-GDJ) reste à confirmer avant activation.
 
 ### 9.7. Parrainage
 
