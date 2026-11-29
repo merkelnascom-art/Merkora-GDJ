@@ -311,6 +311,7 @@ declare
   v_amount_half bigint;
   v_fee_half bigint;
   v_available_half bigint;
+  v_recipient_display_name text;
 begin
   if v_user_id is null then
     raise exception 'Authentification requise.' using errcode = '42501';
@@ -384,6 +385,15 @@ begin
 
   if v_sender.status <> 'active' or v_recipient.status <> 'active' then
     raise exception 'Un des portefeuilles est temporairement indisponible.';
+  end if;
+
+  select nullif(btrim(p.display_name), '')
+  into v_recipient_display_name
+  from public.user_profiles p
+  where p.user_id = v_recipient.user_id;
+
+  if v_recipient_display_name is null then
+    raise exception 'Le destinataire doit renseigner son nom de profil avant de recevoir un transfert.';
   end if;
 
   -- Recheck after acquiring account locks to serialize concurrent requests.
@@ -489,6 +499,7 @@ begin
     'fee_gdj', v_fee_half::numeric / 2,
     'total_debit_gdj', (v_amount_half + v_fee_half)::numeric / 2,
     'recipient_wallet_number', v_recipient.wallet_number,
+    'recipient_display_name', v_recipient_display_name,
     'replayed', false
   );
 end;
