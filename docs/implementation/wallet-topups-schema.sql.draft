@@ -1,6 +1,6 @@
--- DRAFT FOR REVIEW — do not execute directly on the production Supabase project.
--- Generate a numbered migration with `supabase migration new gdj_wallet_topups` before promotion.
--- This is additive: it does not reset tables, delete records, or call any payment provider.
+-- SUPERSEDED: this design was promoted to
+-- supabase/migrations/202611290008_gdj_wallet_topups.sql.
+-- Do not execute this draft separately. The numbered migration is the source of truth.
 
 create table if not exists public.gdj_wallet_topup_requests (
   id uuid primary key default gen_random_uuid(),
