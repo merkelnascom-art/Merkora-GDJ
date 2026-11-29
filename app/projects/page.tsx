@@ -43,7 +43,7 @@ export default function ProjectsPage() {
       return;
     }
     try {
-      saveLocalDossier(storage, { id: dossier.id, title: dossier.title, payload: dossier.payload, version: dossier.version, syncedVersion: dossier.version, updatedAt: new Date().toISOString() });
+      saveLocalDossier(storage, { id: dossier.id, title: dossier.title, journey: "drt", payload: dossier.payload, version: dossier.version, syncedVersion: dossier.version, updatedAt: new Date().toISOString() });
       if (dossier.payload && typeof dossier.payload === "object") window.sessionStorage.setItem("merkora-v2-understanding-session", JSON.stringify(dossier.payload));
       window.sessionStorage.removeItem("merkora-v2-new-journey");
       refreshLocal();
