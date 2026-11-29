@@ -809,6 +809,7 @@ alter table public.gdj_factory_handoff_outbox
     'awaiting_staff',
     'awaiting_cost_authorization',
     'queued',
+    'awaiting_approval',
     'dispatched',
     'dispatch_unknown',
     'completed',
