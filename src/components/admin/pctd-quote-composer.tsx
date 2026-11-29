@@ -184,7 +184,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
               </label>
               <label style={labelStyle}>Mode commercial
                 <select value={mode} onChange={e => setModes(v => ({ ...v, [request.id]: e.target.value }))} style={inputStyle}>
-                  <option value="custom_modular">Sur mesure modulaire</option><option value="packaged_product">Produit packagé</option><option value="standalone_service">Prestation autonome</option><option value="external_costs">Coûts externes seuls</option>
+                  <option value="custom_modular">Sur mesure modulaire</option><option value="packaged_product">Produit packagé</option><option value="standalone_service">Prestation autonome</option>
                 </select>
               </label>
             </div>
