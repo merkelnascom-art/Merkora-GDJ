@@ -227,3 +227,134 @@ for insert to authenticated with check (
 comment on table public.client_requests is 'Client-submitted MerKora project and quote responses; RLS restricts client access and administrative access to the configured admin identity.';
 comment on table public.client_quote_versions is 'Append-only quote snapshots. Draft snapshots have published_at NULL; published versions are visible to the owning client.';
 comment on table public.client_invoices is 'Invoices linked to one exact accepted quote version. Additive schema; append-only for application roles.';
+
+
+-- Minimal factory job/task persistence required by the invoice handoff RPC.
+-- The dispatcher remains disabled until the full plan/approval/consent schema
+-- and external execution budget are explicitly configured.
+create table if not exists public.project_factory_jobs (
+  id uuid primary key default gen_random_uuid(),
+  project_id text not null references public.user_projects(id) on delete restrict,
+  plan_version integer not null check (plan_version > 0),
+  plan_digest text not null check (plan_digest ~ '^[a-f0-9]{64}$'),
+  scope_digest text not null check (scope_digest ~ '^[a-f0-9]{64}$'),
+  status text not null default 'queued'
+    check (status in ('queued','planning','building','testing','repairing','awaiting_approval','ready','blocked','failed','delivered','interrupted','cancelled')),
+  manifest jsonb not null check (jsonb_typeof(manifest) = 'object'),
+  requested_by uuid not null references auth.users(id) on delete restrict,
+  authorized_by uuid references auth.users(id) on delete restrict,
+  approval_ids uuid[] not null default '{}',
+  correlation_id uuid not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, project_id),
+  unique (project_id, correlation_id)
+);
+create index if not exists project_factory_jobs_project_created_idx on public.project_factory_jobs(project_id, created_at desc);
+create index if not exists project_factory_jobs_plan_version_idx on public.project_factory_jobs(project_id, plan_version);
+
+create table if not exists public.project_factory_tasks (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null,
+  project_id text not null references public.user_projects(id) on delete restrict,
+  task_key text not null check (char_length(task_key) between 1 and 160),
+  state text not null default 'not_started'
+    check (state in ('not_started','ready','in_progress','blocked','completed','failed','cancelled')),
+  dependencies jsonb not null default '[]'::jsonb check (jsonb_typeof(dependencies) = 'array'),
+  evidence_required boolean not null default false,
+  external_side_effect boolean not null default false,
+  result_is_known boolean not null default true,
+  attempt_count integer not null default 0 check (attempt_count >= 0),
+  last_error_safe text not null default '' check (char_length(last_error_safe) <= 2000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (job_id, task_key),
+  foreign key (job_id, project_id) references public.project_factory_jobs(id, project_id) on delete restrict
+);
+create index if not exists project_factory_tasks_job_state_idx on public.project_factory_tasks(job_id, state);
+
+alter table public.project_factory_jobs enable row level security;
+alter table public.project_factory_tasks enable row level security;
+create policy project_factory_jobs_select_owner_admin on public.project_factory_jobs
+for select to authenticated using (
+  public.is_merkora_admin() or exists (
+    select 1 from public.user_projects p where p.id = project_factory_jobs.project_id and p.user_id = (select auth.uid())
+  )
+);
+create policy project_factory_jobs_insert_admin on public.project_factory_jobs
+for insert to authenticated with check (public.is_merkora_admin() and requested_by = (select auth.uid()) and authorized_by = (select auth.uid()));
+create policy project_factory_jobs_update_admin on public.project_factory_jobs
+for update to authenticated using (public.is_merkora_admin()) with check (public.is_merkora_admin());
+create policy project_factory_tasks_select_owner_admin on public.project_factory_tasks
+for select to authenticated using (
+  public.is_merkora_admin() or exists (
+    select 1 from public.user_projects p where p.id = project_factory_tasks.project_id and p.user_id = (select auth.uid())
+  )
+);
+create policy project_factory_tasks_insert_admin on public.project_factory_tasks
+for insert to authenticated with check (public.is_merkora_admin());
+create policy project_factory_tasks_update_admin on public.project_factory_tasks
+for update to authenticated using (public.is_merkora_admin()) with check (public.is_merkora_admin());
+
+create or replace function public.create_factory_job_with_tasks(p_job jsonb, p_tasks jsonb)
+returns jsonb
+language plpgsql
+set search_path = 'public', 'pg_temp'
+as $function$
+declare
+  v_job_id uuid;
+  v_project_id text;
+  v_task_count integer;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'service_role_required' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_job) is distinct from 'object' then
+    raise exception 'invalid_factory_job_payload' using errcode = '22023';
+  end if;
+  if jsonb_typeof(p_tasks) is distinct from 'array' then
+    raise exception 'invalid_factory_task_payload' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_tasks) < 1 or jsonb_array_length(p_tasks) > 20 then
+    raise exception 'invalid_factory_task_count' using errcode = '22023';
+  end if;
+  v_project_id := p_job ->> 'project_id';
+  if v_project_id is null or length(v_project_id) < 3 or length(v_project_id) > 100 then
+    raise exception 'invalid_factory_project_id' using errcode = '22023';
+  end if;
+  insert into public.project_factory_jobs (
+    project_id, plan_version, plan_digest, scope_digest, status, manifest,
+    requested_by, authorized_by, approval_ids, correlation_id
+  ) values (
+    v_project_id,
+    (p_job ->> 'plan_version')::integer,
+    p_job ->> 'plan_digest',
+    p_job ->> 'scope_digest',
+    coalesce(p_job ->> 'status', 'queued'),
+    p_job -> 'manifest',
+    (p_job ->> 'requested_by')::uuid,
+    (p_job ->> 'authorized_by')::uuid,
+    array(select jsonb_array_elements_text(coalesce(p_job -> 'approval_ids', '[]'::jsonb))::uuid),
+    (p_job ->> 'correlation_id')::uuid
+  ) returning id into v_job_id;
+  insert into public.project_factory_tasks (
+    job_id, project_id, task_key, state, dependencies,
+    evidence_required, external_side_effect, result_is_known
+  )
+  select v_job_id, v_project_id, t.task_key,
+    coalesce(t.state, 'not_started'), coalesce(t.dependencies, '[]'::jsonb),
+    coalesce(t.evidence_required, false), coalesce(t.external_side_effect, false),
+    coalesce(t.result_is_known, true)
+  from jsonb_to_recordset(p_tasks) as t(
+    task_key text, state text, dependencies jsonb,
+    evidence_required boolean, external_side_effect boolean, result_is_known boolean
+  );
+  get diagnostics v_task_count = row_count;
+  if v_task_count <> jsonb_array_length(p_tasks) then
+    raise exception 'factory_task_count_mismatch' using errcode = '22000';
+  end if;
+  return jsonb_build_object('job_id', v_job_id, 'task_count', v_task_count);
+end;
+$function$;
+revoke all on function public.create_factory_job_with_tasks(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.create_factory_job_with_tasks(jsonb, jsonb) to service_role;
