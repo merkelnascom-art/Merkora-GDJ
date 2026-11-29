@@ -52,7 +52,7 @@ begin
 
   select pg_get_functiondef('public.gdj_wallet_release_reservation(uuid,numeric,uuid,jsonb)'::regprocedure)
   into v_definition;
-  if position('entry_kind = ''release''' in v_definition) = 0
+  if position('entry_kind in (''release'', ''spend_reserved'')' in v_definition) = 0
     or position('dépasse les GDJ encore réservés' in v_definition) = 0 then
     raise exception 'Release must be a bounded compensating ledger entry.';
   end if;
