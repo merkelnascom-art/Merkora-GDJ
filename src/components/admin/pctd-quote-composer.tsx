@@ -84,7 +84,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
         label: tariff.label,
         domainId: tariff.domainIds[0] ?? "general",
         capabilityId: tariff.capabilityId,
-        ...(tariff.moduleIds[0] ? { moduleId: tariff.moduleIds[0] } : {}),
+        ...(tariff.moduleIds?.[0] ? { moduleId: tariff.moduleIds[0] } : {}),
         billingTreatment: tariff.billingMode === "included" ? "included"
           : tariff.billingMode === "manual_review" ? "manual_review" : "billable",
         commercialRole: role,
