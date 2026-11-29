@@ -1,4 +1,4 @@
--- Run only after 202611300001_gdj_wallet_core.sql on a disposable/local Supabase database.
+-- Run only after 202611290002_gdj_wallet_core.sql on a disposable/local Supabase database.
 -- Read-only schema/security smoke test. It does not create or modify customer data.
 
 do $$
