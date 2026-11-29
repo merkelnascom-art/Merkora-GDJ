@@ -131,7 +131,7 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 
 1. Montant du parrainage : 500 GDJ ou 1 000 GDJ pour chaque personne.
 2. Cumul éventuel du parrainage avec le bonus de bienvenue.
-3. Format public définitif du numéro de portefeuille GDJ.
+3. Autoriser ou non les transferts fractionnaires (0,5 GDJ ou autre).
 4. Bonus d'abonnement annuel et fréquence de son attribution.
 5. Limites précises des clients invités pour Découverte et Organisation.
 6. Politique finale de suppression/récupération de compte et délais.
@@ -139,6 +139,7 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 8. Politique de migration technique payante.
 9. Assistance prioritaire Organisation.
 10. Règles de conservation et export des pièces jointes IDP.
+11. Format public définitif du numéro de portefeuille GDJ.
 
 ## Historique de cette version
 
