@@ -90,13 +90,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
     { body: { paymentId: result.payment_id } },
   );
 
+  const linesPaid = Number(result.lines_paid ?? 0);
+  const lineMessage = linesPaid > 0
+    ? `${linesPaid} prestation(s) ont été débitées individuellement et enregistrées dans le journal GDJ.`
+    : "Les lignes de la facture sont enregistrées dans le journal GDJ.";
   return NextResponse.json({
     ...result,
     factory_handoff_status: !handoffError && handoff && typeof handoff.status === "string"
       ? handoff.status : "pending_dispatcher_activation",
     factory_handoff_error: handoffError ? "dispatcher_unavailable" : undefined,
     message: !handoffError && handoff && typeof handoff.status === "string"
-      ? "Paiement GDJ confirmé. Le dossier de lancement a été traité selon son mode, ses autorisations et ses prérequis."
-      : "Paiement GDJ confirmé et facture acquittée. Le reçu est conservé ; la transmission à la Fabrique attend l'activation ou la reprise du dispatcher.",
+      ? `Paiement GDJ confirmé. ${lineMessage} Le dossier de lancement a été traité selon son mode, ses autorisations et ses prérequis.`
+      : `Paiement GDJ confirmé et facture acquittée. ${lineMessage} Le reçu est conservé ; la transmission à la Fabrique attend l'activation ou la reprise du dispatcher.`,
   }, { headers: { "Cache-Control": "no-store" } });
 }
