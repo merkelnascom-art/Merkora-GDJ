@@ -44,6 +44,7 @@ La migration complémentaire `202611290003_gdj_wallet_credits.sql` ajoute un reg
 - L'écriture de crédit et l'écriture correspondante du ledger sont créées dans la même transaction.
 - Seul l'administrateur MerKora authentifié ou le service backend peut créer un crédit.
 - Le client ne peut que consulter ses crédits et son ledger.
+- L'administration dispose d'un historique dédié des 50 dernières attributions, avec nom du profil, portefeuille, origine, montant, motif et référence.
 - Le montant de parrainage reste bloqué dans le RPC tant que la récompense officielle n'est pas confirmée.
 - Aucun bonus de bienvenue, d'abonnement ou promotionnel n'est automatiquement attribué par cette migration.
 
