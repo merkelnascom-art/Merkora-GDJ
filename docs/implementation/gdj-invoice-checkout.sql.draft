@@ -403,8 +403,8 @@ begin
   v_quote_total_gdj := nullif(v_quote_snapshot ->> 'customerTotalGdj', '')::bigint;
   if v_total_xof <= 0 or v_total_gdj <= 0
     or coalesce((v_quote_snapshot ->> 'customerCanAccept')::boolean, false) is not true
-    or v_quote_total_xof <> v_total_xof
-    or v_quote_total_gdj <> v_total_gdj then
+    or v_quote_total_xof is distinct from v_total_xof
+    or v_quote_total_gdj is distinct from v_total_gdj then
     raise exception 'Le montant de facture ne correspond pas au snapshot accepté.';
   end if;
   v_required_half := v_total_gdj * 2;
