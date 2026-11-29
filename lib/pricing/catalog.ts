@@ -307,7 +307,7 @@ export const REFERRAL_BONUS_GDJ = 1000;
 export const SUBSCRIPTION_INVITEE_LIMITS = { essentiel: 3, createur: 5 } as const;
 export const SUBSCRIPTION_PLANS = {
   decouverte: {
-    priceXof: 0, yearlyPriceXof: 0, monthlyPriceGdj: 0, initialBonusGdj: 2000,
+    priceXof: 0, yearlyPriceXof: 0, monthlyPriceGdj: 0, initialBonusGdj: 0,
     renewalBonusGdj: 0, activeProjects: 1, users: 1, prototypesPerProject: 1,
     workspaces: 1, invitedActiveLimit: 0, graceDays: 0,
   },
