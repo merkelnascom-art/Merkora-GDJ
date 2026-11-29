@@ -2,45 +2,79 @@
 
 ## Source centrale
 
-- Catalogue applicatif : 'lib/pricing/catalog.ts'.
-- Tests : 'lib/pricing/catalog.test.ts'.
-- Registre PCTD : 'public.pctd_tariff_rules'.
-- Amorçage SQL : 'supabase/migrations/20261129000100_seed_merkora_master_tariffs.sql'.
+- Catalogue applicatif : `lib/pricing/catalog.ts`.
+- Tests : `lib/pricing/catalog.test.ts`.
+- Registre PCTD : `public.pctd_tariff_rules`.
+- Amorçage SQL : `supabase/migrations/20261129000100_seed_merkora_master_tariffs.sql`.
 
-Le catalogue comprend 206 entrées réparties entre les projets métiers, les modules, les abonnements, l'hébergement et les services d'infrastructure. Les six entrées API, SMS, WhatsApp, e-mail et cartographie sont classées comme coûts internes fournisseurs : elles servent au calcul de rentabilité et ne sont pas directement ajoutées à la facture du client.
+Le catalogue de reconstruction contient 206 entrées : 200 prestations tarifables pour le client et 6 coûts internes fournisseurs. Il couvre les sites, applications, logiciels métiers, éducation, santé, commerce, finance, immobilier, transport, tourisme, agriculture, industrie, services professionnels, juridique, sport, culture, énergie, gouvernance publique, médias, RH, sécurité, IA, intégrations, abonnements, hébergement et infrastructure.
+
+Les coûts API, SMS, WhatsApp, e-mail et cartographie sont exclusivement internes : ils servent au calcul de rentabilité MerKora et ne sont jamais ajoutés directement au devis client.
 
 ## Statut des montants
 
-- 'historical-recovered' : fourchettes que les échanges accessibles permettent de rattacher à des décisions antérieures.
-- 'reconstructed' : nouveaux montants de reconstruction, établis selon le positionnement accessible de MerKora. Ils ne doivent pas être décrits comme les montants exacts de l'ancien tableau.
-- 'billingAudience: internal' : coût fournisseur interne, non facturable directement au client.
+Les tarifs actifs sont des montants reconstruits selon la vision commerciale MerKora : prix accessibles, bas, moyens et élevés selon le périmètre et la complexité. Ils ne sont pas présentés comme une copie exacte des anciens montants que le contexte historique ne permet pas de récupérer intégralement. Les dix lignes historiques non confirmées qui avaient été insérées au premier passage ont été archivées dans le registre de test afin d'éviter les doublons.
 
-Les références bas / moyen / élevé du marché sont des repères de positionnement internes. Les prix MerKora restent les prix utilisés par le moteur de devis.
+Chaque tarif comporte un code stable, un domaine, une catégorie, une unité de facturation, un prix FCFA de base et des coefficients de complexité :
+- simple / bas : 0,8 ;
+- standard / moyen : 1 ;
+- complexe / élevé : 1,35 ;
+- très complexe : 1,75.
 
-## Conversion et avantages
+## Conversion, comptes et parrainage
 
 - 1 FCFA = 4 GDJ.
 - 1 000 GDJ = 250 FCFA.
 - Nouveau compte : 2 000 GDJ.
-- Parrainage : 1 000 GDJ pour le filleul et 1 000 GDJ pour le parrain.
-- Essentiel : 2 500 FCFA / mois et limite de 3 invités actifs.
-- Créateur : 7 500 FCFA / mois et limite de 5 invités actifs.
+- Parrainage : 1 000 GDJ pour le filleul et 1 000 GDJ pour le parrain, sans prélèvement.
+
+## Abonnements
+
+| Offre | Mensuel | Annuel | Équivalent du prix mensuel en GDJ | Bonus initial | Bonus après renouvellement payé |
+|---|---:|---:|---:|---:|---:|
+| Découverte | Gratuit | Gratuit | 0 | 2 000 GDJ | 0 |
+| Essentiel | 2 500 FCFA | 25 000 FCFA | 10 000 GDJ | 5 000 GDJ | 7 500 GDJ |
+| Créateur | 7 500 FCFA | 75 000 FCFA | 30 000 GDJ | 15 000 GDJ | 22 500 GDJ |
+| Organisation | 20 000 FCFA | 200 000 FCFA | 80 000 GDJ | 40 000 GDJ | 60 000 GDJ |
+
+Le bonus de renouvellement correspond au crédit de base plus 50 % de fidélité. Il est attribué uniquement après confirmation du paiement. Le renouvellement automatique reste désactivé par défaut.
+
+### Capacités des offres
+
+- Découverte : 1 projet actif, 1 utilisateur, 1 prototype par projet.
+- Essentiel : 3 projets actifs, 1 utilisateur, 2 prototypes par projet, 3 clients invités actifs, 15 jours de grâce.
+- Créateur : 6 projets actifs, 4 personnes au total, 3 espaces de travail, 5 prototypes par projet, 5 clients invités actifs, 15 jours de grâce.
+- Organisation : 10 projets actifs, 5 prototypes par projet, départements et espaces extensibles, places collaborateurs contractuelles, multi-entités / filiales, administrateurs locaux, gouvernance centrale du groupe, compartimentation financière et confidentielle, journal d'audit et bibliothèque documentaire, 20 jours de grâce.
+
+Pour Organisation, les places, entités, départements et espaces supplémentaires sont des options tarifées dans le catalogue et précisées dans le devis.
 
 ## Règles PCTD
 
-1. Le PCTD sélectionne les lignes de tarif par code, niveau de complexité et quantité.
-2. Le calcul expose les montants en FCFA et GDJ.
-3. La simple sélection ne déclenche aucun débit.
-4. Le panier est présenté au client et nécessite son acceptation explicite.
-5. Chaque ligne acceptée peut ensuite être débitée individuellement.
-6. Un devis publié doit conserver un instantané immuable des codes, libellés, versions, quantités et montants.
-7. Les modifications futures des tarifs ne changent jamais un devis déjà accepté.
-8. Les frais réels des fournisseurs restent des coûts internes MerKora. Une option client exceptionnelle doit être intégrée au devis et acceptée avant toute facturation.
+1. Le PCTD sélectionne les prestations par code, domaine, unité, quantité et niveau de complexité.
+2. Les prix sont stockés en FCFA et convertis automatiquement en GDJ.
+3. La sélection ou le calcul ne déclenche aucun débit.
+4. Le panier complet est présenté au client ; son acceptation explicite est obligatoire.
+5. Après acceptation, les lignes sont débitées individuellement selon les règles du portefeuille.
+6. Un devis publié conserve un instantané immuable des codes, libellés, versions, quantités, prix et montants.
+7. Une modification tarifaire ne change jamais un devis déjà accepté.
+8. Les corrections comprises dans le périmètre validé ne sont pas facturées comme de nouvelles prestations.
+9. Aucun frais fournisseur caché ne peut être ajouté au client. Une option exceptionnelle ne peut être facturée que si elle est explicitement intégrée au devis avant acceptation.
 
-## Infrastructure et hébergement
+## Hébergement et infrastructure
 
-Les forfaits MerKora d'hébergement, domaine, stockage, base de données, sauvegarde, sécurité et maintenance sont des prestations commerciales explicites. Les factures réelles des fournisseurs sont suivies séparément en interne ; elles ne s'ajoutent pas silencieusement au prix du forfait accepté.
+Le catalogue distingue les prestations client : domaine, hébergement mutualisé ou renforcé, serveurs, base de données, stockage, sauvegardes, sécurité, maintenance, mise en service et migration.
 
-## Mise en service
+Les factures réelles des fournisseurs sont suivies séparément en interne. Elles ne s'ajoutent pas silencieusement au prix du forfait accepté. Les coûts IA, SMS, WhatsApp, e-mail et cartographie restent des coûts d'exploitation internes MerKora.
 
-La migration SQL est additive et idempotente (ON CONFLICT DO NOTHING). Elle est préparée dans le dépôt et n'a pas été appliquée à une base Supabase. Avant activation réelle, vérifier le résultat sur le projet de test uniquement, puis effectuer les contrôles de sécurité et de calcul. Aucune base de production n'a été modifiée.
+## Espaces Organisation
+
+L'espace client permet de consulter les organisations associées au compte, les départements, les espaces, les membres et leurs rôles. Les propriétaires et administrateurs peuvent créer des départements et des espaces, et modifier les rôles/statuts des membres non propriétaires.
+
+L'espace administrateur expose le référentiel de l'offre Organisation et ses règles de gouvernance. Le propriétaire principal est protégé ; le transfert de propriété nécessite une procédure dédiée et l'acceptation du successeur. Les changements de rôles sont audités. Les permissions locales ne permettent pas de modifier les paramètres centraux du groupe sans autorisation.
+
+## État de l'intégration
+
+- Le catalogue applicatif, les tests, le sélecteur de tarifs PCTD, les pages d'abonnement et les espaces Organisation sont dans la branche de travail.
+- Le seed PCTD a été appliqué au projet Supabase de test MerKora GDJ uniquement : 200 règles actives, 10 anciennes lignes non confirmées archivées, 0 coût fournisseur interne exposé au client.
+- Aucune base de production n'a été modifiée.
+- Aucun déploiement, paiement ou lancement de fabrique n'a été déclenché.
