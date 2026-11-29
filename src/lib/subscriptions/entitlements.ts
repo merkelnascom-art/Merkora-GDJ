@@ -80,7 +80,7 @@ export function canCreatePrototype(
 
 export type RenewalDecision =
   | { eligible: true; debitGdj: number; bonusGdj: number; reason: "sufficient_balance" }
-  | { eligible: false; debitGdj: number; bonusGdj: 0; reason: "insufficient_balance" | "auto_renew_disabled" | "annual_bonus_unconfirmed" };
+  | { eligible: false; debitGdj: number; bonusGdj: 0; reason: "insufficient_balance" | "auto_renew_disabled" | "annual_bonus_unconfirmed" | "free_plan" };
 
 export function evaluateMonthlyRenewal(input: {
   planId: SubscriptionPlanId;
@@ -92,7 +92,7 @@ export function evaluateMonthlyRenewal(input: {
   if (!Number.isSafeInteger(input.availableGdj) || input.availableGdj < 0) {
     throw new Error("Le solde GDJ disponible doit être un entier positif ou nul.");
   }
-  if (plan.id === "decouverte") return { eligible: true, debitGdj: 0, bonusGdj: 0, reason: "sufficient_balance" };
+  if (plan.id === "decouverte") return { eligible: false, debitGdj: 0, bonusGdj: 0, reason: "free_plan" };
   const debitGdj = plan.gdjEquivalentMonthly;
   if (input.availableGdj < debitGdj) {
     return { eligible: false, debitGdj, bonusGdj: 0, reason: "insufficient_balance" };
