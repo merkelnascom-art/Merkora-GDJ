@@ -127,6 +127,25 @@ begin
     raise exception 'Immutable message trigger is missing.';
   end if;
 
+  if (
+    select a.attnotnull
+    from pg_attribute a
+    where a.attrelid = 'public.idp_requests'::regclass
+      and a.attname = 'client_user_id'
+      and not a.attisdropped
+  ) then
+    raise exception 'Client account deletion must not be blocked by IDP request retention.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_trigger
+    where tgname = 'idp_requests_mark_client_anonymized'
+      and not tgisinternal
+  ) then
+    raise exception 'Client ownership anonymization trigger is missing.';
+  end if;
+
   raise notice 'IDP schema/security smoke test passed.';
 end;
 $$;
