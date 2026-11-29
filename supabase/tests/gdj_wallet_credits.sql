@@ -39,6 +39,14 @@ begin
     raise exception 'Administrator wallet credit history RPC grants are incorrect.';
   end if;
 
+  select p.prosecdef into v_definer
+  from pg_proc p
+  where p.oid = 'public.gdj_admin_recent_wallet_credits()'::regprocedure;
+
+  if v_definer is distinct from true then
+    raise exception 'Administrator wallet credit history RPC must use SECURITY DEFINER.';
+  end if;
+
   if not exists (
     select 1 from pg_indexes
     where schemaname = 'public'
