@@ -1,3 +1,4 @@
+import { AdminWorkspaceNav } from "@/components/admin/admin-workspace-nav";
 import Link from "next/link";
 import { reviewWalletTopUp } from "./actions";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
@@ -53,6 +54,8 @@ export default async function AdminWalletTopUpsPage({
 
   return (
     <main style={{ minHeight: "100vh", background: "#f3f6f8", padding: "28px clamp(16px,4vw,48px)", color: "#17313b", fontFamily: "Arial,Helvetica,sans-serif" }}>
+      <AdminWorkspaceNav active="/admin/wallet/recharges" />
+
       <div style={{ maxWidth: 1120, margin: "0 auto" }}>
         <Link href="/admin/wallet" style={{ color: "#176b58", textDecoration: "none", fontSize: 12, fontWeight: 700 }}>← Retour au portefeuille GDJ</Link>
         <header style={{ margin: "22px 0" }}>
