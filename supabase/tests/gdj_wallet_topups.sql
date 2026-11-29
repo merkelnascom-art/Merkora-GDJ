@@ -23,7 +23,7 @@ begin
     raise exception 'Clients must be able to read their own top-up request history.';
   end if;
 
-  if not has_function_privilege('authenticated', 'public.gdj_submit_wallet_topup(text,bigint,text,text)', 'EXECUTE')
+  if not has_function_privilege('authenticated', 'public.gdj_submit_wallet_topup(text,bigint,text,text,text)', 'EXECUTE')
     or has_function_privilege('anon', 'public.gdj_submit_wallet_topup(text,bigint,text,text)', 'EXECUTE') then
     raise exception 'Top-up submission RPC grants are incorrect.';
   end if;
