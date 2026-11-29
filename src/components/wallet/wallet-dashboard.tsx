@@ -1,0 +1,228 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+type WalletEntry = {
+  id: string;
+  entry_kind: string;
+  amount_half_gdj: number;
+  transfer_amount_half_gdj?: number | null;
+  fee_half_gdj?: number | null;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+};
+
+type WalletSummary = {
+  wallet: { id: string; wallet_number: string; status: string; created_at: string };
+  balance: {
+    available_gdj: number;
+    reserved_gdj: number;
+    spent_gdj: number;
+    credited_gdj: number;
+    received_gdj: number;
+    transferred_out_gdj: number;
+    transfer_fees_gdj: number;
+  };
+  recent_entries: WalletEntry[];
+};
+
+type Recipient = { wallet_number: string; display_name: string };
+
+const labels: Record<string, string> = {
+  credit: "Crédit GDJ",
+  spend: "Prestation payée",
+  reserve: "Crédits réservés",
+  release: "Réservation libérée",
+  spend_reserved: "Prestation réglée",
+  restore: "Crédits restaurés",
+  transfer_out: "Transfert envoyé",
+  transfer_in: "Transfert reçu",
+};
+
+function gdj(value: number) {
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(value);
+}
+
+function fcfa(value: number) {
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(value);
+}
+
+function entryAmount(entry: WalletEntry) {
+  if (entry.entry_kind === "transfer_out") return (entry.transfer_amount_half_gdj ?? entry.amount_half_gdj) / 2;
+  return entry.amount_half_gdj / 2;
+}
+
+export function WalletDashboard() {
+  const [summary, setSummary] = useState<WalletSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showBalance, setShowBalance] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [walletNumber, setWalletNumber] = useState("");
+  const [amount, setAmount] = useState("10");
+  const [recipient, setRecipient] = useState<Recipient | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/wallet", { cache: "no-store" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Impossible de charger le portefeuille.");
+      setSummary(body.wallet as WalletSummary);
+      setError("");
+    } catch (cause) {
+      setSummary(null);
+      setError(cause instanceof Error ? cause.message : "Le portefeuille est momentanément indisponible.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const amountValue = Number(amount);
+  const validAmount = Number.isSafeInteger(amountValue) && amountValue >= 10;
+  const fee = validAmount ? Math.floor(amountValue / 10) * 1.5 : 0;
+  const totalDebit = validAmount ? amountValue + fee : 0;
+  const canAfford = Boolean(summary && validAmount && summary.balance.available_gdj >= totalDebit);
+
+  const statusLabel = useMemo(() => {
+    if (summary?.wallet.status === "active") return "Actif";
+    if (summary?.wallet.status === "frozen") return "Suspendu temporairement";
+    if (summary?.wallet.status === "closed") return "Fermé";
+    return summary?.wallet.status ?? "Indisponible";
+  }, [summary]);
+
+  async function lookupRecipient() {
+    setBusy(true);
+    setNotice("");
+    setError("");
+    setRecipient(null);
+    setIdempotencyKey("");
+    try {
+      const response = await fetch("/api/wallet/recipient", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ walletNumber }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Destinataire introuvable.");
+      setRecipient(body.recipient as Recipient);
+      setIdempotencyKey(crypto.randomUUID());
+      setNotice("Identité du destinataire vérifiée. Vérifie le montant et les frais avant de confirmer.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Recherche du destinataire impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendTransfer() {
+    if (!recipient || !idempotencyKey || !canAfford) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/wallet/transfers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipientWalletNumber: recipient.wallet_number,
+          amountGdj: amountValue,
+          idempotencyKey,
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Le transfert n'a pas abouti.");
+      setNotice("Transfert confirmé. Le destinataire reçoit exactement le montant annoncé.");
+      setRecipient(null);
+      setWalletNumber("");
+      setIdempotencyKey("");
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Le transfert est momentanément indisponible.");
+      // Keep the same idempotency key so a safe retry cannot debit twice.
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function resetRecipient() {
+    setRecipient(null);
+    setIdempotencyKey("");
+    setNotice("");
+  }
+
+  return (
+    <section style={{ maxWidth: 980, margin: "2rem auto", display: "grid", gap: 22 }}>
+      <section style={{ padding: "clamp(20px,4vw,30px)", borderRadius: 22, background: "linear-gradient(135deg,#101a36,#24345c)", color: "#fff", border: "1px solid rgba(220,190,130,.35)", boxShadow: "0 18px 45px rgba(5,12,32,.2)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div><span style={{ color: "#dfc58f", fontSize: 11, fontWeight: 800, letterSpacing: 1.5 }}>PORTEFEUILLE MERKORA</span><h1 style={{ margin: "8px 0 0", fontSize: "clamp(25px,4vw,36px)" }}>Mes crédits GDJ</h1></div>
+          <span style={{ borderRadius: 999, padding: "7px 12px", background: "rgba(255,255,255,.1)", fontSize: 11 }}>{loading ? "Chargement…" : statusLabel}</span>
+        </div>
+        {loading ? <p style={{ opacity: .75, marginTop: 28 }}>Chargement du solde…</p> : summary ? <>
+          <p style={{ margin: "24px 0 5px", color: "#c5cddd", fontSize: 12 }}>Solde disponible</p>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <strong style={{ fontSize: "clamp(34px,7vw,54px)", letterSpacing: -1 }}>{showBalance ? gdj(summary.balance.available_gdj) : "••••••"} <span style={{ color: "#dfc58f", fontSize: 17 }}>GDJ</span></strong>
+            <button type="button" onClick={() => setShowBalance(value => !value)} aria-label={showBalance ? "Masquer le solde" : "Afficher le solde"} style={{ border: "1px solid rgba(255,255,255,.25)", borderRadius: 999, background: "transparent", color: "#fff", padding: "8px 12px", cursor: "pointer" }}>{showBalance ? "Masquer" : "Afficher"}</button>
+          </div>
+          <p style={{ margin: "4px 0 0", color: "#c5cddd", fontSize: 13 }}>Équivalent indicatif : {showBalance ? fcfa(summary.balance.available_gdj / 4) : "••••"} FCFA</p>
+          <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginTop: 26, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,.15)", fontSize: 12, color: "#d4dbea" }}>
+            <span>Réservés : <strong>{showBalance ? gdj(summary.balance.reserved_gdj) : "•••"} GDJ</strong></span>
+            <span>Dépensés : <strong>{showBalance ? gdj(summary.balance.spent_gdj) : "•••"} GDJ</strong></span>
+            <span>Reçus : <strong>{showBalance ? gdj(summary.balance.received_gdj) : "•••"} GDJ</strong></span>
+          </div>
+          <p style={{ margin: "18px 0 0", color: "#c5cddd", fontSize: 11 }}>Numéro du portefeuille : <strong style={{ color: "#fff", letterSpacing: 1 }}>{summary.wallet.wallet_number}</strong></p>
+        </> : <div style={{ marginTop: 22, padding: 16, borderRadius: 14, background: "rgba(255,255,255,.08)", color: "#f3e8cb", fontSize: 13, lineHeight: 1.7 }}>{error || "Le portefeuille n'est pas disponible."}</div>}
+        {summary && <button type="button" onClick={() => void refresh()} disabled={loading} style={{ marginTop: 18, border: "1px solid rgba(255,255,255,.25)", borderRadius: 10, padding: "9px 13px", background: "transparent", color: "#fff", cursor: "pointer" }}>Actualiser le solde</button>}
+      </section>
+
+      <section style={{ padding: "clamp(18px,3vw,26px)", borderRadius: 18, border: "1px solid #dce6ec", background: "#fff", color: "#173b4b" }}>
+        <h2 style={{ margin: "0 0 8px", fontSize: 21 }}>Envoyer des GDJ</h2>
+        <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.6 }}>Le destinataire doit être identifié avant confirmation. Il reçoit le montant annoncé ; les frais sont ajoutés au débit de ton portefeuille.</p>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(120px,.45fr)", gap: 12 }}>
+          <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 700 }}>Numéro du portefeuille destinataire
+            <input value={walletNumber} onChange={event => { setWalletNumber(event.target.value); resetRecipient(); }} placeholder="GDJ-…" autoComplete="off" style={{ minWidth: 0, padding: 12, border: "1px solid #cbd9e0", borderRadius: 9, font: "inherit" }} />
+          </label>
+          <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 700 }}>Montant envoyé (GDJ)
+            <input type="number" min="10" step="1" value={amount} onChange={event => { setAmount(event.target.value); resetRecipient(); }} style={{ minWidth: 0, padding: 12, border: "1px solid #cbd9e0", borderRadius: 9, font: "inherit" }} />
+          </label>
+        </div>
+        <button type="button" onClick={() => void lookupRecipient()} disabled={busy || walletNumber.trim().length < 8 || !validAmount || !summary || summary.wallet.status !== "active"} style={{ marginTop: 14, border: 0, borderRadius: 9, padding: "12px 17px", background: "#173e57", color: "#fff", fontWeight: 800, cursor: "pointer", opacity: busy ? .6 : 1 }}>Vérifier le destinataire</button>
+        {recipient && <div style={{ marginTop: 18, padding: 16, borderRadius: 13, background: "#f3f8f6", border: "1px solid #cce2d6" }}>
+          <p style={{ margin: 0, color: "#17634f", fontSize: 11, fontWeight: 800, letterSpacing: .6 }}>DESTINATAIRE IDENTIFIÉ</p>
+          <strong style={{ display: "block", marginTop: 6, color: "#173b4b", fontSize: 18 }}>{recipient.display_name}</strong>
+          <span style={{ color: "#647d88", fontSize: 12 }}>{recipient.wallet_number}</span>
+          <div style={{ display: "grid", gap: 7, marginTop: 16, paddingTop: 14, borderTop: "1px solid #d9e9e0", fontSize: 13 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span>Montant reçu</span><strong>{gdj(amountValue)} GDJ</strong></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span>Frais de transfert</span><strong>{gdj(fee)} GDJ</strong></div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, paddingTop: 8, borderTop: "1px solid #d9e9e0" }}><span>Total débité</span><strong>{gdj(totalDebit)} GDJ</strong></div>
+            {summary && <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span>Solde après transfert</span><strong>{gdj(summary.balance.available_gdj - totalDebit)} GDJ</strong></div>}
+          </div>
+          {!canAfford && <p style={{ color: "#a33b36", fontSize: 12 }}>Solde insuffisant pour couvrir le montant et les frais.</p>}
+          <button type="button" onClick={() => void sendTransfer()} disabled={busy || !canAfford} style={{ marginTop: 15, width: "100%", border: 0, borderRadius: 9, padding: 13, background: canAfford ? "#176b58" : "#9ba9ae", color: "#fff", fontWeight: 800, cursor: canAfford ? "pointer" : "not-allowed" }}>{busy ? "Traitement…" : "Confirmer le transfert"}</button>
+          <p style={{ margin: "10px 0 0", color: "#6d8088", fontSize: 10, lineHeight: 1.5 }}>La confirmation est définitive. Une nouvelle tentative technique réutilise la même clé pour éviter un double débit.</p>
+        </div>}
+        {error && <p role="alert" style={{ marginTop: 14, color: "#a33b36", fontSize: 12 }}>{error}</p>}
+        {notice && <p role="status" style={{ marginTop: 14, color: "#176b58", fontSize: 12 }}>{notice}</p>}
+      </section>
+
+      <section style={{ padding: "clamp(18px,3vw,26px)", borderRadius: 18, border: "1px solid #dce6ec", background: "#fff", color: "#173b4b" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><h2 style={{ margin: 0, fontSize: 21 }}>Historique récent</h2><span style={{ color: "#748994", fontSize: 11 }}>50 dernières écritures maximum</span></div>
+        {!summary || summary.recent_entries.length === 0 ? <p style={{ color: "#718692", fontSize: 13 }}>Aucune opération GDJ enregistrée pour le moment.</p> : <div style={{ display: "grid", marginTop: 12 }}>
+          {summary.recent_entries.map(entry => {
+            const incoming = ["credit", "release", "restore", "transfer_in"].includes(entry.entry_kind);
+            const value = entryAmount(entry);
+            const counterpart = typeof entry.metadata?.recipient_wallet_number === "string" ? entry.metadata.recipient_wallet_number : typeof entry.metadata?.sender_wallet_number === "string" ? entry.metadata.sender_wallet_number : "";
+            return <article key={entry.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, padding: "13px 0", borderTop: "1px solid #edf1f3" }}>
+              <div style={{ minWidth: 0 }}><strong style={{ display: "block", fontSize: 13 }}>{labels[entry.entry_kind] ?? "Opération GDJ"}</strong><span style={{ display: "block", marginTop: 4, color: "#7a8c95", fontSize: 10 }}>{new Date(entry.created_at).toLocaleString("fr-FR")}{counterpart ? ` · ${counterpart}` : ""}</span>{entry.entry_kind === "transfer_out" && <span style={{ display: "block", color: "#7a8c95", fontSize: 10 }}>Frais : {gdj((entry.fee_half_gdj ?? 0) / 2)} GDJ</span>}</div>
+              <strong style={{ flexShrink: 0, color: incoming ? "#176b58" : "#334f5b", fontSize: 14 }}>{incoming ? "+" : "−"}{gdj(value)} GDJ</strong>
+            </article>;
+          })}
+        </div>}
+      </section>
+    </section>
+  );
+}
