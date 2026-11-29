@@ -56,6 +56,7 @@ create table if not exists public.idp_request_events (
 create table if not exists public.idp_dossier_versions (
   id uuid primary key default gen_random_uuid(),
   request_id uuid not null references public.idp_requests(id) on delete restrict,
+  version_key uuid not null,
   version integer not null check (version > 0),
   payload jsonb not null check (jsonb_typeof(payload) = 'object'),
   payload_digest text not null,
@@ -64,7 +65,8 @@ create table if not exists public.idp_dossier_versions (
   client_visible boolean not null default true,
   created_by uuid,
   created_at timestamptz not null default now(),
-  unique (request_id, version)
+  unique (request_id, version),
+  unique (request_id, version_key)
 );
 
 create table if not exists public.idp_validations (
@@ -566,7 +568,8 @@ $$;
 create or replace function public.idp_create_dossier_version(
   p_request_id uuid,
   p_payload jsonb,
-  p_change_summary text
+  p_change_summary text,
+  p_version_key uuid
 )
 returns uuid
 language plpgsql
@@ -577,10 +580,28 @@ declare
   v_request public.idp_requests%rowtype;
   v_version integer;
   v_version_id uuid;
+  v_existing_digest text;
+  v_existing_summary text;
+  v_digest text;
+  v_change_summary text;
 begin
   if auth.uid() is null then
     raise exception 'Authentification requise.' using errcode = '42501';
   end if;
+  if p_version_key is null then
+    raise exception 'La clé de publication est obligatoire.';
+  end if;
+  if p_payload is null or jsonb_typeof(p_payload) <> 'object' then
+    raise exception 'Le dossier doit être un objet JSON.';
+  end if;
+  if octet_length(p_payload::text) > 1048576 then
+    raise exception 'Le dossier dépasse la taille maximale autorisée.';
+  end if;
+  v_change_summary := nullif(btrim(p_change_summary), '');
+  if v_change_summary is null or char_length(v_change_summary) > 2000 then
+    raise exception 'Le résumé des changements est obligatoire.';
+  end if;
+  v_digest := encode(extensions.digest(p_payload::text, 'sha256'), 'hex');
 
   select * into v_request
   from public.idp_requests
@@ -593,25 +614,29 @@ begin
     and not (v_request.assigned_to = auth.uid() and public.is_merkora_staff()) then
     raise exception 'Seul le conseiller affecté ou un administrateur peut publier un dossier.' using errcode = '42501';
   end if;
+
+  -- A retried submission with the same key returns the original immutable version.
+  select id, payload_digest, change_summary
+    into v_version_id, v_existing_digest, v_existing_summary
+  from public.idp_dossier_versions
+  where request_id = p_request_id and version_key = p_version_key;
+  if found then
+    if v_existing_digest <> v_digest or v_existing_summary <> v_change_summary then
+      raise exception 'Cette clé de publication a déjà été utilisée pour un autre contenu.';
+    end if;
+    return v_version_id;
+  end if;
+
   if v_request.status not in ('in_progress','changes_requested') then
     raise exception 'La demande doit être en cours ou en correction pour publier une version.';
-  end if;
-  if jsonb_typeof(p_payload) <> 'object' then
-    raise exception 'Le dossier doit être un objet JSON.';
-  end if;
-  if octet_length(p_payload::text) > 1048576 then
-    raise exception 'Le dossier dépasse la taille maximale autorisée.';
-  end if;
-  if nullif(btrim(p_change_summary), '') is null or char_length(btrim(p_change_summary)) > 2000 then
-    raise exception 'Le résumé des changements est obligatoire.';
   end if;
 
   v_version := v_request.current_dossier_version + 1;
   insert into public.idp_dossier_versions (
-    request_id, version, payload, payload_digest, change_summary, status, client_visible, created_by
+    request_id, version_key, version, payload, payload_digest, change_summary, status, client_visible, created_by
   )
   values (
-    p_request_id, v_version, p_payload, encode(extensions.digest(p_payload::text, 'sha256'), 'hex'), btrim(p_change_summary),
+    p_request_id, p_version_key, v_version, p_payload, v_digest, v_change_summary,
     'ready_for_validation', true, auth.uid()
   )
   returning id into v_version_id;
@@ -626,7 +651,7 @@ begin
   insert into public.idp_request_events (request_id, actor_user_id, event_type, from_status, to_status, details)
   values (
     p_request_id, auth.uid(), 'dossier_version_published', v_request.status, 'ready_for_validation',
-    jsonb_build_object('version_id', v_version_id, 'version', v_version, 'digest', encode(extensions.digest(p_payload::text, 'sha256'), 'hex'))
+    jsonb_build_object('version_id', v_version_id, 'version', v_version, 'digest', v_digest)
   );
 
   return v_version_id;
@@ -746,7 +771,7 @@ revoke all on function public.idp_create_request(text,text,uuid) from public, an
 revoke all on function public.idp_send_message(uuid,text,text,uuid) from public, anon;
 revoke all on function public.idp_assign_request(uuid,uuid,text) from public, anon;
 revoke all on function public.idp_set_request_status(uuid,text,text) from public, anon;
-revoke all on function public.idp_create_dossier_version(uuid,jsonb,text) from public, anon;
+revoke all on function public.idp_create_dossier_version(uuid,jsonb,text,uuid) from public, anon;
 revoke all on function public.idp_validate_dossier(uuid,uuid,text,text) from public, anon;
 
 grant execute on function public.is_merkora_staff() to authenticated;
@@ -755,7 +780,7 @@ grant execute on function public.idp_create_request(text,text,uuid) to authentic
 grant execute on function public.idp_send_message(uuid,text,text,uuid) to authenticated;
 grant execute on function public.idp_assign_request(uuid,uuid,text) to authenticated;
 grant execute on function public.idp_set_request_status(uuid,text,text) to authenticated;
-grant execute on function public.idp_create_dossier_version(uuid,jsonb,text) to authenticated;
+grant execute on function public.idp_create_dossier_version(uuid,jsonb,text,uuid) to authenticated;
 grant execute on function public.idp_validate_dossier(uuid,uuid,text,text) to authenticated;
 
 comment on table public.idp_requests is 'Demandes IDP indépendantes de Catalogue et DRT.';
