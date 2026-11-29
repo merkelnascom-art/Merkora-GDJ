@@ -151,3 +151,15 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - Le worker de la Fabrique n'est pas encore raccordé à l'outbox. Le paiement GDJ et la création de l'événement sont conçus ensemble, mais le déclenchement réel du worker attend la réconciliation avec les fondations Factory existantes et les prérequis d'autorisation. Aucun Sandbox Vercel payant n'a été lancé.
 - CI sur le commit `81296ef36cef960ef0d4afd360663df98f5d755a` : **Verify MerKora run 46295654396 réussi** et **Quality checks run 46295654316 réussi** (audit dépendances, TypeScript, 541 tests et build production).
 - SQL toujours en brouillon documentaire ; aucune migration exécutée. Aucune modification Supabase réelle, aucune branche payante, aucun merge et aucun déploiement.
+
+
+### Vérification complémentaire du parcours PCTD → facture GDJ — 18:42 UTC
+
+- Correction du brouillon SQL : délimiteurs PL/pgSQL de `pctd_accept_quote_and_create_invoice` corrigés ; le traitement mémorise désormais explicitement si une décision `accepted` existait avant la lecture de la facture, afin qu'une reprise ne tente pas d'insérer une seconde décision.
+- Correction de sécurité fonctionnelle de l'espace admin PCTD : suppression de la ligne tarifaire fictive préremplie. Une demande sans `payload.pctdScopeItems` reste vide et affiche qu'il faut structurer le vrai périmètre avant tout calcul. Aucun devis ne doit partir d'un module inventé.
+- Ajout de tests de contrat statiques sur le SQL de facturation : délimiteurs, reprise de l'acceptation, vérification du devis, ordre débit → reçu → facture acquittée → outbox, sauvegarde et publication de devis.
+- CI fraîche sur le commit `22abeffba6277c978b9ff6f1de48b952d8484ee7` : **Quality checks run 46296410896 réussi** et **Verify MerKora run 46296410934 réussi** ; **83 fichiers de tests, 546 tests réussis**, TypeScript, audit dépendances et build production.
+- La vérification ci-dessus porte sur le code et les tests automatisés. Le contrat SQL de facturation reste un fichier `.draft` et n'a pas été exécuté contre PostgreSQL/Supabase ; les RPC appelés par les pages ne sont donc pas encore activés sur la base.
+- Le workflow et le worker de Fabrique existent dans la branche distincte `feature/merkora-factory-unified-runtime`, pas dans la base de la PR #82. Cette branche est fortement divergente (plus de 600 commits de chaque côté) et le worker dépend d'un Vercel Sandbox et d'une confirmation de coût. Il n'a pas été fusionné ni raccordé à l'outbox GDJ pour éviter d'introduire un grand changement ou une dépense non autorisée.
+- Le paiement GDJ crée donc, dans le contrat SQL prévu, une entrée outbox `pending`; il ne déclenche pas encore réellement la Fabrique dans cette PR.
+- Aucun test n'a touché au solde, aux factures, aux recharges ou à d'autres données réelles. Aucun environnement payant, merge, déploiement ou changement de `main`.
