@@ -7,6 +7,7 @@ const navigation = [
   { label: "Demandes clients", href: "#demandes", icon: "▤", disabled: true },
   { label: "Parcours & dossiers", href: "#parcours", icon: "◇", disabled: true },
   { label: "Tarification & devis", href: "/admin/pctd", icon: "₣", badge: "Actif" },
+  { label: "Portefeuille GDJ", href: "/admin/wallet", icon: "◉" },
   { label: "Réalisation", href: "#realisation", icon: "⌁", disabled: true },
   { label: "Intégrations", href: "/admin/integrations", icon: "⧉" },
 ];
@@ -52,6 +53,16 @@ const modules = [
     tone: "muted",
     icon: "⌁",
     detail: "Planification · avancement · livraison",
+  },
+  {
+    id: "wallet",
+    number: "05",
+    title: "Portefeuille GDJ",
+    description: "Contrôler les crédits, vérifier les références de recharge et consulter l'historique des attributions.",
+    status: "Fondation préparée",
+    tone: "priority",
+    icon: "◉",
+    detail: "Crédits · transferts · traçabilité",
   },
 ];
 
@@ -120,7 +131,7 @@ export default async function AdminWorkspacePage() {
                 <p style={{ margin: 0, color: "#258267", fontSize: 10, fontWeight: 800, letterSpacing: "1.5px" }}>ORGANISATION DE LA PLATEFORME</p>
                 <h2 style={{ margin: "6px 0 0", color: "#173b48", fontSize: 20 }}>Modules d'administration</h2>
               </div>
-              <span style={{ color: "#73878d", fontSize: 11 }}>Vue structurée · 4 pôles</span>
+              <span style={{ color: "#73878d", fontSize: 11 }}>Vue structurée · 5 pôles</span>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 285px), 1fr))", gap: 16 }}>
