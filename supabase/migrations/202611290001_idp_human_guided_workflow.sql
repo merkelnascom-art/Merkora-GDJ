@@ -1,6 +1,8 @@
 -- MerKora IDP: human-guided requests, counselor assignment, messages and immutable dossier versions.
 -- Additive only. This migration is a proposal until explicitly reviewed and applied to an isolated environment.
 
+create extension if not exists pgcrypto with schema extensions;
+
 create table if not exists public.idp_requests (
   id uuid primary key default gen_random_uuid(),
   client_user_id uuid not null references auth.users(id) on delete restrict,
@@ -537,7 +539,7 @@ begin
     request_id, version, payload, payload_digest, change_summary, status, client_visible, created_by
   )
   values (
-    p_request_id, v_version, p_payload, md5(p_payload::text), btrim(p_change_summary),
+    p_request_id, v_version, p_payload, encode(extensions.digest(p_payload::text, 'sha256'), 'hex'), btrim(p_change_summary),
     'ready_for_validation', true, auth.uid()
   )
   returning id into v_version_id;
@@ -552,7 +554,7 @@ begin
   insert into public.idp_request_events (request_id, actor_user_id, event_type, from_status, to_status, details)
   values (
     p_request_id, auth.uid(), 'dossier_version_published', v_request.status, 'ready_for_validation',
-    jsonb_build_object('version_id', v_version_id, 'version', v_version, 'digest', md5(p_payload::text))
+    jsonb_build_object('version_id', v_version_id, 'version', v_version, 'digest', encode(extensions.digest(p_payload::text, 'sha256'), 'hex'))
   );
 
   return v_version_id;
