@@ -36,10 +36,13 @@ export default async function IdpRequestPage({
   searchParams,
 }: {
   params: Promise<{ requestId: string }>;
-  searchParams?: Promise<{ error?: string }>;
+  searchParams?: Promise<{ error?: string; messageKey?: string }>;
 }) {
   const { requestId } = await params;
   const query = searchParams ? await searchParams : {};
+  const messageKey = query.messageKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query.messageKey)
+    ? query.messageKey
+    : randomUUID();
   const context = await getAuthenticatedContext();
   if (!context) redirect("/auth?next=%2Fidp");
 
@@ -108,7 +111,7 @@ export default async function IdpRequestPage({
           </div>
           {request.status !== "closed" && request.status !== "cancelled" && (
             <form action={sendIdpClientMessage} className="mk2-idp-form">
-              <input type="hidden" name="messageKey" value={randomUUID()} />
+              <input type="hidden" name="messageKey" value={messageKey} />
               <input type="hidden" name="requestId" value={request.id} />
               <label><span>Répondre à ton conseiller</span><textarea name="body" rows={4} maxLength={10000} required placeholder="Écris ton message..." /></label>
               <button type="submit">Envoyer le message</button>
