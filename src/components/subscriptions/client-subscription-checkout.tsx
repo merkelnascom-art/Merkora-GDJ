@@ -83,7 +83,7 @@ export function ClientSubscriptionCheckout() {
   const isExpired = Boolean(expiry && expiry.getTime() <= Date.now());
   const isPaidPlan = Boolean(subscription && subscription.plan_id !== "decouverte");
   const canRenew = Boolean(isPaidPlan && isExpired && !["cancelled", "suspended"].includes(subscription?.status ?? ""));
-  const canPurchase = !isPaidPlan || (isExpired && !subscription?.organization_id);
+  const canPurchase = !isPaidPlan;
   const statusLabel = subscription?.status === "active" ? "Actif"
     : subscription?.status === "grace_period" ? "Période de grâce"
     : subscription?.status === "pending_admin_review" ? "En attente de décision administrative"
