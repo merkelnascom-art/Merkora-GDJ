@@ -23,6 +23,7 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | PROD-007 | Dossier | Dossier universel structuré, versionné et validé par le client. | CONFIRMÉ | Inclut diagnostic, rôles, fonctionnalités, données, intégrations, sécurité, design, architecture et tests. |
 | PROD-008 | Transitions | Aucun passage automatique entre Catalogue, IDP et DRT. | CONFIRMÉ | IDP vers DRT requiert également l'approbation du conseiller affecté. |
 | PROD-009 | Marque | Nom complet MerKora GDJ et identité bleu nuit, champagne, violet lumineux et blanc nacré. | CONFIRMÉ | Ne pas réintroduire la formule « L'union fait la force ». Aucun slogan n'est retenu dans ce référentiel. |
+| PROD-010 | Persistance DRT | Sauvegarde locale immédiate et synchronisation cloud automatique pour les comptes authentifiés, avec contrôle de version et sans écrasement silencieux. | CONFIRMÉ | Réutilise `user_project_dossiers` et `/api/dossiers` existants ; aucun nouveau schéma. En cas de conflit, conserver la copie locale. |
 
 ## Décisions abonnements
 
