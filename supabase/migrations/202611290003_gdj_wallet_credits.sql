@@ -330,7 +330,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_rows jsonb;
 begin
@@ -359,7 +359,7 @@ begin
 
   return v_rows;
 end;
-$;
+$$;
 
 revoke all on function public.gdj_admin_recent_wallet_credits() from public, anon;
 grant execute on function public.gdj_admin_recent_wallet_credits() to authenticated;
