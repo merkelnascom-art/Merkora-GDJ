@@ -43,7 +43,7 @@ const ALLOWED_TRANSITIONS: Readonly<Record<IdpRequestStatus, readonly IdpRequest
 
 const STAFF_TRANSITIONS: Readonly<Partial<Record<IdpRequestStatus, readonly IdpRequestStatus[]>>> = {
   assigned: ["in_progress", "waiting_client"],
-  in_progress: ["waiting_client", "ready_for_validation"],
+  in_progress: ["waiting_client"],
   waiting_client: ["in_progress"],
   changes_requested: ["in_progress"],
 };
