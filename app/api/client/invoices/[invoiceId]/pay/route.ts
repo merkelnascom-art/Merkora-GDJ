@@ -8,6 +8,14 @@ const uuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
 export async function POST(request: NextRequest, context: RouteContext) {
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("host");
+  let originHost = "";
+  try { originHost = origin ? new URL(origin).host : ""; } catch { originHost = ""; }
+  if (!originHost || !host || originHost !== host) {
+    return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 });
+  }
+
   const { invoiceId } = await context.params;
   if (!uuid(invoiceId)) {
     return NextResponse.json({ error: "Identifiant de facture invalide." }, { status: 400 });
