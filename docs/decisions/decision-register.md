@@ -139,3 +139,48 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 - 2026-11-29 : première consolidation structurée dans le dépôt depuis les décisions connues, les documents de travail et les enregistrements consultés.
 - 2026-11-29 : précision des quatre modes commerciaux PCTD et de la séparation des coûts externes (PCTD-012 à PCTD-017).
 - Toute nouvelle décision doit être ajoutée ci-dessous avec son identifiant et son statut, sans réécrire silencieusement l'historique.
+
+## Décisions IDP — accompagnement humain
+
+| ID | Sujet | Décision courante | Statut | Notes |
+|---|---|---|---|---|
+| IDP-001 | Indépendance | IDP reste un parcours humain indépendant de Catalogue et DRT. | CONFIRMÉ | Aucun transfert automatique de réponses ou de dossier entre parcours. |
+| IDP-002 | Demande persistante | Le client connecté peut déposer une demande et retrouver son suivi dans son espace. | PROPOSÉ | Première implémentation dans la PR #81 ; validation fonctionnelle finale avant activation publique. |
+| IDP-003 | Affectation | L'administration affecte un conseiller et conserve le motif ainsi que l'historique des affectations. | PROPOSÉ | Le conseiller ne voit que les demandes qui lui sont affectées. |
+| IDP-004 | Conversation | Les messages destinés au client sont séparés des notes internes de l'équipe. | PROPOSÉ | Les notes internes ne doivent jamais être visibles dans l'espace client. |
+| IDP-005 | Versions du dossier | Chaque publication crée une nouvelle version immuable ; la validation du client porte sur une version précise. | PROPOSÉ | Une correction crée une nouvelle version, sans écraser l'ancienne. |
+| IDP-006 | Statuts et transitions | Le vocabulaire et la machine d'états présents dans la première implémentation restent soumis à validation produit. | À CONFIRMER | Aucun SLA ni délai de réponse ne doit être annoncé. |
+| IDP-007 | Facturation | IDP ne déclenche pas automatiquement une prestation payante ; tout travail facturable passe par une proposition PCTD et un accord explicite. | CONFIRMÉ | Pas de débit GDJ déclenché par le dépôt d'une demande ou un message. |
+| IDP-008 | Pièces jointes et notifications | Pièces jointes, notifications externes et promesses de délai restent désactivées. | BLOQUÉ | Définir formats, limites, rétention, consentement et canaux avant activation. |
+| IDP-009 | Suite après validation | Le déclenchement éventuel d'un devis PCTD après validation du dossier doit être décidé. | À CONFIRMER | Aucune création ou publication automatique de devis dans cette tranche. |
+
+## Décisions techniques et sécurité
+
+| ID | Sujet | Décision courante | Statut | Notes |
+|---|---|---|---|---|
+| TECH-001 | Architecture | Monolithe modulaire Next.js/TypeScript au départ. | CONFIRMÉ | Pas de microservices prématurés. |
+| TECH-002 | Base | Réutiliser les tables financières existantes ; pas de sous-système parallèle. | CONFIRMÉ | PCTD s'adapte au modèle existant. |
+| TECH-003 | Supabase | RLS sur toutes les tables exposées et contrôle serveur complémentaire. | CONFIRMÉ | Vérifier les permissions réelles avant toute migration. |
+| TECH-004 | Secrets | Aucune clé service_role dans le navigateur. | CONFIRMÉ | Secrets uniquement côté serveur. |
+| TECH-005 | Migrations | Additives, revues, testées sur branche isolée avant production. | CONFIRMÉ | Aucune suppression/reset des données existantes. |
+| TECH-006 | Environnements | Local, preview/PR, production séparés. | CONFIRMÉ | Déploiement production uniquement après accord explicite. |
+| TECH-007 | Déploiement | Aucune fusion ou production automatique dans le cadre de cette autorisation. | CONFIRMÉ | Préviews seulement si gratuites et reliées au PR. |
+
+## Points bloquants à résoudre avant activation commerciale
+
+1. Montant du parrainage : 500 GDJ ou 1 000 GDJ pour chaque personne.
+2. Cumul éventuel du parrainage avec le bonus de bienvenue.
+3. Arrondi exact des frais de transfert de 1,5 GDJ par tranche de 10 GDJ.
+4. Bonus d'abonnement annuel et fréquence de son attribution.
+5. Limites précises des clients invités pour Découverte et Organisation.
+6. Politique finale de suppression/récupération de compte et délais.
+7. Les quinze familles complètes du catalogue PCTD et leurs tarifs manquants.
+8. Politique de migration technique payante.
+9. Assistance prioritaire Organisation.
+10. Règles de conservation et export des pièces jointes IDP.
+
+## Historique de cette version
+
+- 2026-11-29 : première consolidation structurée dans le dépôt depuis les décisions connues, les documents de travail et les enregistrements consultés.
+- 2026-11-29 : ajout des décisions et points à confirmer relatifs au premier workflow IDP humain (PR #81).
+- Toute nouvelle décision doit être ajoutée ci-dessous avec son identifiant et son statut, sans réécrire silencieusement l'historique.

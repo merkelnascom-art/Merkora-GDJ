@@ -111,6 +111,21 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Revue de coûts et des fournisseurs.
 - [ ] Validation explicite de mise en production.
 
+## Lot 3B — Workflow IDP humain
+
+- [x] Parcours IDP indépendant de Catalogue et DRT.
+- [x] Demandes persistantes, affectation/re-affectation avec motif et historique.
+- [x] Conversation client et notes internes séparées.
+- [x] Clés idempotentes pour création de demande, messages et publication de version du dossier.
+- [x] Versions de dossier immuables et décisions client liées à une version précise.
+- [x] Formulaire client masqué tant que le schéma IDP n'est pas accessible.
+- [x] Guide client/conseiller/administrateur : docs/user-guide/guide-idp.md.
+- [x] Modèle de données et limites de mise en service documentés.
+- [ ] Exécuter la migration et le test SQL/RLS dans un environnement Supabase isolé ; ne pas appliquer à la base réelle.
+- [ ] Vérifier les accès avec plusieurs comptes clients, conseillers et administrateurs.
+- CI complète réussie sur le HEAD PR #81 055fd4c4ce5d9e079f074e7f0271e197a80e4380 : TypeScript, tests unitaires, audit npm et build.
+- PR #81 reste ouverte et en brouillon ; aucune fusion ni mise en production.
+
 ## Dernier point de reprise
 
 La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
