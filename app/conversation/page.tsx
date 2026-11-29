@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { browserDossierStorage, getLatestLocalDossier, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
 import { syncDossierToCloud } from "../../src/lib/dossiers/cloud-sync";
 import { getSupabaseBrowserClient } from "../../src/lib/supabase/client";
@@ -123,6 +123,7 @@ export default function ConversationPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [pendingMessage, setPendingMessage] = useState("");
   const [cloudSyncNotice, setCloudSyncNotice] = useState("");
+  const cloudSyncInFlight = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     const restored = readStoredSession();
@@ -146,53 +147,67 @@ export default function ConversationPage() {
     let cancelled = false;
     const timeoutId = window.setTimeout(() => {
       void (async () => {
-        const supabase = getSupabaseBrowserClient();
-        if (!supabase) return;
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        // Serialize sync attempts for this page so a second edit cannot POST
+        // while the first POST is still creating the cloud dossier.
+        if (cloudSyncInFlight.current) await cloudSyncInFlight.current;
         if (cancelled) return;
-        if (authError || !user) {
-          setCloudSyncNotice("Ton dossier reste sauvegardé sur cet appareil. Connecte-toi pour le retrouver sur tes autres appareils.");
-          return;
-        }
 
-        const storage = browserDossierStorage();
-        if (!storage) return;
-        let local = readLocalDossiers<UnderstandingSession>(storage).find((item) => item.id === session.id);
-        if (!local) {
-          local = {
-            id: session.id,
-            title: session.originalDescription.slice(0, 120) || "Nouveau projet",
-            journey: "drt",
-            payload: session,
-            version: session.version,
-            updatedAt: new Date().toISOString(),
-          };
-          try {
-            saveLocalDossier(storage, local);
-          } catch {
-            setCloudSyncNotice("Le stockage local est indisponible. Garde cet onglet ouvert pour conserver ton échange.");
+        const task = (async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return;
+          const { data: { user }, error: authError } = await supabase.auth.getUser();
+          if (authError || !user) {
+            if (!cancelled) setCloudSyncNotice("Ton dossier reste sauvegardé sur cet appareil. Connecte-toi pour le retrouver sur tes autres appareils.");
             return;
           }
-        }
 
-        const result = await syncDossierToCloud(local);
-        if (cancelled) return;
-        if (result.status === "synced" || result.status === "unchanged") {
-          const current = readLocalDossiers<UnderstandingSession>(storage).find((item) => item.id === session.id);
-          if (current) {
+          const storage = browserDossierStorage();
+          if (!storage) return;
+          let local = readLocalDossiers<UnderstandingSession>(storage).find((item) => item.id === session.id);
+          if (!local) {
+            local = {
+              id: session.id,
+              title: session.originalDescription.slice(0, 120) || "Nouveau projet",
+              journey: "drt",
+              payload: session,
+              version: session.version,
+              updatedAt: new Date().toISOString(),
+            };
             try {
-              saveLocalDossier(storage, { ...current, syncedVersion: result.syncedVersion });
+              saveLocalDossier(storage, local);
             } catch {
-              // La copie cloud est confirmée ; la session en mémoire reste disponible.
+              if (!cancelled) setCloudSyncNotice("Le stockage local est indisponible. Garde cet onglet ouvert pour conserver ton échange.");
+              return;
             }
           }
-          setCloudSyncNotice("Dossier synchronisé sur ton compte.");
-        } else if (result.status === "conflict") {
-          setCloudSyncNotice("Une autre version existe sur le cloud. Ta copie locale est conservée ; consulte Mes projets avant de remplacer une version.");
-        } else if (result.status === "unavailable" || result.status === "error") {
-          setCloudSyncNotice("La synchronisation est momentanément indisponible. Ton dossier local est conservé.");
-        } else if (result.status === "unauthenticated") {
-          setCloudSyncNotice("Ton dossier reste sauvegardé sur cet appareil. Connecte-toi pour le retrouver sur tes autres appareils.");
+
+          const result = await syncDossierToCloud(local);
+          if (result.status === "synced" || result.status === "unchanged") {
+            // Update only the sync marker on the latest local record. Never write
+            // an older payload back over a newer answer typed during the request.
+            const current = readLocalDossiers<UnderstandingSession>(storage).find((item) => item.id === session.id);
+            if (current) {
+              try {
+                saveLocalDossier(storage, { ...current, syncedVersion: result.syncedVersion });
+              } catch {
+                // The cloud copy is confirmed; the in-memory session remains usable.
+              }
+            }
+            if (!cancelled) setCloudSyncNotice("Dossier synchronisé sur ton compte.");
+          } else if (!cancelled && result.status === "conflict") {
+            setCloudSyncNotice("Une autre version existe sur le cloud. Ta copie locale est conservée ; consulte Mes projets avant de remplacer une version.");
+          } else if (!cancelled && (result.status === "unavailable" || result.status === "error")) {
+            setCloudSyncNotice("La synchronisation est momentanément indisponible. Ton dossier local est conservé.");
+          } else if (!cancelled && result.status === "unauthenticated") {
+            setCloudSyncNotice("Ton dossier reste sauvegardé sur cet appareil. Connecte-toi pour le retrouver sur tes autres appareils.");
+          }
+        })();
+
+        cloudSyncInFlight.current = task;
+        try {
+          await task;
+        } finally {
+          if (cloudSyncInFlight.current === task) cloudSyncInFlight.current = null;
         }
       })().catch(() => {
         if (!cancelled) setCloudSyncNotice("La synchronisation est momentanément indisponible. Ton dossier local est conservé.");
@@ -204,7 +219,6 @@ export default function ConversationPage() {
       window.clearTimeout(timeoutId);
     };
   }, [session]);
-
   function storeSession(next: UnderstandingSession) {
     setSession(next);
     const localStorage = browserDossierStorage();
