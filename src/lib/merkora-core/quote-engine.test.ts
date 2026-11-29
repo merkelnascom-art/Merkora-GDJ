@@ -253,4 +253,27 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.externalCostsXof).toBe(12000);
     expect(quote.customerTotalXof).toBe(12000);
   });
+
+  it("does not sum multiple complete-product prices when the package mode is ambiguous", () => {
+    const packageA = { ...rule, id: "package-a", unitPriceXof: 50000 };
+    const packageB = { ...rule, id: "package-b", unitPriceXof: 80000 };
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-multiple-packages",
+      journey: "catalogue",
+      commercialMode: "packaged_product",
+      tariffVersion: "2026-11",
+      items: [
+        item({ id: "package-a", commercialRole: "package", tariffRuleId: "package-a", billingKey: "package-a", quantity: 1 }),
+        item({ id: "package-b", commercialRole: "package", tariffRuleId: "package-b", billingKey: "package-b", quantity: 1 }),
+      ],
+      tariffRules: [packageA, packageB],
+    });
+
+    expect(quote.status).toBe("provisional");
+    expect(quote.totalXof).toBe(0);
+    expect(quote.lines.every((line) => line.status === "requires_review" && line.amountXof === 0)).toBe(true);
+    expect(quote.reviewReasons).toEqual([
+      expect.objectContaining({ itemId: "__quote__", code: "multiple_primary_lines" }),
+    ]);
+  });
 });
