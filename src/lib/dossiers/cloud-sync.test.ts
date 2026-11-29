@@ -57,6 +57,18 @@ describe("Dossier cloud synchronization", () => {
     });
   });
 
+  it("persists the dossier journey so cloud restoration does not misclassify it", async () => {
+    const local = { ...dossier, journey: "catalogue" as const };
+    const fetcher = vi.fn<DossierFetch>().mockResolvedValue(jsonResponse({
+      dossier: { id: local.id, version: local.version },
+    }, 201));
+
+    await syncDossierToCloud(local, fetcher);
+
+    const [, init] = fetcher.mock.calls[0];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ journey: "catalogue" });
+  });
+
   it("does not send a request when the local and cloud versions already match", async () => {
     const local = { ...dossier, syncedVersion: 3 };
     const fetcher = vi.fn<DossierFetch>();
