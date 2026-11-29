@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { browserDossierStorage, getLatestLocalDossier, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
+import { syncDossierToCloud } from "../../src/lib/dossiers/cloud-sync";
+import { getSupabaseBrowserClient } from "../../src/lib/supabase/client";
 import { isDrtUnderstandingSessionPayload } from "../../src/lib/merkora-core/journey-boundaries";
 import {
   answerUnderstanding,
@@ -120,6 +122,7 @@ export default function ConversationPage() {
   const [orbActivity, setOrbActivity] = useState<OrbActivity>("idle");
   const [isProcessing, setIsProcessing] = useState(false);
   const [pendingMessage, setPendingMessage] = useState("");
+  const [cloudSyncNotice, setCloudSyncNotice] = useState("");
 
   useEffect(() => {
     const restored = readStoredSession();
@@ -137,6 +140,70 @@ export default function ConversationPage() {
       // La page reste utilisable si le stockage de session est indisponible.
     }
   }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    const timeoutId = window.setTimeout(() => {
+      void (async () => {
+        const supabase = getSupabaseBrowserClient();
+        if (!supabase) return;
+        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        if (cancelled) return;
+        if (authError || !user) {
+          setCloudSyncNotice("Ton dossier reste sauvegardé sur cet appareil. Connecte-toi pour le retrouver sur tes autres appareils.");
+          return;
+        }
+
+        const storage = browserDossierStorage();
+        if (!storage) return;
+        let local = readLocalDossiers<UnderstandingSession>(storage).find((item) => item.id === session.id);
+        if (!local) {
+          local = {
+            id: session.id,
+            title: session.originalDescription.slice(0, 120) || "Nouveau projet",
+            journey: "drt",
+            payload: session,
+            version: session.version,
+            updatedAt: new Date().toISOString(),
+          };
+          try {
+            saveLocalDossier(storage, local);
+          } catch {
+            setCloudSyncNotice("Le stockage local est indisponible. Garde cet onglet ouvert pour conserver ton échange.");
+            return;
+          }
+        }
+
+        const result = await syncDossierToCloud(local);
+        if (cancelled) return;
+        if (result.status === "synced" || result.status === "unchanged") {
+          const current = readLocalDossiers<UnderstandingSession>(storage).find((item) => item.id === session.id);
+          if (current) {
+            try {
+              saveLocalDossier(storage, { ...current, syncedVersion: result.syncedVersion });
+            } catch {
+              // La copie cloud est confirmée ; la session en mémoire reste disponible.
+            }
+          }
+          setCloudSyncNotice("Dossier synchronisé sur ton compte.");
+        } else if (result.status === "conflict") {
+          setCloudSyncNotice("Une autre version existe sur le cloud. Ta copie locale est conservée ; consulte Mes projets avant de remplacer une version.");
+        } else if (result.status === "unavailable" || result.status === "error") {
+          setCloudSyncNotice("La synchronisation est momentanément indisponible. Ton dossier local est conservé.");
+        } else if (result.status === "unauthenticated") {
+          setCloudSyncNotice("Ton dossier reste sauvegardé sur cet appareil. Connecte-toi pour le retrouver sur tes autres appareils.");
+        }
+      })().catch(() => {
+        if (!cancelled) setCloudSyncNotice("La synchronisation est momentanément indisponible. Ton dossier local est conservé.");
+      });
+    }, 900);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [session]);
 
   function storeSession(next: UnderstandingSession) {
     setSession(next);
@@ -438,6 +505,7 @@ export default function ConversationPage() {
             </div>
           )}
         </div>
+        {cloudSyncNotice && <p className="mk-privacy-note" role="status" aria-live="polite">{cloudSyncNotice}</p>}
       </section>
       <footer className="mk-footer">
         <span><b>MerKora GDJ</b> · L'intelligence pour comprendre. La technologie pour réaliser.</span>
