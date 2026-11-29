@@ -53,9 +53,17 @@ describe("IDP access and workflow rules", () => {
     expect(canTransitionIdpStatus(otherDesigner, request, "assigned", "in_progress")).toBe(false);
   });
 
+  it("requires a counselor assignment before an administrator starts treatment", () => {
+    const unassigned = { clientUserId: "client-1", assignedTo: null };
+    expect(canTransitionIdpStatus(admin, unassigned, "submitted", "triage")).toBe(true);
+    expect(canTransitionIdpStatus(admin, unassigned, "triage", "in_progress")).toBe(false);
+    expect(canTransitionIdpStatus(admin, request, "triage", "in_progress")).toBe(true);
+  });
+
   it("rejects transitions outside the proposed workflow", () => {
     expect(canTransitionIdpStatus(assignedDesigner, request, "closed", "in_progress")).toBe(false);
     expect(canTransitionIdpStatus(owner, request, "submitted", "quoted")).toBe(false);
+    expect(canTransitionIdpStatus(admin, request, "submitted", "assigned")).toBe(false);
   });
 
   it("increments dossier versions without reusing an existing version", () => {
