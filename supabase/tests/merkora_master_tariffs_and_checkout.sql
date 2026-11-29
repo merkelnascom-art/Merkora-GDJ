@@ -86,7 +86,10 @@ begin
     or to_regclass('public.client_subscription_events') is null
     or not has_function_privilege('authenticated', 'public.gdj_purchase_subscription(text,text,uuid,text)', 'EXECUTE')
     or not has_function_privilege('authenticated', 'public.gdj_renew_subscription(uuid)', 'EXECUTE')
-    or has_function_privilege('anon', 'public.gdj_purchase_subscription(text,text,uuid,text)', 'EXECUTE') then
+    or not has_function_privilege('authenticated', 'public.gdj_refresh_subscription_state()', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.gdj_admin_set_subscription_status(uuid,text,text)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.gdj_purchase_subscription(text,text,uuid,text)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.gdj_wallet_credit_subscription(uuid,bigint,text,text,text,uuid)', 'EXECUTE') then
     raise exception 'Client subscription purchase/renewal RPCs or access policies are incomplete.';
   end if;
 
