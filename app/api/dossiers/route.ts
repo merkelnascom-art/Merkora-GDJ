@@ -1,7 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-type DossierInput = { id?: unknown; title?: unknown; payload?: unknown; version?: unknown; updatedAt?: unknown };
+type DossierJourney = "catalogue" | "idp" | "drt";
+type DossierInput = { id?: unknown; title?: unknown; journey?: unknown; payload?: unknown; version?: unknown; updatedAt?: unknown };
+
+function isDossierJourney(value: unknown): value is DossierJourney {
+  return value === "catalogue" || value === "idp" || value === "drt";
+}
+
+function isDossierPayload(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
 
 async function authenticatedClient() {
   const supabase = await getSupabaseServerClient();
@@ -16,11 +25,11 @@ export async function GET() {
   if ("response" in auth) return auth.response;
   const { data, error } = await auth.supabase
     .from("user_project_dossiers")
-    .select("id,title,payload,version,updated_at")
+    .select("id,title,journey,payload,version,updated_at")
     .eq("user_id", auth.user.id)
     .order("updated_at", { ascending: false });
   if (error) return NextResponse.json({ error: "Unable to load project dossiers." }, { status: 500 });
-  return NextResponse.json({ dossiers: data ?? [] });
+  return NextResponse.json({ dossiers: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {
@@ -29,22 +38,27 @@ export async function POST(request: NextRequest) {
   let body: DossierInput;
   try { body = await request.json() as DossierInput; }
   catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
+
   const version = body.version === undefined ? 1 : body.version;
+  const journey = body.journey === undefined ? "drt" : body.journey;
   if (
-    typeof body.id !== "string" || !body.id.trim() ||
+    typeof body.id !== "string" || !body.id.trim() || body.id.length > 160 ||
     typeof body.title !== "string" || !body.title.trim() ||
-    !("payload" in body) ||
+    !isDossierPayload(body.payload) ||
+    !isDossierJourney(journey) ||
     typeof version !== "number" || !Number.isSafeInteger(version) || version < 1
   ) {
-    return NextResponse.json({ error: "A dossier id, title, payload and a positive safe integer version are required." }, { status: 400 });
+    return NextResponse.json({ error: "A valid dossier id, title, journey, object payload and positive safe integer version are required." }, { status: 400 });
   }
+
   const { data, error } = await auth.supabase.from("user_project_dossiers").insert({
     id: body.id,
     user_id: auth.user.id,
     title: body.title.slice(0, 160),
+    journey,
     payload: body.payload,
     version,
-  }).select("id,title,payload,version,updated_at").single();
+  }).select("id,title,journey,payload,version,updated_at").single();
   if (error?.code === "23505") return NextResponse.json({ error: "This dossier already exists in the cloud. Reload it before updating." }, { status: 409 });
   if (error || !data) return NextResponse.json({ error: "Unable to save this dossier." }, { status: 500 });
   return NextResponse.json({ dossier: data }, { status: 201 });
@@ -56,22 +70,29 @@ export async function PATCH(request: NextRequest) {
   let body: DossierInput & { expectedVersion?: unknown };
   try { body = await request.json() as DossierInput & { expectedVersion?: unknown }; }
   catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
+
   if (
-    typeof body.id !== "string" || !body.id.trim() ||
+    typeof body.id !== "string" || !body.id.trim() || body.id.length > 160 ||
     typeof body.title !== "string" || !body.title.trim() ||
-    !("payload" in body) ||
+    !isDossierPayload(body.payload) ||
+    (body.journey !== undefined && !isDossierJourney(body.journey)) ||
     typeof body.expectedVersion !== "number" || !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 1 ||
     typeof body.version !== "number" || !Number.isSafeInteger(body.version) || body.version <= body.expectedVersion
   ) {
-    return NextResponse.json({ error: "Dossier id, title, payload, expectedVersion and a newer local version are required." }, { status: 400 });
+    return NextResponse.json({ error: "Dossier id, title, object payload, valid journey, expectedVersion and a newer local version are required." }, { status: 400 });
   }
-  const { data, error } = await auth.supabase.from("user_project_dossiers").update({
+
+  const update: Record<string, unknown> = {
     title: body.title.slice(0, 160),
     payload: body.payload,
     version: body.version,
     updated_at: new Date().toISOString(),
-  }).eq("id", body.id).eq("user_id", auth.user.id).eq("version", body.expectedVersion)
-    .select("id,title,payload,version,updated_at").maybeSingle();
+  };
+  if (body.journey !== undefined) update.journey = body.journey;
+
+  const { data, error } = await auth.supabase.from("user_project_dossiers").update(update)
+    .eq("id", body.id).eq("user_id", auth.user.id).eq("version", body.expectedVersion)
+    .select("id,title,journey,payload,version,updated_at").maybeSingle();
   if (error) return NextResponse.json({ error: "Unable to update this dossier." }, { status: 500 });
   if (!data) return NextResponse.json({ error: "This dossier changed elsewhere. Reload it before retrying." }, { status: 409 });
   return NextResponse.json({ dossier: data });
