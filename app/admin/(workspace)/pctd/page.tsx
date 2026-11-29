@@ -1,3 +1,4 @@
+import { AdminWorkspaceNav } from "@/components/admin/admin-workspace-nav";
 import Link from "next/link";
 import { archiveTariff, saveTariff } from "./actions";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
@@ -61,6 +62,8 @@ export default async function PctdAdminPage({ searchParams }: { searchParams: Pr
   const archived = rules.filter((rule) => rule.status === "archived").length;
 
   return <main style={{ minHeight: "100vh", background: "#f3f6f8", padding: "28px clamp(16px,4vw,48px)", color: "#17313b", fontFamily: "Arial,Helvetica,sans-serif" }}>
+      <AdminWorkspaceNav active="/admin/pctd" />
+
     <div style={{ maxWidth: 1240, margin: "0 auto" }}>
       <Link href="/admin" style={{ color: "#176b58", textDecoration: "none", fontSize: 12, fontWeight: 700 }}>← Retour au tableau de bord</Link>
       <header style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 14, margin: "22px 0" }}>
