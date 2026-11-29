@@ -28,6 +28,9 @@ export async function creditGdjWallet(formData: FormData) {
   if (walletNumber.length < 8 || walletNumber.length > 64) fail("Numéro de portefeuille invalide.");
   if (!Number.isSafeInteger(amountGdj) || amountGdj < 1) fail("Le montant doit être un nombre entier positif de GDJ.");
   if (!["welcome", "purchased", "promotional", "subscription", "admin_adjustment"].includes(source)) fail("Origine du crédit invalide. Le parrainage reste désactivé.");
+  if (source === "welcome" && amountGdj !== 2000) fail("Le bonus de bienvenue est fixé à 2 000 GDJ.");
+  if (source === "purchased" && (amountGdj < 1000 || amountGdj % 4 !== 0)) fail("Une recharge doit représenter au moins 250 FCFA et respecter 4 GDJ par FCFA.");
+  if (source === "subscription" && !externalReference) fail("Une référence d'événement d'abonnement est obligatoire.");
   if (idempotencyKey.length < 8 || idempotencyKey.length > 160) fail("Une référence interne unique de 8 à 160 caractères est obligatoire.");
   if (reason.length < 5 || reason.length > 500) fail("Le motif doit contenir de 5 à 500 caractères.");
   if (externalReference.length > 200) fail("La référence externe est trop longue.");
