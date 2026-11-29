@@ -33,7 +33,8 @@ describe("MerKora GDJ wallet ledger", () => {
     expect(calculateTransferFeeGdj(35)).toBe(4.5);
     expect(calculateTransferFeeGdj(50)).toBe(7.5);
     expect(() => calculateTransferFeeGdj(10.5)).toThrow("Les transferts doivent être exprimés en GDJ entiers.");
-    expect(() => calculateTransferFeeGdj(9.5)).toThrow("Le transfert minimum est de 10 GDJ.");
+    expect(() => calculateTransferFeeGdj(9)).toThrow("Le transfert minimum est de 10 GDJ.");
+    expect(() => calculateTransferFeeGdj(9.5)).toThrow("Les transferts doivent être exprimés en GDJ entiers.");
   });
 
   it("moves credits through available, reserved, spent and restored balances", () => {
