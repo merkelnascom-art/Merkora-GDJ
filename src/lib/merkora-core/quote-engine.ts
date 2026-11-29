@@ -106,6 +106,8 @@ export interface AutomaticQuote {
   externalCostsXof: number;
   /** Customer-facing XOF total including separately itemized external costs. */
   customerTotalXof: number;
+  /** Entire invoice payable from the GDJ wallet, including external costs. */
+  customerTotalGdj: number;
   lines: AutomaticQuoteLine[];
   reviewReasons: QuoteReviewReason[];
   createdAt: string;
@@ -455,6 +457,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
     totalGdj: xofToGdj(totalXof),
     externalCostsXof,
     customerTotalXof: totalXof + externalCostsXof,
+    customerTotalGdj: xofToGdj(totalXof + externalCostsXof),
     lines,
     reviewReasons,
     createdAt,
