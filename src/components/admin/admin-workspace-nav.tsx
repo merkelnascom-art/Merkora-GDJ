@@ -1,0 +1,17 @@
+import Link from "next/link";
+
+const items = [
+  ["Tableau de bord", "/admin"],
+  ["Demandes clients", "/admin/requests"],
+  ["Tarifs PCTD", "/admin/pctd"],
+  ["Composer un devis", "/admin/pctd/quotes"],
+  ["Portefeuilles GDJ", "/admin/wallet"],
+  ["Recharges", "/admin/wallet/recharges"],
+  ["Lancement", "/admin/factory-launch"],
+];
+
+export function AdminWorkspaceNav({ active }: { active: string }) {
+  return <nav className="mk-shared-subnav mk-admin-subnav" aria-label="Navigation de l'administration">
+    {items.map(([label, href]) => <Link key={href} href={href} aria-current={active === href ? "page" : undefined} className={active === href ? "active" : ""}>{label}</Link>)}
+  </nav>;
+}
