@@ -1,3 +1,4 @@
+import { AdminWorkspaceNav } from "@/components/admin/admin-workspace-nav";
 import Link from "next/link";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -22,7 +23,9 @@ type Row = {
 export default async function AdminFactoryLaunchPage() {
   await requireMerkoraAdmin();
   const supabase = await getSupabaseServerClient();
-  if (!supabase) return <main style={{ padding: 28 }}>Connexion à Supabase indisponible.</main>;
+  if (!supabase) return <main style={{ padding: 28 }}>
+      <AdminWorkspaceNav active="/admin/factory-launch" />
+Connexion à Supabase indisponible.</main>;
 
   const { data: outboxes, error } = await supabase.from("gdj_factory_handoff_outbox")
     .select("id,invoice_id,client_user_id,status,launch_mode,dispatch_budget_approved_at,dispatch_budget_limit_xof,created_at")
