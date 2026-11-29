@@ -1,3 +1,4 @@
+import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 "use client";
 
 import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-badge";
@@ -132,6 +133,7 @@ export default function ProjectsPage() {
   return (
     <main className="mk-v2-page" style={{ minHeight: "100vh", padding: "2rem", color: "#f8f5ff" }}>
       <header className="mk-header"><Link className="mk-brand" href="/"><span className="mk-brand-mark">M</span><span><strong>MerKora</strong><small>ESPACE PROJETS · FONDATION B2</small></span></Link><WalletBalanceBadge /><Link className="mk-back-link" href="/account">Mon compte</Link></header>
+      <AccountWorkspaceNav active="/projects" />
       <section style={{ maxWidth: 900, margin: "3rem auto" }}>
         <span className="mk-eyebrow"><span /> TES DOSSIERS, SUR TES APPAREILS</span>
         <h1 style={{ fontSize: "clamp(2rem,5vw,3.5rem)" }}>Mes projets.</h1>
