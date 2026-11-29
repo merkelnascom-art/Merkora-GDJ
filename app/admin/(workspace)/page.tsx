@@ -4,7 +4,7 @@ import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 
 const navigation = [
   { label: "Vue d'ensemble", href: "/admin", icon: "▦", active: true },
-  { label: "Demandes clients", href: "#demandes", icon: "▤", disabled: true },
+  { label: "Demandes clients", href: "/admin/requests", icon: "▤" },
   { label: "Parcours & dossiers", href: "#parcours", icon: "◇", disabled: true },
   { label: "Tarification & devis", href: "/admin/pctd", icon: "₣", badge: "Actif" },
   { label: "Portefeuille GDJ", href: "/admin/wallet", icon: "◉" },
@@ -18,8 +18,8 @@ const modules = [
     number: "01",
     title: "Demandes clients",
     description: "Centraliser les demandes, consulter les informations reçues et organiser leur traitement.",
-    status: "À construire",
-    tone: "muted",
+    status: "Espace IDP préparé",
+    tone: "success",
     icon: "▤",
     detail: "Réception · qualification · attribution",
   },
@@ -148,7 +148,7 @@ export default async function AdminWorkspacePage() {
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: item.tone === "success" ? "#18734f" : item.tone === "priority" ? "#176b58" : "#74868c", fontSize: 10, fontWeight: 800 }}>
                       <span style={{ width: 6, height: 6, borderRadius: "50%", background: item.tone === "success" ? "#25966b" : item.tone === "priority" ? "#1b9672" : "#aab8bc" }} />{item.status}
                     </span>
-                    {item.id === "pctd" ? <Link href="/admin/pctd" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LE PCTD →</Link> : item.id === "parcours" ? <span style={{ color: "#18734f", fontSize: 10, fontWeight: 700 }}>STRUCTURE POSÉE</span> : <span style={{ color: "#89999e", fontSize: 10 }}>NON ACTIVÉ</span>}
+                    {item.id === "pctd" ? <Link href="/admin/pctd" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LE PCTD →</Link> : item.id === "demandes" ? <Link href="/admin/requests" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LES DEMANDES →</Link> : item.id === "parcours" ? <span style={{ color: "#18734f", fontSize: 10, fontWeight: 700 }}>STRUCTURE POSÉE</span> : <span style={{ color: "#89999e", fontSize: 10 }}>NON ACTIVÉ</span>}
                   </div>
                 </article>
               ))}
