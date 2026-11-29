@@ -47,6 +47,9 @@ export default async function StaffIdpRequestPage({
 }) {
   const { requestId } = await params;
   const query = searchParams ? await searchParams : {};
+  const messageKey = query.messageKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query.messageKey)
+    ? query.messageKey
+    : randomUUID();
   const staff = await requireMerkoraStaff();
   const supabase = await getSupabaseServerClient();
   if (!supabase) notFound();
