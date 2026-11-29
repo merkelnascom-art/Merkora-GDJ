@@ -2,6 +2,7 @@ import Link from "next/link";
 
 const items = [
   ["Tableau de bord", "/admin"],
+  ["Organisations", "/admin/organizations"],
   ["Demandes clients", "/admin/requests"],
   ["Tarifs PCTD", "/admin/pctd"],
   ["Composer un devis", "/admin/pctd/quotes"],
