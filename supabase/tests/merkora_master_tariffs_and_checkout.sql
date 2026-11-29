@@ -38,6 +38,14 @@ begin
     raise exception 'Internal provider consumption costs must not be customer-billable PCTD tariffs.';
   end if;
 
+  if exists (
+    select 1 from public.pctd_tariff_rules
+    where status = 'active' and unit_label in ('mois', 'an', 'unité')
+      and complexity_multipliers <> '{"simple":1,"standard":1,"complex":1,"very_complex":1}'::jsonb
+  ) then
+    raise exception 'Recurring subscription and infrastructure prices must remain fixed across complexity tiers.';
+  end if;
+
   if not exists (
     select 1 from public.pctd_tariff_rules
     where rule_key = 'SUB-003' and unit_price_xof = 20000 and unit_label = 'mois' and status = 'active'
