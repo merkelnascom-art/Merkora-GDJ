@@ -167,15 +167,27 @@ begin
     v_account.id, v_amount_half, p_credit_source, btrim(p_idempotency_key),
     v_external_reference, v_reason, v_user_id
   )
-  on conflict (idempotency_key) do nothing
+  on conflict do nothing
   returning id into v_credit_id;
 
   if v_credit_id is null then
     select * into v_existing
     from public.gdj_wallet_credits
     where idempotency_key = btrim(p_idempotency_key);
-    if not found
-      or v_existing.wallet_account_id <> v_account.id
+
+    if not found then
+      if p_credit_source = 'purchased'
+        and exists (
+          select 1 from public.gdj_wallet_credits
+          where credit_source = 'purchased'
+            and external_reference = v_external_reference
+        ) then
+        raise exception 'Cette référence de paiement a déjà été créditée.';
+      end if;
+      raise exception 'Cette clé idempotente est déjà utilisée par une autre opération GDJ.';
+    end if;
+
+    if v_existing.wallet_account_id <> v_account.id
       or v_existing.amount_half_gdj <> v_amount_half
       or v_existing.credit_source <> p_credit_source
       or v_existing.reason <> v_reason
