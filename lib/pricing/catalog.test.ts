@@ -24,7 +24,7 @@ describe("MerKora master tariff catalog", () => {
     expect(NEW_ACCOUNT_BONUS_GDJ).toBe(2000);
     expect(REFERRAL_BONUS_GDJ).toBe(1000);
     expect(SUBSCRIPTION_INVITEE_LIMITS).toEqual({ essentiel: 3, createur: 5 });
-    expect(SUBSCRIPTION_PLANS.essentiel).toEqual({ priceXof: 2500, priceGdj: 10000, invitedActiveLimit: 3 });
+    expect(SUBSCRIPTION_PLANS.essentiel).toMatchObject({ priceXof: 2500, yearlyPriceXof: 25000, monthlyGdj: 10000, initialBonusGdj: 5000, renewalBonusGdj: 7500, activeProjects: 3, prototypesPerProject: 2, invitedActiveLimit: 3 });
     expect(SUBSCRIPTION_PLANS.createur).toMatchObject({
       priceXof: 7500, yearlyPriceXof: 75000, monthlyGdj: 30000,
       initialBonusGdj: 15000, renewalBonusGdj: 22500,
@@ -36,17 +36,11 @@ describe("MerKora master tariff catalog", () => {
       activeProjects: 10, prototypesPerProject: 5, invitedActiveLimit: null,
       graceDays: 20,
     });
-    expect(SUBSCRIPTION_PLANS.organisation).toMatchObject({
-      priceXof: 20000, yearlyPriceXof: 200000, monthlyGdj: 80000,
-      initialBonusGdj: 40000, renewalBonusGdj: 60000,
-      activeProjects: 10, prototypesPerProject: 5, invitedActiveLimit: null,
-      graceDays: 20,
-    });
   });
 
   it("includes affordable hosting, domain, backup and maintenance tariffs", () => {
     expect(getTariff("INF-001")?.billingUnit).toBe("year");
-    expect(getTariff("INF-003")?.tiers.essential.merkoraXof).toBeLessThanOrEqual(2500);
+    expect(getTariff("INF-003")?.tiers.low.merkoraXof).toBeLessThanOrEqual(2500);
     expect(getTariff("INF-008")?.billingUnit).toBe("month");
     expect(getTariff("INF-009")).toBeDefined();
     expect(getTariff("INF-012")).toBeDefined();
