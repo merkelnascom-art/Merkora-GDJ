@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getLatestLocalDossier, readLocalDossiers, saveLocalDossier, type StorageLike } from "./local-dossiers";
+import { canRestoreCloudDossier, getLatestLocalDossier, markDossierSyncedIfNotOlder, readLocalDossiers, saveLocalDossier, type StorageLike } from "./local-dossiers";
 
 function memoryStorage(): StorageLike {
   const values = new Map<string, string>();
@@ -51,5 +51,23 @@ describe("local-first project dossiers", () => {
     const storage = memoryStorage();
     saveLocalDossier(storage, { id: "dossier-1", title: "Projet", payload: {}, version: 4, syncedVersion: 2, updatedAt: "2026-11-15T12:00:00.000Z" });
     expect(readLocalDossiers(storage)[0].syncedVersion).toBe(2);
+  });
+
+  it("updates only the sync marker without replacing a newer local payload", () => {
+    const current = { id: "dossier-1", title: "Projet", payload: { latest: true }, version: 4, syncedVersion: 2, updatedAt: "2026-11-15T12:00:00.000Z" };
+    expect(markDossierSyncedIfNotOlder(current, 3)).toEqual({ ...current, syncedVersion: 3 });
+  });
+
+  it("refuses to mark a cloud version newer than the current local snapshot", () => {
+    const current = { id: "dossier-1", title: "Projet", payload: {}, version: 2, syncedVersion: 1, updatedAt: "2026-11-15T12:00:00.000Z" };
+    expect(markDossierSyncedIfNotOlder(current, 3)).toBeNull();
+  });
+
+  it("allows cloud restoration only when no unsynced or conflicting local copy exists", () => {
+    expect(canRestoreCloudDossier(undefined, 3)).toBe(true);
+    expect(canRestoreCloudDossier({ id: "a", title: "A", payload: {}, version: 3, updatedAt: "2026-11-15T12:00:00.000Z" }, 3)).toBe(false);
+    expect(canRestoreCloudDossier({ id: "a", title: "A", payload: {}, version: 3, syncedVersion: 3, updatedAt: "2026-11-15T12:00:00.000Z" }, 3)).toBe(true);
+    expect(canRestoreCloudDossier({ id: "a", title: "A", payload: {}, version: 3, syncedVersion: 2, updatedAt: "2026-11-15T12:00:00.000Z" }, 3)).toBe(false);
+    expect(canRestoreCloudDossier({ id: "a", title: "A", payload: {}, version: 2, syncedVersion: 2, updatedAt: "2026-11-15T12:00:00.000Z" }, 3)).toBe(false);
   });
 });
