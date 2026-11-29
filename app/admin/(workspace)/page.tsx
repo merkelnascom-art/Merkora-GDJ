@@ -27,6 +27,7 @@ const modules = [
   { title: "Portefeuille GDJ", description: "Consulte les opérations et les crédits. Les validations de recharge restent soumises à un contrôle humain.", href: "/admin/wallet", action: "Gérer les portefeuilles", icon: "◉", category: "FINANCES", color: "green" },
   { title: "Recharges GDJ", description: "Vérifie les références et justificatifs avant toute attribution de crédits au portefeuille d'un client.", href: "/admin/wallet/recharges", action: "Examiner les recharges", icon: "↗", category: "CONTRÔLE FINANCIER", color: "sky" },
   { title: "Fabrique & lancement", description: "Examine les prérequis, les autorisations et le mode de lancement. Aucun lancement externe n'est déclenché depuis ce tableau.", href: "/admin/factory-launch", action: "Voir les lancements", icon: "⌁", category: "PRODUCTION", color: "navy" },
+  { title: "Organisations & abonnements", description: "Consulte les règles Organisation, les capacités multi-entités, les places contractuelles et les avantages GDJ.", href: "/admin/organizations", action: "Gérer les règles Organisation", icon: "▥", category: "COMPTES & ABONNEMENTS", color: "sky" },
 ];
 
 export default async function AdminWorkspacePage() {
@@ -80,7 +81,7 @@ export default async function AdminWorkspacePage() {
 
           <section className="mk-admin-overview">
             <div><span className="mk-admin-eyebrow">VUE D'ENSEMBLE</span><h2>Les pôles de ton administration</h2><p>Accède directement aux modules actuellement raccordés à l'environnement de test.</p></div>
-            <span className="mk-admin-scope">6 modules présentés</span>
+            <span className="mk-admin-scope">7 modules présentés</span>
           </section>
 
           <section className="mk-admin-module-grid">
