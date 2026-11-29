@@ -71,7 +71,7 @@ export default async function AdminIdpPage({
                     </div>
                     <p>Dernière activité : {new Date(request.last_activity_at).toLocaleString("fr-FR")}</p>
                     <p>Conseiller actuel : {request.assigned_to ? staffById.get(request.assigned_to) ?? request.assigned_to : "Aucun conseiller affecté"}</p>
-                    <form action={assignIdpRequest} className="mk-idp-assign-form">
+                    {request.status !== "closed" && request.status !== "cancelled" && <form action={assignIdpRequest} className="mk-idp-assign-form">
                       <input type="hidden" name="requestId" value={request.id} />
                       <label><span>Attribuer à</span>
                         <select name="assignedTo" required defaultValue={request.assigned_to ?? ""}>
@@ -81,7 +81,7 @@ export default async function AdminIdpPage({
                       </label>
                       <label><span>Motif de l'affectation</span><input name="reason" required maxLength={1000} placeholder="Ex. : Compétences adaptées au domaine du projet" /></label>
                       <button type="submit">Enregistrer l'affectation</button>
-                    </form>
+                    </form>}
                     <Link href={`/staff/idp/${request.id}`}>Ouvrir le dossier et la conversation →</Link>
                   </article>
                 ))}
