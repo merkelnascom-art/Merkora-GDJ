@@ -71,6 +71,7 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Parcours Catalogue et configurateurs spécialisés.
 - [x] Workflow IDP — demande persistante, affectation, conversation client/notes internes, versions immuables et validation client implémentés dans la PR #81 ; TypeScript, tests et build CI réussis sur le HEAD cc7a43ae5feddd47e5e7f61ab744e056819ce5f1.
 - [ ] Vérifier la migration IDP dans un environnement Supabase isolé ; 202611290001_idp_human_guided_workflow.sql n'est pas appliquée à la base réelle.
+- [x] Ajouter le guide d'utilisation IDP pour le client, le conseiller et l'administrateur : docs/user-guide/guide-idp.md.
 
 ## Lot 4 — Commerce et finance
 
@@ -126,12 +127,13 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - Projet tvwkickjtqjqwoiidmxj : actif.
 - Historique des migrations appliquées : dernière version 20261115192400.
 - Les migrations PCTD 202611280001 et IDP 202611290001 ne sont pas appliquées.
-- La migration 202611270001_create_merkora_admin_identity.sql est préparée dans la PR #78 pour rendre l'installation reproductible ; elle n'est pas appliquée.
+- La migration 202611270001_create_merkora_admin_identity.sql et son test SQL sont présents dans la PR #78 ; CI TypeScript, tests, audit npm et build réussis sur son HEAD 9ad1efb794ea1d3fc5daf8b17d03593aff1e993f. Elle n'est pas appliquée à la base réelle.
 - La fonction public.is_merkora_admin() existe déjà dans la base réelle et compare l'e-mail JWT à l'identité administrateur canonique.
 - Aucune table, politique, fonction ou donnée de production n'a été modifiée pendant cette reprise.
 
 ### Vérifications et limites
 - CI IDP : TypeScript, tests unitaires, audit des dépendances et build réussis sur le commit cc7a43ae5feddd47e5e7f61ab744e056819ce5f1.
+- Le guide IDP et le registre des décisions ont été ajoutés/mis à jour sur le commit e907c891621f983839fc68b43712b29adc1c9d65 ; les workflows de cette mise à jour documentaire sont en cours.
 - Les tests SQL IDP restent à exécuter dans un environnement isolé ; le test statique ne remplace pas une vérification RLS multi-comptes.
 - Aucune pièce jointe, notification externe, SLA, création automatique de devis ou facturation IDP n'est activée.
 - Supabase Advisor signale la protection contre les mots de passe compromis désactivée ; plusieurs avertissements de performance/RLS sont également présents. Aucun réglage de sécurité n'a été changé.
