@@ -65,3 +65,16 @@ Cette validation porte sur le code et le build. Elle ne constitue pas une valida
 ## Limite de continuité
 
 Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub même si l'application mobile est fermée. Les modifications qui nécessitent une session ChatGPT et des actions d'outils ne sont pas garanties de continuer après fermeture de la conversation. Ce point de continuation doit donc être mis à jour à chaque lot vérifié.
+
+
+## Ajout recharge manuelle GDJ — 29 novembre 2026
+
+- Modèle métier pur ajouté : `src/lib/merkora-core/wallet-top-up.ts` et tests `wallet-top-up.test.ts`.
+- Le calcul de recharge suit le taux déjà retenu de 4 GDJ par FCFA et le minimum de 250 FCFA. Une référence opérateur ou une photo est exigée ; une demande reste `pending_review` et ne crédite jamais le portefeuille.
+- Formulaire client ajouté sur `/account/wallet` : Celtiis `0192023534`, MTN `0197731270`, choix du montant, conversion visible, référence ou reçu image privé (JPG/PNG/WebP, 5 Mo maximum), suivi des demandes.
+- API authentifiée ajoutée : `POST/GET /api/wallet/topups`. Le reçu est téléversé dans le bucket privé prévu ; l'API ne confirme aucun paiement externe.
+- File admin ajoutée : `/admin/wallet/recharges`. L'administrateur consulte la référence et le reçu via un lien signé temporaire, puis approuve ou refuse avec motif. L'approbation appelle la fonction de crédit GDJ et la mise à jour de la demande dans une même transaction Postgres ; les demandes déjà traitées ne peuvent pas être approuvées une seconde fois.
+- Ébauche SQL additive et politiques RLS/Storage/RPC : `docs/implementation/wallet-topups-schema.sql.draft`. Elle n'est volontairement pas appliquée au projet réel et doit être convertie en migration numérotée avec la Supabase CLI avant activation.
+- Aucun moyen de paiement automatique n'est connecté. Le paiement doit être vérifié manuellement sur l'opérateur ; la photo seule ne déclenche jamais le crédit.
+- Le premier contrôle TypeScript du composant historique a échoué à cause de séquences de retours à la ligne insérées littéralement ; corrigé dans le commit `7d17f5463fd517402cff21baa022aaece03d0735`. La CI de ce commit reste à vérifier.
+- Aucun changement de `main`, aucune migration appliquée, aucun déploiement ou paiement réel.
