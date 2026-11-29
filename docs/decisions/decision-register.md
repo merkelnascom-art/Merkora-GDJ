@@ -53,11 +53,13 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | WAL-005 | Ledger | Historique append-only, opérations idempotentes, pas de double débit/crédit, pas de solde négatif. | CONFIRMÉ | Correction par écriture compensatoire. |
 | WAL-006 | Réservation | Réserver les crédits pour les opérations longues, débiter au succès et libérer en cas d'échec. | CONFIRMÉ | Pas de débit si l'opération échoue. |
 | WAL-007 | Transfert | Minimum 10 GDJ ; le destinataire reçoit le montant annoncé ; frais payés en supplément par l'expéditeur. | CONFIRMÉ | Identité du destinataire montrée avant validation. |
-| WAL-008 | Frais transfert | 1,5 GDJ par tranche de 10 GDJ envoyés, et non 1,5 %. | CORRIGÉ | Vérifier l'arrondi exact par tests avant activation. |
+| WAL-008 | Frais transfert | Frais = plancher(montant envoyé / 10) × 1,5 GDJ ; une tranche complète de 10 GDJ ajoute 1,5 GDJ. | CONFIRMÉ | Exemples testés : 10–19 GDJ = 1,5 ; 20–29 GDJ = 3 ; 50–59 GDJ = 7,5. Ne pas arrondir chaque tranche commencée vers le haut. |
 | WAL-009 | Limite transfert | Aucune limite quotidienne a été indiquée. | CONFIRMÉ | Contrôles anti-fraude toujours requis. |
 | WAL-010 | Paiement mixte | Possibilité de combiner GDJ disponibles et paiement FCFA pour un devis. | CONFIRMÉ | Afficher la ventilation avant validation. |
 | WAL-011 | Parrainage | Deux montants contradictoires ont été retrouvés : 500 GDJ chacun et 1 000 GDJ chacun. | BLOQUÉ | Récompense indépendante de l'abonnement ; financée par MerKora, jamais prélevée sur le parrain. Le montant doit être confirmé avant activation. |
 | WAL-012 | Cumul parrainage/bienvenue | Cumul avec le bonus de bienvenue non confirmé. | À CONFIRMER | Ne pas supposer le cumul. |
+| WAL-013 | Précision du solde | Le solde doit accepter les demi-GDJ pour comptabiliser les frais de 1,5 GDJ. | CONFIRMÉ | Les transferts eux-mêmes restent en GDJ entiers jusqu'à validation de leur granularité. |
+| WAL-014 | Montant fractionnaire de transfert | L'envoi de 0,5 GDJ ou autre fraction n'est pas confirmé. | À CONFIRMER | Ne pas activer les transferts fractionnaires ; les frais peuvent néanmoins produire un solde en demi-GDJ. |
 
 ## Décisions consommation et fournisseurs
 
@@ -84,6 +86,13 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | PCTD-009 | Non-double-facturation | Le total projet et les allocations d'étapes ne sont pas additionnés automatiquement. | CONFIRMÉ | Un mode commercial par devis. |
 | PCTD-010 | Architecture | Tarif autonome gratuit dans le référentiel de prestations courant. | CONFIRMÉ | Les exemples antérieurs de 150 GDJ sont illustratifs, pas tarif officiel. |
 | PCTD-011 | Tarifs métier manquants | Les montants non retrouvés ne doivent pas être inventés. | CONFIRMÉ | Conserver comme non validés jusqu'à vérification. |
+| PCTD-012 | Modes commerciaux | Un devis choisit un seul mode : produit packagé, projet modulaire, prestation autonome ou coûts externes. | CONFIRMÉ | Ne jamais mélanger un prix global et des étapes facturées. |
+| PCTD-013 | Produit packagé | Un seul prix global facturable ; modules et étapes de production sont des allocations incluses. | CONFIRMÉ | Une seule ligne principale de produit. |
+| PCTD-014 | Projet modulaire | Les modules retenus sont détaillés et facturables ; les étapes de production restent internes. | CONFIRMÉ | Pas de ligne de total projet ajoutée aux modules. |
+| PCTD-015 | Prestation autonome | Une prestation supplémentaire vendue seule utilise son tarif autonome PCTD. | CONFIRMÉ | Ne pas la cumuler artificiellement avec un prix complet de projet. |
+| PCTD-016 | Coûts externes | Domaines, hébergement, licences et fournisseurs sont affichés séparément des prestations MerKora. | CONFIRMÉ | Les coûts externes ne sont pas débités comme consommation GDJ MerKora. |
+| PCTD-017 | Totaux | Séparer le sous-total des prestations MerKora, les coûts externes et le total client. | CONFIRMÉ | Total client = prestations MerKora + coûts externes ; aucune double addition des étapes. |
+| PCTD-018 | Conversion GDJ | Le sous-total des prestations MerKora est converti à 4 GDJ par FCFA/XOF ; les coûts externes restent séparés en FCFA. | CONFIRMÉ | Les coûts externes ne deviennent pas une consommation GDJ MerKora. |
 
 ## Décisions réalisation et exploitation
 
@@ -99,6 +108,37 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | DEL-008 | Domaine | .com/.net/.org/.bj : 15 000 FCFA/an, configuration incluse. | CONFIRMÉ | Domaines spécialisés au cas par cas. |
 | DEL-009 | Hébergement | Light 3 000/mois ou 30 000/an ; Pro 6 000/mois ou 60 000/an ; Avancé 12 000/mois ou 120 000/an. | CONFIRMÉ | Extras soumis à analyse et consentement. |
 | DEL-010 | Sauvegardes | Sauvegardes quotidiennes, stockage indépendant, rétention de référence de 30 jours pour les services hébergés. | CONFIRMÉ | Conditions spécifiques au contrat de livraison. |
+
+## Décisions techniques et sécurité
+
+| ID | Sujet | Décision courante | Statut | Notes |
+|---|---|---|---|---|
+| TECH-001 | Architecture | Monolithe modulaire Next.js/TypeScript au départ. | CONFIRMÉ | Pas de microservices prématurés. |
+| TECH-002 | Base | Réutiliser les tables financières existantes ; pas de sous-système parallèle. | CONFIRMÉ | PCTD s'adapte au modèle existant. |
+| TECH-003 | Supabase | RLS sur toutes les tables exposées et contrôle serveur complémentaire. | CONFIRMÉ | Vérifier les permissions réelles avant toute migration. |
+| TECH-004 | Secrets | Aucune clé service_role dans le navigateur. | CONFIRMÉ | Secrets uniquement côté serveur. |
+| TECH-005 | Migrations | Additives, revues, testées sur branche isolée avant production. | CONFIRMÉ | Aucune suppression/reset des données existantes. |
+| TECH-006 | Environnements | Local, preview/PR, production séparés. | CONFIRMÉ | Déploiement production uniquement après accord explicite. |
+| TECH-007 | Déploiement | Aucune fusion ou production automatique dans le cadre de cette autorisation. | CONFIRMÉ | Préviews seulement si gratuites et reliées au PR. |
+
+## Points bloquants à résoudre avant activation commerciale
+
+1. Montant du parrainage : 500 GDJ ou 1 000 GDJ pour chaque personne.
+2. Cumul éventuel du parrainage avec le bonus de bienvenue.
+3. Arrondi exact des frais de transfert de 1,5 GDJ par tranche de 10 GDJ.
+4. Bonus d'abonnement annuel et fréquence de son attribution.
+5. Limites précises des clients invités pour Découverte et Organisation.
+6. Politique finale de suppression/récupération de compte et délais.
+7. Les quinze familles complètes du catalogue PCTD et leurs tarifs manquants.
+8. Politique de migration technique payante.
+9. Assistance prioritaire Organisation.
+10. Règles de conservation et export des pièces jointes IDP.
+
+## Historique de cette version
+
+- 2026-11-29 : première consolidation structurée dans le dépôt depuis les décisions connues, les documents de travail et les enregistrements consultés.
+- 2026-11-29 : précision des quatre modes commerciaux PCTD et de la séparation des coûts externes (PCTD-012 à PCTD-017).
+- Toute nouvelle décision doit être ajoutée ci-dessous avec son identifiant et son statut, sans réécrire silencieusement l'historique.
 
 ## Décisions IDP — accompagnement humain
 
