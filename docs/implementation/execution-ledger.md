@@ -111,6 +111,19 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Revue de coûts et des fournisseurs.
 - [ ] Validation explicite de mise en production.
 
+## Lot 4A — Noyau métier GDJ (en cours)
+
+- [x] Définir un ledger append-only en demi-GDJ pour représenter exactement les frais de 1,5 GDJ.
+- [x] Calculer les soldes disponibles, réservés et dépensés.
+- [x] Contrôler les réservations, libérations, dépenses et restaurations.
+- [x] Calculer les frais de transfert par tranche complète de 10 GDJ selon les exemples conservés.
+- [x] Construire les deux écritures d'un transfert, avec montant exact au destinataire et frais en supplément pour l'expéditeur.
+- [x] Refuser les doublons d'opération, les soldes négatifs et les transferts insuffisamment provisionnés.
+- [x] Tests observés en échec avant implémentation, puis réussis après correction de la règle de tranche.
+- [ ] Ajouter l'origine des crédits et les catégories du portefeuille.
+- [ ] Concevoir la migration wallet après inspection complète des tables et politiques existantes.
+- [ ] Relier les actions et l'interface client après validation des politiques et du schéma.
+
 ## Dernier point de reprise
 
 La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
