@@ -1,4 +1,4 @@
-import type { QuoteComplexity, QuoteTariffRule } from "./quote-engine";
+import { buildAutomaticQuote, type AutomaticQuote, type AutomaticQuoteInput, type QuoteComplexity, type QuoteScopeItem, type QuoteTariffRule } from "./quote-engine";
 
 export type TariffBillingMode = "fixed" | "variable" | "included" | "manual_review";
 export type TariffRuleStatus = "draft" | "active" | "archived";
@@ -24,6 +24,7 @@ export interface TariffRuleCandidate {
 }
 
 export type TariffResolution =
+  | { status: "not_required"; reason: string }
   | { status: "resolved"; rule: ManagedTariffRule }
   | { status: "invalid_date"; reason: string }
   | { status: "missing"; reason: string }
@@ -142,6 +143,64 @@ export function toQuoteTariffRule(rule: ManagedTariffRule): QuoteTariffRule {
     unitPriceXof: rule.unitPriceXof,
     complexityMultipliers: rule.complexityMultipliers,
   };
+}
+
+
+export interface RegistryQuoteInput extends Omit<AutomaticQuoteInput, "tariffRules"> {
+  onDate: string;
+  tariffRules: readonly ManagedTariffRule[];
+}
+
+export interface RegistryQuoteEvaluation {
+  quote: AutomaticQuote;
+  resolutions: Readonly<Record<string, TariffResolution>>;
+}
+
+/**
+ * Resolves every billable scope item against the managed tariff registry,
+ * then passes only explicitly resolved rules to the deterministic quote engine.
+ * Missing, ambiguous or invalid-date resolutions remain provisional; no price is invented.
+ */
+export function evaluateQuoteWithRegistry(input: RegistryQuoteInput): RegistryQuoteEvaluation {
+  const selectedRules = new Map<string, ManagedTariffRule>();
+  const resolutions: Record<string, TariffResolution> = {};
+
+  const items: QuoteScopeItem[] = input.items.map((item) => {
+    if (item.billingTreatment === "included") {
+      resolutions[item.id] = {
+        status: "not_required",
+        reason: "Cette capacité est déjà incluse dans le périmètre retenu.",
+      };
+      return item;
+    }
+
+    const resolution = resolveTariffRule({
+      domainId: item.domainId,
+      moduleId: item.moduleId,
+      capabilityId: item.capabilityId,
+      tariffRuleId: item.tariffRuleId,
+    }, input.tariffRules, input.onDate);
+    resolutions[item.id] = resolution;
+
+    if (resolution.status === "resolved") {
+      selectedRules.set(resolution.rule.id, resolution.rule);
+      return { ...item, tariffRuleId: resolution.rule.id };
+    }
+
+    return { ...item, billingTreatment: "manual_review", tariffRuleId: undefined };
+  });
+
+  const quote = buildAutomaticQuote({
+    quoteId: input.quoteId,
+    journey: input.journey,
+    commercialMode: input.commercialMode,
+    tariffVersion: input.tariffVersion,
+    items,
+    tariffRules: [...selectedRules.values()].map(toQuoteTariffRule),
+    createdAt: input.createdAt,
+  });
+
+  return { quote, resolutions };
 }
 
 /** Keeps tariff administration terminology separate from quote-engine billing semantics. */
