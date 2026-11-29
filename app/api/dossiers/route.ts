@@ -50,13 +50,19 @@ export async function PATCH(request: NextRequest) {
   let body: DossierInput & { expectedVersion?: unknown };
   try { body = await request.json() as DossierInput & { expectedVersion?: unknown }; }
   catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
-  if (typeof body.id !== "string" || !body.id || typeof body.title !== "string" || !("payload" in body) || typeof body.expectedVersion !== "number" || !Number.isInteger(body.expectedVersion)) {
-    return NextResponse.json({ error: "Dossier id, title, payload and expectedVersion are required." }, { status: 400 });
+  if (
+    typeof body.id !== "string" || !body.id.trim() ||
+    typeof body.title !== "string" || !body.title.trim() ||
+    !("payload" in body) ||
+    typeof body.expectedVersion !== "number" || !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 1 ||
+    typeof body.version !== "number" || !Number.isSafeInteger(body.version) || body.version <= body.expectedVersion
+  ) {
+    return NextResponse.json({ error: "Dossier id, title, payload, expectedVersion and a newer local version are required." }, { status: 400 });
   }
   const { data, error } = await auth.supabase.from("user_project_dossiers").update({
     title: body.title.slice(0, 160),
     payload: body.payload,
-    version: body.expectedVersion + 1,
+    version: body.version,
     updated_at: new Date().toISOString(),
   }).eq("id", body.id).eq("user_id", auth.user.id).eq("version", body.expectedVersion)
     .select("id,title,payload,version,updated_at").maybeSingle();
