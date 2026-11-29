@@ -187,7 +187,7 @@ export function ClientGdjInvoicesPanel() {
                   <div style={{ display: "grid", gap: 6, marginTop: 7 }}>
                     {invoice.payment.lines.map(line => <div key={line.line_index} style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "#d7eadf", fontSize: 11 }}>
                       <span>{line.line_index}. {line.label}</span>
-                      <strong style={{ whiteSpace: "nowrap" }}>{formatGdj(Number(line.amount_gdj))}</strong>
+                      <strong style={{ whiteSpace: "nowrap" }}>{formatXof(Number(line.amount_xof))} · {formatGdj(Number(line.amount_gdj))}</strong>
                     </div>)}
                   </div>
                 </div>}
