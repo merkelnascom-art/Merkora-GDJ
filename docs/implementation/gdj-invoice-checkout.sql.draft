@@ -175,7 +175,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user_id uuid := auth.uid();
   v_version public.client_quote_versions%rowtype;
@@ -185,6 +185,7 @@ declare
   v_total_xof bigint;
   v_total_gdj bigint;
   v_invoice_number text;
+  v_decision_exists boolean := false;
 begin
   if v_user_id is null then
     raise exception 'Authentification requise.' using errcode = '42501';
@@ -214,7 +215,8 @@ begin
   from public.client_quote_decisions
   where quote_version_id = v_version.id and client_user_id = v_user_id
   limit 1;
-  if found and v_decision.decision <> 'accepted' then
+  v_decision_exists := found;
+  if v_decision_exists and v_decision.decision <> 'accepted' then
     raise exception 'Une réponse existe déjà pour cette version. Attendez une nouvelle version du devis.';
   end if;
 
@@ -239,7 +241,7 @@ begin
     raise exception 'Le total FCFA/GDJ du snapshot PCTD est incohérent.';
   end if;
 
-  if not found then
+  if not v_decision_exists then
     insert into public.client_quote_decisions (
       quote_version_id, client_user_id, decision, message
     ) values (
@@ -269,7 +271,7 @@ begin
     'payment_status', 'unpaid'
   );
 end;
-$;
+$$;
 
 revoke all on function public.pctd_accept_quote_and_create_invoice(uuid, text) from public, anon;
 grant execute on function public.pctd_accept_quote_and_create_invoice(uuid, text) to authenticated;
