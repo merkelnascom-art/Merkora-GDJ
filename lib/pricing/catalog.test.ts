@@ -5,7 +5,7 @@ import {
   NEW_ACCOUNT_BONUS_GDJ,
   REFERRAL_BONUS_GDJ,
   SUBSCRIPTION_INVITEE_LIMITS,
-  SUBSCRIPTION_PLANS,
+  SUBSCRIPTION_PLANS,\n  getTariff,
   gdjToXof,
   quoteBasket,
   quoteTariff,
@@ -26,6 +26,20 @@ describe("MerKora master tariff catalog", () => {
     expect(SUBSCRIPTION_INVITEE_LIMITS).toEqual({ essentiel: 3, createur: 5 });
     expect(SUBSCRIPTION_PLANS.essentiel).toEqual({ priceXof: 2500, priceGdj: 10000, invitedActiveLimit: 3 });
     expect(SUBSCRIPTION_PLANS.createur).toEqual({ priceXof: 7500, priceGdj: 30000, invitedActiveLimit: 5 });
+    expect(SUBSCRIPTION_PLANS.organisation).toMatchObject({
+      priceXof: 20000, yearlyPriceXof: 200000, monthlyGdj: 80000,
+      initialBonusGdj: 40000, renewalBonusGdj: 60000,
+      activeProjects: 10, prototypesPerProject: 5, invitedActiveLimit: null,
+      graceDays: 20,
+    });
+  });
+
+  it("includes affordable hosting, domain, backup and maintenance tariffs", () => {
+    expect(getTariff("INF-001")?.billingUnit).toBe("year");
+    expect(getTariff("INF-003")?.tiers.essential.merkoraXof).toBeLessThanOrEqual(2500);
+    expect(getTariff("INF-008")?.billingUnit).toBe("month");
+    expect(getTariff("INF-009")).toBeDefined();
+    expect(getTariff("INF-012")).toBeDefined();
   });
 
   it("returns a quote in GDJ while preserving the origin status", () => {
