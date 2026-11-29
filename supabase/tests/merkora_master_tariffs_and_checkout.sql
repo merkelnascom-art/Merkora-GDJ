@@ -82,6 +82,21 @@ begin
     raise exception 'Organization subscription lifecycle schema is incomplete.';
   end if;
 
+  if to_regclass('public.client_subscriptions') is null
+    or to_regclass('public.client_subscription_events') is null
+    or not has_function_privilege('authenticated', 'public.gdj_purchase_subscription(text,text,uuid,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.gdj_renew_subscription(uuid)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.gdj_purchase_subscription(text,text,uuid,text)', 'EXECUTE') then
+    raise exception 'Client subscription purchase/renewal RPCs or access policies are incomplete.';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'gdj_create_default_subscription_on_wallet' and not tgisinternal
+  ) then
+    raise exception 'The default Découverte subscription is not created with the wallet.';
+  end if;
+
   raise notice 'MerKora GDJ master tariff, Organization subscription and line-level checkout smoke test passed.';
 end;
 $$;
