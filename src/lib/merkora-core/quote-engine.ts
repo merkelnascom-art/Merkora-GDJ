@@ -1,6 +1,8 @@
 import type { CustomerJourney } from "./journey-boundaries";
 
 export type QuoteComplexity = "simple" | "standard" | "complex" | "very_complex";
+export type QuoteCommercialMode = "packaged_product" | "custom_modular" | "standalone_service" | "external_costs";
+export type QuoteCommercialRole = "package" | "module" | "stage" | "standalone_service" | "external_cost";
 export type QuoteBillingTreatment = "included" | "billable" | "manual_review";
 export type QuoteLineStatus = "included" | "priced" | "requires_review";
 
@@ -21,6 +23,7 @@ export interface QuoteScopeItem {
   domainId: string;
   moduleId?: string;
   billingTreatment: QuoteBillingTreatment;
+  commercialRole: QuoteCommercialRole;
   tariffRuleId?: string;
   quantity?: number;
   complexity?: QuoteComplexity;
@@ -29,6 +32,7 @@ export interface QuoteScopeItem {
 export interface AutomaticQuoteInput {
   quoteId: string;
   journey: CustomerJourney;
+  commercialMode: QuoteCommercialMode;
   tariffVersion: string;
   items: readonly QuoteScopeItem[];
   tariffRules: readonly QuoteTariffRule[];
@@ -44,7 +48,10 @@ export type QuoteReviewCode =
   | "invalid_quantity"
   | "missing_complexity_multiplier"
   | "duplicate_scope_item"
-  | "amount_overflow";
+  | "amount_overflow"
+  | "commercial_mode_conflict"
+  | "missing_primary_line"
+  | "multiple_primary_lines";
 
 export interface QuoteReviewReason {
   itemId: string;
@@ -57,6 +64,7 @@ export interface AutomaticQuoteLine {
   label: string;
   domainId: string;
   moduleId?: string;
+  commercialRole: QuoteCommercialRole;
   quantity: number;
   unitPriceXof: number;
   multiplier: number;
@@ -69,11 +77,16 @@ export interface AutomaticQuoteLine {
 export interface AutomaticQuote {
   quoteId: string;
   journey: CustomerJourney;
+  commercialMode: QuoteCommercialMode;
   currency: "XOF";
   tariffVersion: string;
   status: "ready" | "provisional";
   customerCanAccept: boolean;
+  /** MerKora service subtotal; external provider costs are excluded. */
   totalXof: number;
+  externalCostsXof: number;
+  /** Customer-facing XOF total including separately itemized external costs. */
+  customerTotalXof: number;
   lines: AutomaticQuoteLine[];
   reviewReasons: QuoteReviewReason[];
   createdAt: string;
@@ -101,6 +114,44 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
   const seenItemIds = new Set<string>();
   const seenBillingKeys = new Set<string>();
   let totalXof = 0;
+  let externalCostsXof = 0;
+
+  const primaryRoleByMode: Record<QuoteCommercialMode, QuoteCommercialRole> = {
+    packaged_product: "package",
+    custom_modular: "module",
+    standalone_service: "standalone_service",
+    external_costs: "external_cost",
+  };
+  const allowedRolesByMode: Record<QuoteCommercialMode, readonly QuoteCommercialRole[]> = {
+    packaged_product: ["package", "module", "stage", "external_cost"],
+    custom_modular: ["module", "stage", "external_cost"],
+    standalone_service: ["standalone_service", "external_cost"],
+    external_costs: ["external_cost"],
+  };
+  const billableRolesByMode: Record<QuoteCommercialMode, readonly QuoteCommercialRole[]> = {
+    packaged_product: ["package", "external_cost"],
+    custom_modular: ["module", "external_cost"],
+    standalone_service: ["standalone_service", "external_cost"],
+    external_costs: ["external_cost"],
+  };
+  const primaryRole = primaryRoleByMode[input.commercialMode];
+  const primaryItems = input.items.filter((item) =>
+    item.commercialRole === primaryRole && item.billingTreatment === "billable"
+  );
+  if (primaryItems.length === 0) {
+    reviewReasons.push({
+      itemId: "__quote__",
+      code: "missing_primary_line",
+      message: "Le mode commercial choisi exige au moins une ligne principale facturable.",
+    });
+  }
+  if (input.commercialMode === "packaged_product" && primaryItems.length > 1) {
+    reviewReasons.push({
+      itemId: "__quote__",
+      code: "multiple_primary_lines",
+      message: "Un produit packagé doit porter un seul prix global. Les étapes et modules restent inclus.",
+    });
+  }
 
   for (const item of input.items) {
     if (seenItemIds.has(item.id)) {
@@ -109,6 +160,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         itemId: item.id,
         label: item.label,
         domainId: item.domainId,
+        commercialRole: item.commercialRole,
         moduleId: item.moduleId,
         quantity: 0,
         unitPriceXof: 0,
@@ -121,7 +173,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
     }
     seenItemIds.add(item.id);
 
-    const billingKey = item.billingKey ?? item.id;
+    const billingKey = `${item.commercialRole}:${item.billingKey ?? item.id}`;
     if (seenBillingKeys.has(billingKey)) {
       lines.push({
         itemId: item.id,
@@ -138,6 +190,35 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       continue;
     }
     seenBillingKeys.add(billingKey);
+
+    const allowedRoles = allowedRolesByMode[input.commercialMode];
+    const billableRoles = billableRolesByMode[input.commercialMode];
+    if (
+      !allowedRoles ||
+      !allowedRoles.includes(item.commercialRole) ||
+      (item.billingTreatment === "billable" && !billableRoles.includes(item.commercialRole))
+    ) {
+      reviewReasons.push(review(
+        item,
+        "commercial_mode_conflict",
+        "Cette ligne ne correspond pas au mode commercial choisi. Un prix global, des étapes et des modules ne peuvent pas être cumulés."
+      ));
+      lines.push({
+        itemId: item.id,
+        label: item.label,
+        domainId: item.domainId,
+        moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
+        quantity: item.quantity ?? 1,
+        unitPriceXof: 0,
+        multiplier: 1,
+        amountXof: 0,
+        status: "requires_review",
+        reason: "Mode commercial incompatible.",
+        tariffRuleId: item.tariffRuleId,
+      });
+      continue;
+    }
 
     if (item.billingTreatment === "included") {
       lines.push({
@@ -239,7 +320,14 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
     }
 
     const amountXof = Math.round(rule.unitPriceXof * quantity * multiplier);
-    if (!Number.isSafeInteger(amountXof) || amountXof < 0 || !Number.isSafeInteger(totalXof + amountXof)) {
+    const nextTotalXof = item.commercialRole === "external_cost" ? totalXof : totalXof + amountXof;
+    const nextExternalCostsXof = item.commercialRole === "external_cost" ? externalCostsXof + amountXof : externalCostsXof;
+    if (
+      !Number.isSafeInteger(amountXof) || amountXof < 0 ||
+      !Number.isSafeInteger(nextTotalXof) ||
+      !Number.isSafeInteger(nextExternalCostsXof) ||
+      !Number.isSafeInteger(nextTotalXof + nextExternalCostsXof)
+    ) {
       reviewReasons.push(review(item, "amount_overflow", "Le montant calculé dépasse les limites de calcul autorisées."));
       lines.push({
         itemId: item.id, label: item.label, domainId: item.domainId, moduleId: item.moduleId,
@@ -249,12 +337,14 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       continue;
     }
 
-    totalXof += amountXof;
+    totalXof = nextTotalXof;
+    externalCostsXof = nextExternalCostsXof;
     lines.push({
       itemId: item.id,
       label: item.label,
       domainId: item.domainId,
       moduleId: item.moduleId,
+      commercialRole: item.commercialRole,
       quantity,
       unitPriceXof: rule.unitPriceXof,
       multiplier,
@@ -268,11 +358,14 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
   return {
     quoteId: input.quoteId,
     journey: input.journey,
+    commercialMode: input.commercialMode,
     currency: "XOF",
     tariffVersion: input.tariffVersion,
     status: ready ? "ready" : "provisional",
     customerCanAccept: ready,
     totalXof,
+    externalCostsXof,
+    customerTotalXof: totalXof + externalCostsXof,
     lines,
     reviewReasons,
     createdAt: input.createdAt ?? new Date().toISOString(),
