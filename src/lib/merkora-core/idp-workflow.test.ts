@@ -54,6 +54,7 @@ describe("IDP access and workflow rules", () => {
   it("allows assigned staff to progress a request but not approve it for the client", () => {
     expect(canTransitionIdpStatus(assignedDesigner, request, "assigned", "in_progress")).toBe(true);
     expect(canTransitionIdpStatus(assignedDesigner, request, "in_progress", "ready_for_validation")).toBe(false);
+    expect(canTransitionIdpStatus(admin, request, "in_progress", "ready_for_validation")).toBe(false);
     expect(canTransitionIdpStatus(assignedDesigner, request, "ready_for_validation", "validated")).toBe(false);
     expect(canTransitionIdpStatus(otherDesigner, request, "assigned", "in_progress")).toBe(false);
   });
