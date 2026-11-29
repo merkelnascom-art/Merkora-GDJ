@@ -94,10 +94,20 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
   - `202611290007_gdj_wallet_operations.sql` : débit direct idempotent, réservation, règlement d'une réservation, libération en cas d'échec/annulation et restauration compensatoire réservée à l'administration/backend.
   - `202611290008_gdj_wallet_topups.sql` : demandes de recharge Celtiis/MTN, preuve privée, file d'administration et validation atomique du crédit après contrôle humain.
 - Smoke tests SQL en lecture seule ajoutés : `supabase/tests/gdj_wallet_operations.sql` et `supabase/tests/gdj_wallet_topups.sql`.
-- La soumission de recharge utilise désormais une clé idempotente produite par le formulaire. Après une réponse réseau incertaine, le formulaire conserve la même clé et verrouille les données de la tentative ; le serveur retrouve la demande existante au lieu d'en créer une seconde.
+- La soumission de recharge utilise une clé idempotente produite par le formulaire. Après une réponse réseau incertaine, le formulaire actif conserve la même clé et verrouille les données de la tentative ; le serveur retrouve la demande existante au lieu d'en créer une seconde. Cette conservation est limitée à la session du formulaire et n'est pas encore une reprise garantie après fermeture/rechargement de la page.
 - Les reçus utilisent un chemin privé stable par tentative. Une relance réutilise le même fichier ; un échec réseau ne supprime plus une preuve qui pourrait déjà être liée à une demande créée.
 - Le document SQL de conception a été marqué comme remplacé par la migration numérotée 008.
 - Les migrations restent non appliquées au projet Supabase connecté. Les smoke tests SQL n'ont pas été exécutés faute d'un environnement Supabase local/jetable disponible et autorisé. Aucune branche Supabase payante n'a été créée.
 - La confirmation du prix et le débit automatique doivent encore être raccordés à chaque action payante PCTD/DRT. Les primitives transactionnelles du portefeuille sont prêtes, mais elles ne doivent pas être présentées comme un parcours de facturation déjà activé.
 - CI du commit précédent au présent ajout : à recontrôler sur le dernier SHA après le dernier commit de documentation.
 - Aucune fusion, aucun déploiement, aucune modification de `main`, aucune modification de données Supabase réelles.
+
+
+### Vérification finale du lot GDJ
+- Commit de tête contrôlé : `f897210862c6c7b6359da251d4de029bcd6e05fa`.
+- **Verify MerKora** run `46286362020` : succès.
+- **Quality checks** run `46286361995` : succès, incluant audit dépendances, TypeScript, tests unitaires et build de production.
+- Les tests SQL smoke `gdj_wallet_operations.sql` et `gdj_wallet_topups.sql` sont présents mais n'ont pas été exécutés : le dépôt ne contient pas de configuration locale Supabase et aucun environnement local/jetable n'a été démarré.
+- Les migrations 007 et 008 sont des scripts préparés dans le dépôt ; elles doivent encore être recréées/validées dans un espace local avec la Supabase CLI, puis appliquées et testées uniquement sur un environnement isolé autorisé. Elles ne sont pas activées sur le projet réel.
+- Les recharges manuelles sont donc prêtes côté interface/API et schéma proposé, mais ne peuvent pas créditer un vrai portefeuille tant que la migration n'a pas été validée et appliquée.
+- Les opérations de débit/réservation/libération/restauration sont codées au niveau RPC, mais aucune prestation payante n'est encore branchée sur une grille de prix serveur et une confirmation client de bout en bout.
