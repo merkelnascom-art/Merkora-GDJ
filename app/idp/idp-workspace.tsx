@@ -65,6 +65,45 @@ export default function IdpWorkspace() {
     }));
   }
 
+  async function submitRequest() {
+    if (!payload.projectName.trim() || !payload.activity.trim() || !payload.difficulty.trim()) {
+      setStatus("Précise au minimum le nom du projet, ton activité et la difficulté rencontrée.");
+      return;
+    }
+    const storage = browserDossierStorage();
+    if (!storage) {
+      setStatus("Le stockage local est indisponible. La demande n'a pas été transmise.");
+      return;
+    }
+    setBusy(true);
+    setStatus("Sauvegarde du dossier puis transmission sécurisée à l'équipe…");
+    try {
+      await persistDossierAndSync(storage, {
+        id: dossierId,
+        title: payload.projectName.trim(),
+        journey: "idp",
+        payload: { ...payload, stage: "draft" },
+        version: 1,
+        updatedAt: new Date().toISOString(),
+      });
+      const response = await fetch("/api/idp/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dossierId, ...payload }),
+      });
+      const result = await response.json().catch(() => null) as { request?: { id?: string }; error?: string } | null;
+      if (!response.ok) {
+        setStatus(result?.error ?? "La demande n'a pas été transmise. Ton dossier reste enregistré localement.");
+      } else {
+        setStatus(`Demande transmise à l'équipe MerKora. Référence : ${result?.request?.id ?? "confirmée"}.`);
+      }
+    } catch {
+      setStatus("La transmission a échoué. Ton brouillon local reste disponible ; tu pourras réessayer.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function save() {
     if (!payload.projectName.trim() || !payload.activity.trim() || !payload.difficulty.trim()) {
       setStatus("Précise au minimum le nom du projet, ton activité et la difficulté rencontrée.");
@@ -150,10 +189,15 @@ export default function IdpWorkspace() {
         <section className="mk2-space-empty" style={{ textAlign: "left", marginTop: 16 }}>
           <h2>3. Enregistre ton dossier</h2>
           <p>La sauvegarde locale est prioritaire. Si tu es connecté et que le cloud est disponible, une copie sera synchronisée sur ton compte.</p>
-          <p><strong>À ce stade, il s'agit d'un brouillon personnel :</strong> il n'est pas encore transmis à un conseiller, aucune personne n'est affectée et aucun devis n'est créé.</p>
-          <button type="button" onClick={save} disabled={busy} style={{ border: 0, borderRadius: 10, padding: "13px 18px", background: "#176b58", color: "#fff", fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? .7 : 1 }}>
-            {busy ? "Enregistrement…" : "Enregistrer mon dossier IDP"}
-          </button>
+          <p><strong>L'enregistrement conserve un brouillon personnel. Le bouton de transmission envoie séparément une demande à l'équipe, si ton compte et le service sont disponibles. Aucun conseiller n'est affecté automatiquement et aucun devis n'est créé.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            <button type="button" onClick={save} disabled={busy} style={{ border: "1px solid #176b58", borderRadius: 10, padding: "13px 18px", background: "#fff", color: "#176b58", fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? .7 : 1 }}>
+              Enregistrer mon brouillon
+            </button>
+            <button type="button" onClick={submitRequest} disabled={busy} style={{ border: 0, borderRadius: 10, padding: "13px 18px", background: "#176b58", color: "#fff", fontWeight: 700, cursor: busy ? "wait" : "pointer", opacity: busy ? .7 : 1 }}>
+              {busy ? "Transmission…" : "Transmettre ma demande à MerKora"}
+            </button>
+          </div>
           <p role="status" aria-live="polite" style={{ marginTop: 14, color: "#42645d", fontSize: 13 }}>{status}</p>
           {restored && <p style={{ color: "#53736c", fontSize: 12 }}>Un brouillon précédent a été restauré.</p>}
         </section>
