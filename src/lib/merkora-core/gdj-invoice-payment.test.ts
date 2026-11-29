@@ -36,7 +36,7 @@ describe("GDJ invoice payment", () => {
     });
   });
 
-  it("rounds a non-multiple-of-four shortfall up to the next FCFA recharge unit", () => {
+  it("enforces the 250 FCFA minimum when the remaining shortfall is small", () => {
     const result = evaluateGdjInvoicePayment({
       invoiceTotalXof: 50000,
       availableGdj: 199999,
@@ -46,8 +46,8 @@ describe("GDJ invoice payment", () => {
     expect(result).toMatchObject({
       status: "insufficient_balance",
       shortfallGdj: 1,
-      topUpXof: 1,
-      surplusAfterTopUpGdj: 3,
+      topUpXof: 250,
+      surplusAfterTopUpGdj: 999,
     });
   });
 
@@ -86,8 +86,8 @@ describe("GDJ invoice payment", () => {
       status: "insufficient_balance",
       invoiceTotalGdj: 4,
       shortfallGdj: 3.5,
-      topUpXof: 1,
-      surplusAfterTopUpGdj: 0.5,
+      topUpXof: 250,
+      surplusAfterTopUpGdj: 996.5,
     });
   });
 
