@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAutomaticQuote, type QuoteScopeItem, type QuoteTariffRule } from "./quote-engine";
+import { buildAutomaticQuote, xofToGdj, type QuoteScopeItem, type QuoteTariffRule } from "./quote-engine";
 
 const rule: QuoteTariffRule = {
   id: "module-learners",
@@ -41,6 +41,7 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.status).toBe("ready");
     expect(quote.customerCanAccept).toBe(true);
     expect(quote.totalXof).toBe(20000);
+    expect(quote.totalGdj).toBe(80000);
     expect(quote.lines[0]).toMatchObject({ amountXof: 20000, status: "priced" });
   });
 
@@ -155,6 +156,7 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.status).toBe("provisional");
     expect(quote.totalXof).toBe(50000);
     expect(quote.customerTotalXof).toBe(50000);
+    expect(quote.totalGdj).toBe(200000);
     expect(quote.lines[1]).toMatchObject({ amountXof: 0, status: "requires_review" });
     expect(quote.reviewReasons).toEqual([
       expect.objectContaining({ itemId: "design", code: "commercial_mode_conflict" }),
@@ -200,7 +202,8 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.totalXof).toBe(50000);
     expect(quote.externalCostsXof).toBe(15000);
     expect(quote.customerTotalXof).toBe(65000);
-    expect(quote.lines[1]).toMatchObject({ status: "priced", amountXof: 15000, commercialRole: "external_cost" });
+    expect(quote.totalGdj).toBe(200000);
+    expect(quote.lines[1]).toMatchObject({ status: "priced", amountXof: 15000, amountGdj: 0, commercialRole: "external_cost" });
   });
 
   it("requires one billable package line in packaged-product mode", () => {
@@ -276,5 +279,13 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.reviewReasons).toEqual([
       expect.objectContaining({ itemId: "__quote__", code: "multiple_primary_lines" }),
     ]);
+  });
+
+  it("converts FCFA/XOF to GDJ using the approved four-to-one ratio", () => {
+    expect(xofToGdj(250)).toBe(1000);
+    expect(xofToGdj(1)).toBe(4);
+    expect(xofToGdj(0)).toBe(0);
+    expect(() => xofToGdj(-1)).toThrow();
+    expect(() => xofToGdj(1.5)).toThrow();
   });
 });
