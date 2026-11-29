@@ -43,12 +43,25 @@ begin
     raise exception 'GDJ transfer RPC grants are incorrect.';
   end if;
 
+  if not has_function_privilege('authenticated', 'public.gdj_lookup_wallet_recipient(text)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.gdj_lookup_wallet_recipient(text)', 'EXECUTE') then
+    raise exception 'GDJ recipient lookup RPC grants are incorrect.';
+  end if;
+
   select p.prosecdef into v_definer
   from pg_proc p
   where p.oid = 'public.gdj_transfer_gdj(text,bigint,text)'::regprocedure;
 
   if v_definer is distinct from true then
     raise exception 'GDJ transfer RPC must use SECURITY DEFINER with explicit authorization.';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'on_auth_user_created_gdj_wallet'
+      and not tgisinternal
+  ) then
+    raise exception 'Automatic wallet account creation trigger is missing.';
   end if;
 
   if not exists (
@@ -83,6 +96,16 @@ begin
       and pg_get_constraintdef(oid) ilike '%(idempotency_key)%'
   ) then
     raise exception 'Wallet transfer idempotency constraint is missing.';
+  end if;
+
+  if not exists (
+    select 1 from pg_attribute
+    where attrelid = 'public.gdj_wallet_accounts'::regclass
+      and attname = 'wallet_number'
+      and attnotnull
+      and not attisdropped
+  ) then
+    raise exception 'Every wallet account must have a unique public wallet number.';
   end if;
 
   raise notice 'GDJ wallet schema/security smoke test passed.';
