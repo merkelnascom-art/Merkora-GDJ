@@ -35,7 +35,7 @@ export default async function AdminOrganizationsPage() {
           {[
             ["Prix mensuel", money(plan.priceXof.monthly) + " FCFA"],
             ["Prix annuel", money(plan.priceXof.yearly) + " FCFA"],
-            ["Crédit GDJ mensuel", money(plan.gdjEquivalentMonthly) + " GDJ"],
+            ["Prix mensuel équivalent en GDJ", money(plan.gdjEquivalentMonthly) + " GDJ"],
             ["Bonus initial", money(plan.initialBonusGdj) + " GDJ"],
             ["Bonus renouvellement", money(plan.renewalBaseGdj + plan.renewalLoyaltyGdj) + " GDJ"],
             ["Délai de grâce", plan.organizationGraceDays + " jours"],
