@@ -91,6 +91,16 @@ describe("GDJ invoice checkout SQL contract", () => {
     expect(payment).toContain("'status', 'insufficient_balance'");
   });
 
+  it("debits each accepted priced prestation separately and blocks supplier pass-through", () => {
+    const payment = functionBody("gdj_pay_client_invoice");
+    expect(payment).toContain("gdj_invoice_payment_lines");
+    expect(payment).toContain("client_invoice_line_payment");
+    expect(payment).toContain("v_line_total_xof <> v_total_xof");
+    expect(payment).toContain("v_line_total_gdj <> v_total_gdj");
+    expect(payment).toContain("externalCostsXof");
+    expect(payment).toContain("lines_paid");
+  });
+
   it("saves quote drafts atomically and publishes a new immutable version", () => {
     const save = functionBody("pctd_save_quote_draft");
     const publish = functionBody("pctd_publish_quote_draft");
