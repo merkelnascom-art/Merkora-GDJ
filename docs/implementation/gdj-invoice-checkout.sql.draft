@@ -1,0 +1,328 @@
+-- DESIGN DRAFT ONLY — do not apply directly.
+-- Convert this into a numbered migration with `supabase migration new`
+-- after the SQL contract and existing invoice schema have been reviewed.
+-- No live Supabase project or paid development branch was modified.
+
+-- 1) Existing FCFA invoices remain on their historical payment path.
+-- Only invoices created by the new accepted-PCTD-quote RPC are GDJ-payable.
+alter table public.client_invoices
+  add column if not exists gdj_payment_enabled boolean not null default false,
+  add column if not exists payment_status text not null default 'unpaid',
+  add column if not exists paid_at timestamptz;
+
+alter table public.client_invoices
+  drop constraint if exists client_invoices_payment_status_check;
+alter table public.client_invoices
+  add constraint client_invoices_payment_status_check
+  check (payment_status in ('unpaid', 'paid', 'void'));
+
+create sequence if not exists public.gdj_invoice_number_seq;
+
+create table if not exists public.gdj_invoice_payments (
+  id uuid primary key default gen_random_uuid(),
+  invoice_id uuid not null unique references public.client_invoices(id) on delete restrict,
+  client_user_id uuid not null references auth.users(id) on delete restrict,
+  wallet_account_id uuid not null references public.gdj_wallet_accounts(id) on delete restrict,
+  ledger_entry_id uuid not null unique references public.gdj_wallet_ledger(id) on delete restrict,
+  operation_id uuid not null unique,
+  payment_reference text not null unique
+    check (char_length(payment_reference) between 8 and 80),
+  amount_xof bigint not null check (amount_xof > 0),
+  amount_gdj bigint not null check (amount_gdj = amount_xof * 4),
+  status text not null default 'paid' check (status = 'paid'),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists gdj_invoice_payments_client_created_idx
+  on public.gdj_invoice_payments (client_user_id, created_at desc);
+
+alter table public.gdj_invoice_payments enable row level security;
+revoke all on public.gdj_invoice_payments from anon, authenticated;
+grant select on public.gdj_invoice_payments to authenticated;
+grant all on public.gdj_invoice_payments to service_role;
+
+drop policy if exists gdj_invoice_payments_select_own on public.gdj_invoice_payments;
+create policy gdj_invoice_payments_select_own
+on public.gdj_invoice_payments for select to authenticated
+using (client_user_id = (select auth.uid()) or public.is_merkora_admin());
+
+-- Durable outbox: payment confirmation and factory handoff are separate facts.
+-- A worker may claim this row only after checking the exact approved plan,
+-- scope digest, client consent, project ownership and execution authorization.
+create table if not exists public.gdj_factory_handoff_outbox (
+  id uuid primary key default gen_random_uuid(),
+  invoice_payment_id uuid not null unique
+    references public.gdj_invoice_payments(id) on delete restrict,
+  invoice_id uuid not null references public.client_invoices(id) on delete restrict,
+  client_user_id uuid not null references auth.users(id) on delete restrict,
+  status text not null default 'pending'
+    check (status in ('pending', 'queued', 'awaiting_prerequisites', 'failed', 'completed')),
+  attempts integer not null default 0 check (attempts >= 0),
+  last_error text check (last_error is null or char_length(last_error) <= 1000),
+  factory_job_id uuid,
+  created_at timestamptz not null default now(),
+  processed_at timestamptz
+);
+
+alter table public.gdj_factory_handoff_outbox enable row level security;
+revoke all on public.gdj_factory_handoff_outbox from anon, authenticated;
+grant all on public.gdj_factory_handoff_outbox to service_role;
+
+create or replace function public.pctd_create_invoice_from_accepted_quote(
+  p_quote_version_id uuid,
+  p_due_date date default (current_date + 15),
+  p_description text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_admin_id uuid := auth.uid();
+  v_version public.client_quote_versions%rowtype;
+  v_quote jsonb;
+  v_total_xof bigint;
+  v_total_gdj bigint;
+  v_invoice public.client_invoices%rowtype;
+  v_invoice_number text;
+begin
+  if v_admin_id is null or not public.is_merkora_admin() then
+    raise exception 'Accès administrateur requis.' using errcode = '42501';
+  end if;
+  if p_quote_version_id is null then
+    raise exception 'La version du devis est obligatoire.';
+  end if;
+
+  select * into v_version
+  from public.client_quote_versions
+  where id = p_quote_version_id
+  for update;
+  if not found or v_version.published_at is null or v_version.valid_until < current_date then
+    raise exception 'Le devis publié est introuvable ou expiré.';
+  end if;
+  if not exists (
+    select 1 from public.client_quote_decisions d
+    where d.quote_version_id = v_version.id
+      and d.client_user_id = v_version.client_user_id
+      and d.decision = 'accepted'
+  ) then
+    raise exception 'Le client doit accepter exactement cette version du devis.';
+  end if;
+  if exists (
+    select 1 from public.client_quote_versions newer
+    where newer.quote_id = v_version.quote_id
+      and newer.client_user_id = v_version.client_user_id
+      and newer.published_at is not null
+      and newer.version_number > v_version.version_number
+  ) then
+    raise exception 'Une version plus récente du devis doit être acceptée.';
+  end if;
+
+  select * into v_invoice
+  from public.client_invoices
+  where quote_version_id = v_version.id;
+  if found then
+    return jsonb_build_object('status', 'already_created', 'invoice_id', v_invoice.id,
+      'invoice_number', v_invoice.invoice_number, 'total_xof', v_invoice.total_amount,
+      'total_gdj', v_invoice.total_amount * 4);
+  end if;
+
+  v_quote := coalesce(v_version.snapshot -> 'quote', v_version.snapshot);
+  v_total_xof := nullif(v_quote ->> 'customerTotalXof', '')::bigint;
+  v_total_gdj := nullif(v_quote ->> 'customerTotalGdj', '')::bigint;
+  if v_total_xof is null or v_total_gdj is null
+    or v_total_xof <= 0 or v_total_gdj <> v_total_xof * 4
+    or v_version.total_amount <> v_total_xof then
+    raise exception 'Le total FCFA/GDJ du snapshot PCTD est incohérent.';
+  end if;
+
+  v_invoice_number := 'MK-' || to_char(now(), 'YYYYMMDD') || '-' ||
+    lpad(nextval('public.gdj_invoice_number_seq')::text, 6, '0');
+
+  insert into public.client_invoices (
+    quote_version_id, client_user_id, invoice_number, description,
+    currency, total_amount, due_date, created_by,
+    gdj_payment_enabled, payment_status
+  ) values (
+    v_version.id, v_version.client_user_id, v_invoice_number,
+    coalesce(nullif(btrim(p_description), ''), 'Projet MerKora'),
+    'XOF', v_total_xof, p_due_date, v_admin_id, true, 'unpaid'
+  ) returning * into v_invoice;
+
+  return jsonb_build_object('status', 'created', 'invoice_id', v_invoice.id,
+    'invoice_number', v_invoice.invoice_number, 'total_xof', v_total_xof,
+    'total_gdj', v_total_gdj, 'payment_status', 'unpaid');
+end;
+$$;
+
+revoke all on function public.pctd_create_invoice_from_accepted_quote(uuid, date, text) from public, anon;
+grant execute on function public.pctd_create_invoice_from_accepted_quote(uuid, date, text) to authenticated;
+
+create or replace function public.gdj_pay_client_invoice(
+  p_invoice_id uuid,
+  p_operation_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_invoice public.client_invoices%rowtype;
+  v_wallet public.gdj_wallet_accounts%rowtype;
+  v_existing public.gdj_invoice_payments%rowtype;
+  v_total_xof bigint;
+  v_total_gdj bigint;
+  v_required_half bigint;
+  v_available_half bigint;
+  v_spend jsonb;
+  v_ledger_entry_id uuid;
+  v_payment_id uuid;
+  v_payment_reference text;
+begin
+  if v_user_id is null then
+    raise exception 'Authentification requise.' using errcode = '42501';
+  end if;
+  if p_invoice_id is null or p_operation_id is null then
+    raise exception 'Facture et référence de transaction obligatoires.';
+  end if;
+
+  select * into v_invoice
+  from public.client_invoices
+  where id = p_invoice_id and client_user_id = v_user_id
+  for update;
+  if not found then raise exception 'Facture introuvable pour ce compte.'; end if;
+
+  select * into v_existing from public.gdj_invoice_payments
+  where invoice_id = v_invoice.id or operation_id = p_operation_id;
+  if found then
+    if v_existing.invoice_id <> v_invoice.id or v_existing.operation_id <> p_operation_id then
+      raise exception 'Cette référence est déjà associée à une autre opération.';
+    end if;
+    return jsonb_build_object('status', 'already_paid', 'payment_reference', v_existing.payment_reference,
+      'amount_gdj', v_existing.amount_gdj, 'amount_xof', v_existing.amount_xof,
+      'payment_id', v_existing.id, 'factory_handoff_status', 'pending');
+  end if;
+
+  if not v_invoice.gdj_payment_enabled or v_invoice.payment_status <> 'unpaid' then
+    if v_invoice.payment_status = 'paid' then
+      return jsonb_build_object('status', 'already_paid');
+    end if;
+    raise exception 'Cette facture n’est pas payable en GDJ.';
+  end if;
+
+  if not exists (
+    select 1
+    from public.client_quote_versions v
+    join public.client_quote_decisions d
+      on d.quote_version_id = v.id and d.client_user_id = v.client_user_id
+    where v.id = v_invoice.quote_version_id
+      and v.client_user_id = v_user_id
+      and v.published_at is not null
+      and v.valid_until >= current_date
+      and d.decision = 'accepted'
+      and not exists (
+        select 1 from public.client_quote_versions newer
+        where newer.quote_id = v.quote_id
+          and newer.client_user_id = v.client_user_id
+          and newer.published_at is not null
+          and newer.version_number > v.version_number
+      )
+  ) then
+    raise exception 'Le devis correspondant doit être publié, valide et accepté.';
+  end if;
+
+  v_total_xof := v_invoice.total_amount;
+  v_total_gdj := v_total_xof * 4;
+  if v_total_xof <= 0 or v_total_gdj <= 0 then
+    raise exception 'Le montant de facture est invalide.';
+  end if;
+  v_required_half := v_total_gdj * 2;
+
+  select * into v_wallet
+  from public.gdj_wallet_accounts
+  where user_id = v_user_id
+  for update;
+  if not found or v_wallet.status <> 'active' then
+    raise exception 'Votre portefeuille GDJ est indisponible.';
+  end if;
+
+  select coalesce(sum(case
+    when entry_kind in ('credit', 'transfer_in', 'release', 'restore') then amount_half_gdj
+    when entry_kind in ('spend', 'reserve', 'transfer_out') then -amount_half_gdj
+    else 0 end), 0)
+  into v_available_half
+  from public.gdj_wallet_ledger
+  where wallet_account_id = v_wallet.id;
+
+  if v_available_half < v_required_half then
+    return jsonb_build_object(
+      'status', 'insufficient_balance',
+      'invoice_total_gdj', v_total_gdj,
+      'available_gdj', v_available_half / 2,
+      'shortfall_gdj', (v_required_half - v_available_half) / 2,
+      'top_up_xof', ceil(((v_required_half - v_available_half)::numeric / 2) / 4),
+      'surplus_after_top_up_gdj',
+        (ceil(((v_required_half - v_available_half)::numeric / 2) / 4) * 4)
+          - ((v_required_half - v_available_half) / 2)
+    );
+  end if;
+
+  v_payment_reference := 'GDJ-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 20));
+  v_spend := public.gdj_wallet_spend(
+    v_total_gdj,
+    p_operation_id,
+    jsonb_build_object(
+      'kind', 'client_invoice_payment',
+      'invoice_id', v_invoice.id,
+      'invoice_number', v_invoice.invoice_number,
+      'payment_reference', v_payment_reference
+    )
+  );
+  v_ledger_entry_id := nullif(v_spend ->> 'entry_id', '')::uuid;
+  if v_ledger_entry_id is null then
+    raise exception 'Le débit GDJ n’a pas retourné de référence de registre.';
+  end if;
+
+  insert into public.gdj_invoice_payments (
+    invoice_id, client_user_id, wallet_account_id, ledger_entry_id,
+    operation_id, payment_reference, amount_xof, amount_gdj, status
+  ) values (
+    v_invoice.id, v_user_id, v_wallet.id, v_ledger_entry_id,
+    p_operation_id, v_payment_reference, v_total_xof, v_total_gdj, 'paid'
+  ) returning id into v_payment_id;
+
+  update public.client_invoices
+  set payment_status = 'paid', paid_at = now()
+  where id = v_invoice.id and client_user_id = v_user_id;
+
+  insert into public.gdj_factory_handoff_outbox (
+    invoice_payment_id, invoice_id, client_user_id, status
+  ) values (
+    v_payment_id, v_invoice.id, v_user_id, 'pending'
+  );
+
+  return jsonb_build_object(
+    'status', 'paid',
+    'payment_id', v_payment_id,
+    'payment_reference', v_payment_reference,
+    'invoice_id', v_invoice.id,
+    'amount_xof', v_total_xof,
+    'amount_gdj', v_total_gdj,
+    'factory_handoff_status', 'pending'
+  );
+end;
+$$;
+
+revoke all on function public.gdj_pay_client_invoice(uuid, uuid) from public, anon;
+grant execute on function public.gdj_pay_client_invoice(uuid, uuid) to authenticated;
+
+-- Required before activation:
+-- * convert this draft into a CLI-generated numbered migration;
+-- * review actual client_invoices / wallet ledger columns against the live schema;
+-- * add the atomic quote-acceptance + invoice creation endpoint;
+-- * connect the outbox to the existing authorized factory worker;
+-- * test on the free local Supabase stack, never by creating a paid branch;
+-- * do not apply to the live project without explicit approval.
