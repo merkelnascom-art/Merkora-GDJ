@@ -135,6 +135,29 @@ create trigger on_auth_user_created_gdj_wallet
 after insert on auth.users
 for each row execute function public.gdj_wallet_create_for_new_user();
 
+-- If an account is deleted, close its wallet but preserve all financial history.
+create or replace function public.gdj_wallet_close_before_user_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  update public.gdj_wallet_accounts
+  set user_id = null,
+      status = 'closed',
+      updated_at = now()
+  where user_id = old.id;
+  return old;
+end;
+$;
+
+revoke all on function public.gdj_wallet_close_before_user_delete() from public, anon, authenticated;
+drop trigger if exists on_auth_user_deleted_gdj_wallet on auth.users;
+create trigger on_auth_user_deleted_gdj_wallet
+before delete on auth.users
+for each row execute function public.gdj_wallet_close_before_user_delete();
+
 -- Add wallet shells for existing users without changing their existing records or balances.
 insert into public.gdj_wallet_accounts (user_id)
 select u.id
