@@ -15,6 +15,7 @@ export type SubscriptionPlan = {
   workspaces: number | null;
   invitedClients: number | null;
   organizationGraceDays: number;
+  graceDays: number;
   autoRenewDefault: false;
 };
 
@@ -23,25 +24,25 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlan> = 
     id: "decouverte", label: "Découverte", priceXof: { monthly: 0, yearly: 0 },
     gdjEquivalentMonthly: 0, initialBonusGdj: 2000, renewalBaseGdj: 0, renewalLoyaltyGdj: 0,
     activeProjects: 1, users: 1, prototypesPerProject: 1, workspaces: 1, invitedClients: 0,
-    organizationGraceDays: 0, autoRenewDefault: false,
+    organizationGraceDays: 0, graceDays: 0, autoRenewDefault: false,
   },
   essentiel: {
     id: "essentiel", label: "Essentiel", priceXof: { monthly: 2500, yearly: 25000 },
     gdjEquivalentMonthly: 10000, initialBonusGdj: 5000, renewalBaseGdj: 5000, renewalLoyaltyGdj: 2500,
     activeProjects: 3, users: 1, prototypesPerProject: 2, workspaces: 1, invitedClients: 3,
-    organizationGraceDays: 0, autoRenewDefault: false,
+    organizationGraceDays: 0, graceDays: 15, autoRenewDefault: false,
   },
   createur: {
     id: "createur", label: "Créateur", priceXof: { monthly: 7500, yearly: 75000 },
     gdjEquivalentMonthly: 30000, initialBonusGdj: 15000, renewalBaseGdj: 15000, renewalLoyaltyGdj: 7500,
     activeProjects: 6, users: 4, prototypesPerProject: 5, workspaces: 3, invitedClients: 5,
-    organizationGraceDays: 0, autoRenewDefault: false,
+    organizationGraceDays: 0, graceDays: 15, autoRenewDefault: false,
   },
   organisation: {
     id: "organisation", label: "Organisation", priceXof: { monthly: 20000, yearly: 200000 },
     gdjEquivalentMonthly: 80000, initialBonusGdj: 40000, renewalBaseGdj: 40000, renewalLoyaltyGdj: 20000,
     activeProjects: 10, users: null, prototypesPerProject: 5, workspaces: null, invitedClients: null,
-    organizationGraceDays: 20, autoRenewDefault: false,
+    organizationGraceDays: 20, graceDays: 20, autoRenewDefault: false,
   },
 };
 
