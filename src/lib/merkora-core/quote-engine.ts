@@ -308,6 +308,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       reviewReasons.push(review(item, "invalid_tariff", "Le prix de référence doit être un montant FCFA entier et positif ou nul."));
       lines.push({
         itemId: item.id, label: item.label, domainId: item.domainId, moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity, unitPriceXof: 0, multiplier: 1, amountXof: 0,
         status: "requires_review", reason: "Prix de référence invalide.", tariffRuleId: rule.id,
       });
@@ -320,6 +321,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       reviewReasons.push(review(item, "missing_complexity_multiplier", "Le niveau de complexité n'a pas de coefficient tarifaire configuré."));
       lines.push({
         itemId: item.id, label: item.label, domainId: item.domainId, moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity, unitPriceXof: rule.unitPriceXof, multiplier: 1, amountXof: 0,
         status: "requires_review", reason: "Coefficient de complexité manquant.", tariffRuleId: rule.id,
       });
@@ -338,6 +340,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       reviewReasons.push(review(item, "amount_overflow", "Le montant calculé dépasse les limites de calcul autorisées."));
       lines.push({
         itemId: item.id, label: item.label, domainId: item.domainId, moduleId: item.moduleId,
+        commercialRole: item.commercialRole,
         quantity, unitPriceXof: rule.unitPriceXof, multiplier, amountXof: 0,
         status: "requires_review", reason: "Montant à vérifier.", tariffRuleId: rule.id,
       });
