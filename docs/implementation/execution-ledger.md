@@ -124,6 +124,17 @@ Les documents ajoutés :
 
 Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifiée. Aucune PR n'a été fusionnée. Aucun déploiement de production n'a été lancé.
 
+## Persistance GDJ — préparation
+
+- [x] Vérifier le schéma Supabase existant : aucune table `gdj_wallet_*` n'est encore présente.
+- [x] Documenter le modèle append-only, les soldes, les transferts atomiques, les réservations, RLS et les tests obligatoires dans `docs/architecture/gdj-wallet-ledger.md`.
+- [ ] Générer la migration avec la CLI Supabase dans un workspace relié au dépôt ; ne pas inventer le numéro de migration.
+- [ ] Tester migration, fonctions et RLS sur une branche Supabase isolée.
+- [ ] Implémenter les RPC et services serveur après validation des tests SQL.
+- [ ] Choisir et intégrer un fournisseur de paiement après validation explicite du parcours.
+
+Aucune table n'a été créée et aucune migration n'a été appliquée à la base réelle.
+
 ## Lot 4A — Noyau métier GDJ (en cours)
 
 - [x] Définir un ledger append-only en demi-GDJ pour représenter exactement les frais de 1,5 GDJ.
