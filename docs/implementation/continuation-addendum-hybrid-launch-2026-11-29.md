@@ -6,8 +6,9 @@ Date : 29 novembre 2026
 
 Le propriétaire a validé un modèle hybride pour le lancement des projets MerKora GDJ, avec priorité à l'automatisation et intervention du personnel lorsque le parcours métier l'exige.
 
-La décision détaillée est enregistrée dans :
+Décisions et contrats :
 - `docs/architecture/adr-hybrid-project-launch.md`
+- `docs/architecture/factory-handoff-dispatcher-contract.md`
 
 ## Règle fonctionnelle
 
@@ -15,25 +16,45 @@ La décision détaillée est enregistrée dans :
 - Projet explicitement automatisable : déclenchement automatique uniquement après validation de tous les prérequis.
 - Projet nécessitant une intervention : passage en attente du personnel autorisé ; le personnel déclenche le lancement.
 - Autorisation, consentement, validation administrative, sécurité ou prérequis absents : mise en attente avec motif ; aucun contournement.
-- Le mode peut être proposé par le parcours métier et ajusté par un administrateur autorisé, avec traçabilité.
+- Le mode est explicite, proposé à partir du parcours métier et ajustable par un administrateur autorisé avec traçabilité.
+- Toute exécution externe (notamment Vercel Sandbox) exige une autorisation de budget côté serveur. Le paiement GDJ et les validations métier ne valent pas autorisation de dépense externe.
 
-## Travail réalisé sur la branche `feature/merkora-wallet-drt-integration`
+## Travail préparatoire enregistré sur `feature/merkora-wallet-drt-integration`
 
-- ADR ajouté : `docs/architecture/adr-hybrid-project-launch.md`.
-- Fonction pure de décision ajoutée : `src/lib/merkora-core/project-launch-policy.ts`.
-- Tests unitaires ajoutés : `src/lib/merkora-core/project-launch-policy.test.ts`.
-- Commits : ADR `5cbbd4eed33731364bfe698b7efd2451841a5ce4`, addendum initial `894d7a59315f0dbcac14f6e5638886219b52b28e`, tests `9afa58ff13d2377f99b875d08a23deb3ca05ba2d`, implémentation `f3d34bfc32ef9f903db0b7d3d2ac78f242b6b429`.
-- Limite de vérification : aucun environnement de test local n'est disponible et aucune exécution GitHub Actions n'a été retournée pour ces commits. Le test rouge TDD n'a donc pas pu être observé ; les tests et le typecheck restent à exécuter. Ne pas annoncer ce lot comme validé CI.
+- `src/lib/merkora-core/project-launch-policy.ts` et son test : première règle hybride simple.
+- `src/lib/merkora-core/factory-handoff-orchestration.ts` : décision pure couvrant paiement, rattachement du projet, plan/empreintes, validations, consentement IA, mode personnel et autorisation de budget.
+- `src/lib/merkora-core/factory-handoff-orchestration.test.ts` : scénarios des deux modes, autorisations et blocage de coût.
+- ADR et contrat technique du dispatcher mis à jour.
+- Commits récents : test `7f02bd27b7d4928380bc9a97b641d7ff1ce2787c`, logique `07958f182867564444488c617d62257e22412bf3`, contrat `02f1da7caee841a1921bf08107dd35ed46e3a577`, ADR `f50d86b80dedb17740e360a92b5d15712886897c`.
 
-## Limites actuelles
+## Audit en lecture seule du Supabase réel
 
-Le paiement/outbox reste un contrat SQL en brouillon non appliqué. Le consommateur d'outbox n'est pas encore raccordé au worker de Fabrique. Le worker existant exige ses propres approbations et un plan versionné. Le workflow de Fabrique peut engager un coût Vercel Sandbox ; il ne doit pas être déclenché sans approbation distincte du coût.
+Projet : `tvwkickjtqjqwoiidmxj`.
+
+- Tables de Fabrique, plans, approbations, demandes et lancements commerciaux présentes.
+- `gdj_invoice_payments` et `gdj_factory_handoff_outbox` absentes : le paiement de facture GDJ et l'outbox restent dans le brouillon SQL, pas dans le schéma actif.
+- Edge Function `factory-worker` active, version 2.
+- Le worker exige un job déjà créé en `queued`, un plan et des empreintes cohérents, les validations `client_scope`, `admin_review`, `execution_authorization`, le consentement IA, et un lancement commercial confirmé.
+- Le worker réclame le job en `building` puis lance le build via GitHub Actions et Vercel Sandbox.
+- Le workflow de référence est `.github/workflows/merkora-factory-worker.yml` sur la branche séparée `feature/merkora-factory-unified-runtime`. Cette branche est très divergente et ne doit pas être fusionnée en bloc.
+- Le helper de dispatch existant utilise une GitHub App dédiée et vise cette branche de Fabrique. La présence de ses secrets de configuration n'a pas été vérifiée.
+- Le RPC réel `create_factory_job_with_tasks(jsonb,jsonb)` est `SECURITY INVOKER` ; il n'est pas un consommateur privilégié de l'outbox.
+
+## Limites de vérification
+
+- Les nouveaux tests de l'orchestration n'ont pas encore de résultat CI vérifié.
+- Aucun dispatcher runtime n'appelle encore la fonction pure.
+- Aucun RPC de claim/lease de l'outbox n'est ajouté.
+- Aucun raccordement automatique au workflow GitHub n'est actif.
+- Aucune migration SQL n'a été appliquée pour la facturation GDJ ; aucune donnée Supabase réelle n'a été modifiée par cet audit.
+- Aucun workflow de Fabrique ni Vercel Sandbox n'a été déclenché. Aucun frais externe n'a été engagé.
 
 ## Suite technique sûre
 
-1. Auditer en lecture seule le worker et le workflow existants, sans exécuter le workflow.
-2. Vérifier localement ou via CI la fonction pure et ses tests.
-3. Concevoir les tests comportementaux du dispatch : mode automatique, mode personnel, autorisation absente, doublon d'événement, échec récupérable et reprise.
-4. Implémenter le claim idempotent de l'outbox et le contrat d'appel du worker après audit de ses véritables interfaces.
-5. Préparer le raccordement sans déployer, migrer ni déclencher de Sandbox payant.
-6. Faire valider séparément toute activation en base réelle, tout déploiement, toute fusion ou toute dépense.
+1. Écrire et tester le contrat SQL de l'outbox (claim/lease, idempotence, transitions, autorisation de budget).
+2. Implémenter le dispatcher serveur/Edge Function avec validation du propriétaire, du plan, des validations, du consentement et du mode de lancement.
+3. Créer ou retrouver atomiquement le job et ses tâches à partir d'une corrélation stable.
+4. Pour `staff_required`, préparer le job et attendre une action du personnel authentifié.
+5. Pour `automatic`, ne dispatcher que si tous les prérequis sont satisfaits et qu'une autorisation de budget externe est configurée côté serveur.
+6. Réconcilier les réponses GitHub ambiguës avant toute nouvelle tentative afin d'éviter les doubles runs.
+7. Exécuter CI et tests sur un environnement gratuit déjà autorisé. Toute migration réelle, déploiement Edge Function, fusion, configuration de secret ou dépense doit rester une étape distincte avec approbation explicite.
