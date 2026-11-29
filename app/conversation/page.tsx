@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { browserDossierStorage, getLatestLocalDossier, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
+import { browserDossierStorage, getLatestLocalDossier, markDossierSyncedIfNotOlder, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
 import { syncDossierToCloud } from "../../src/lib/dossiers/cloud-sync";
 import { getSupabaseBrowserClient } from "../../src/lib/supabase/client";
 import { isDrtUnderstandingSessionPayload } from "../../src/lib/merkora-core/journey-boundaries";
@@ -187,10 +187,15 @@ export default function ConversationPage() {
             // an older payload back over a newer answer typed during the request.
             const current = readLocalDossiers<UnderstandingSession>(storage).find((item) => item.id === session.id);
             if (current) {
-              try {
-                saveLocalDossier(storage, { ...current, syncedVersion: result.syncedVersion });
-              } catch {
-                // The cloud copy is confirmed; the in-memory session remains usable.
+              const marked = markDossierSyncedIfNotOlder(current, result.syncedVersion);
+              if (marked) {
+                try {
+                  saveLocalDossier(storage, marked);
+                } catch {
+                  // The cloud copy is confirmed; the in-memory session remains usable.
+                }
+              } else if (!cancelled) {
+                setCloudSyncNotice("Une version locale différente est apparue pendant la synchronisation. Elle est conservée ; vérifie le dossier avant toute restauration.");
               }
             }
             if (!cancelled) setCloudSyncNotice("Dossier synchronisé sur ton compte.");
