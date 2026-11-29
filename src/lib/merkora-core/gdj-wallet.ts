@@ -109,6 +109,9 @@ export function calculateWalletBalance(
 
     assertNonEmpty(entry.id, "L'identifiant de l'écriture");
     assertNonEmpty(entry.operationId, "L'identifiant de l'opération");
+    if (!Number.isFinite(Date.parse(entry.createdAt))) {
+      throw new Error("Date d'écriture GDJ invalide.");
+    }
     if (entryIds.has(entry.id) || operationIds.has(entry.operationId)) {
       throw new Error("Écriture GDJ ou opération dupliquée.");
     }
@@ -184,8 +187,13 @@ export function calculateWalletBalance(
         if (!Number.isSafeInteger(transferAmount) || transferAmount <= 0 || !Number.isSafeInteger(fee) || fee < 0) {
           throw new Error("Détail de transfert GDJ invalide.");
         }
-        if (transferAmount + fee !== entry.amountHalfGdj) {
+        if (!Number.isSafeInteger(transferAmount + fee) || transferAmount + fee !== entry.amountHalfGdj) {
           throw new Error("Le débit du transfert doit égaler le montant envoyé plus les frais.");
+        }
+        const sentAmountGdj = halfUnitsToGdj(transferAmount);
+        const expectedFeeHalfGdj = gdjToHalfUnits(calculateTransferFeeGdj(sentAmountGdj));
+        if (fee !== expectedFeeHalfGdj) {
+          throw new Error("Les frais du transfert ne respectent pas la règle GDJ.");
         }
         if (available < entry.amountHalfGdj) {
           throw new Error("Le registre produirait un solde GDJ négatif.");
@@ -196,6 +204,9 @@ export function calculateWalletBalance(
         break;
       }
       case "transfer_in": {
+        if (entry.amountHalfGdj % HALF_UNITS_PER_GDJ !== 0) {
+          throw new Error("Un transfert reçu doit être exprimé en GDJ entiers.");
+        }
         available += entry.amountHalfGdj;
         received += entry.amountHalfGdj;
         break;
@@ -236,11 +247,18 @@ export function createTransferEntries(
   assertNonEmpty(input.operationId, "L'identifiant de transfert");
   assertNonEmpty(input.senderAccountId, "Le compte expéditeur");
   assertNonEmpty(input.recipientAccountId, "Le compte destinataire");
+  if (!Number.isFinite(Date.parse(input.createdAt))) {
+    throw new Error("Date d'écriture GDJ invalide.");
+  }
   if (input.senderAccountId === input.recipientAccountId) {
     throw new Error("Un transfert GDJ vers soi-même est interdit.");
   }
   if (entries.some((entry) => entry.operationId === input.operationId)) {
     throw new Error("Cette opération GDJ existe déjà.");
+  }
+  const generatedEntryIds = new Set([`${input.operationId}:sender`, `${input.operationId}:recipient`]);
+  if (entries.some((entry) => generatedEntryIds.has(entry.id))) {
+    throw new Error("Identifiant d'écriture GDJ déjà utilisé.");
   }
 
   const feeGdj = calculateTransferFeeGdj(input.amountGdj);
