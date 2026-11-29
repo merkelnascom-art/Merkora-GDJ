@@ -272,3 +272,18 @@ Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifi�
 - Le parcours IDP reste un écran de présentation en préparation ; il n'a pas encore de demande, dossier structuré, messagerie conseiller, affectation ou synchronisation.
 - Les smoke tests SQL du portefeuille et du dossier `journey` restent à exécuter en environnement isolé. Aucune migration Supabase appliquée.
 - Aucune fusion ni mise en production.
+
+
+## Point de reprise — 29 novembre 2026, parcours IDP (tranche 1)
+
+- Le parcours IDP dispose maintenant d'un espace de saisie distinct de DRT et du Catalogue : nom du projet, activité/contexte, difficulté, résultat souhaité, accompagnement attendu et précisions libres.
+- Le client peut enregistrer un brouillon local-first et synchroniser le dossier sous `journey: "idp"` sans détourner la session DRT.
+- Une action séparée permet de transmettre une demande IDP authentifiée via `POST /api/idp/requests`. La transmission n'est confirmée à l'écran que si l'API retourne un succès.
+- Le schéma préparé dans `supabase/migrations/202611290005_idp_requests.sql` crée le registre des demandes, les statuts de traitement, l'affectation à un administrateur, les notes internes et un historique append-only des événements.
+- Une demande unique par dossier et client est imposée pour empêcher les doubles soumissions.
+- L'espace administrateur `/admin/requests` permet de consulter la file, faire évoluer le statut, s'affecter une demande et ajouter une note interne. La navigation du tableau de bord a été raccordée.
+- Le smoke test SQL `supabase/tests/idp_requests.sql` contrôle les tables, RLS, politiques et triggers.
+- Sécurité : le client ne peut créer que sa demande en statut initial ; l'admin est vérifié côté serveur ; les mises à jour sont protégées par la politique administrateur ; aucun effacement de demandes ou d'événements n'est prévu.
+- Le dossier et la demande restent deux objets différents : sauvegarder un brouillon ne transmet pas une demande.
+- À valider : CI complète sur le dernier SHA, application et smoke test de la migration uniquement sur un environnement Supabase jetable/isolé, parcours client authentifié, contrôle d'accès multi-comptes, et historique visible côté client.
+- Aucune migration Supabase n'a été appliquée. Aucun déploiement ni merge.
