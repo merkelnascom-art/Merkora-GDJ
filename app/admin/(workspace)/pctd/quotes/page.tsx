@@ -33,7 +33,7 @@ Connexion à Supabase indisponible.</main>;
     label: row.label,
     capabilityId: row.capability_id,
     domainIds: row.domain_ids ?? [],
-    moduleIds: row.module_ids ?? [],
+    moduleIds: row.module_ids?.length ? row.module_ids : [],
     billingMode: row.billing_mode,
     unitPriceXof: Number(row.unit_price_xof),
     unitLabel: row.unit_label,
