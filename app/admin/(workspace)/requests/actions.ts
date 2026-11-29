@@ -18,14 +18,14 @@ export async function updateIdpRequest(formData: FormData) {
 
   const id = value(formData, "id");
   const status = value(formData, "status");
-  const assignedAdmin = value(formData, "assigned_admin");
+  const assignToMe = formData.get("assign_to_me") === "on";
   const adminNotes = value(formData, "admin_notes");
   if (!id || !statuses.includes(status as (typeof statuses)[number])) redirect("/admin/requests?error=invalid");
   if (adminNotes.length > 5000) redirect("/admin/requests?error=note-too-long");
 
   const { error } = await supabase.from("idp_requests").update({
     status,
-    assigned_admin: assignedAdmin || null,
+    assigned_admin: assignToMe ? admin.id : null,
     admin_notes: adminNotes || null,
   }).eq("id", id);
 
