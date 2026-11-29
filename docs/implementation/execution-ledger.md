@@ -249,3 +249,12 @@ Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifi�
 - Vercel a d'abord créé un déploiement de ce commit de test ; le trafic de production a ensuite été restauré vers le déploiement précédent `dpl_5xW1aw2nsAP1ZJSNvGgUZdj2gJMk`.
 - Aucun code du portefeuille GDJ ni de la synchronisation DRT n'a été livré par cet incident.
 - Aucune migration ni donnée Supabase n'a été modifiée.
+
+
+## Prochains raccordements Catalogue et IDP
+
+- [ ] Faire enregistrer chaque configuration Catalogue dans le même modèle local `LocalDossier`, avec `journey: "catalogue"`.
+- [ ] Faire enregistrer les dossiers IDP dans le même modèle local, avec `journey: "idp"`, après définition de leur structure métier.
+- [ ] Brancher les sauvegardes Catalogue et IDP sur `syncDossierToCloud` sans mélanger leurs états avec la session DRT.
+- [ ] Ajouter la reprise spécifique de chaque parcours depuis `merkora:active-dossier:v1`.
+- [ ] Ajouter des tests de restauration et de conflits séparés pour Catalogue, IDP et DRT.
