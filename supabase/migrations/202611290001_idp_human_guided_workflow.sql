@@ -156,7 +156,12 @@ create policy idp_assignments_select_staff
 on public.idp_assignments for select to authenticated
 using (
   public.is_merkora_admin()
-  or public.is_merkora_staff()
+  or exists (
+    select 1 from public.idp_requests r
+    where r.id = request_id
+      and r.assigned_to = auth.uid()
+      and public.is_merkora_staff()
+  )
 );
 
 drop policy if exists idp_request_events_select_staff on public.idp_request_events;
@@ -164,7 +169,12 @@ create policy idp_request_events_select_staff
 on public.idp_request_events for select to authenticated
 using (
   public.is_merkora_admin()
-  or public.is_merkora_staff()
+  or exists (
+    select 1 from public.idp_requests r
+    where r.id = request_id
+      and r.assigned_to = auth.uid()
+      and public.is_merkora_staff()
+  )
 );
 
 drop policy if exists idp_dossier_versions_select_participants on public.idp_dossier_versions;
