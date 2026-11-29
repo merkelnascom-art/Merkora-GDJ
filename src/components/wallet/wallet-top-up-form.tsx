@@ -18,6 +18,8 @@ export function WalletTopUpForm() {
   const [reference, setReference] = useState("");
   const [proof, setProof] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [submissionLocked, setSubmissionLocked] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState("");
   const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number } | null>(null);
   const [requests, setRequests] = useState<Array<{ id: string; payment_method: string; amount_xof: number; amount_gdj: number; status: string; review_note: string | null; created_at: string }>>([]);
@@ -58,13 +60,19 @@ export function WalletTopUpForm() {
     const form = new FormData();
     form.set("paymentMethod", paymentMethod);
     form.set("amountXof", String(amountXof));
+    form.set("idempotencyKey", idempotencyKey);
     form.set("externalReference", reference.trim());
     if (proof) form.set("proof", proof);
     setBusy(true);
+    setSubmissionLocked(true);
+    let definitiveRejection = false;
     try {
       const response = await fetch("/api/wallet/topups", { method: "POST", body: form });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error ?? "La demande n'a pas pu être envoyée.");
+      if (!response.ok) {
+        definitiveRejection = response.status >= 400 && response.status < 500;
+        throw new Error(body.error ?? "La demande n'a pas pu être envoyée.");
+      }
       setSuccess({
         requestId: String(body.request?.request_id ?? ""),
         amountGdj: Number(body.request?.amount_gdj ?? amountGdj),
@@ -72,8 +80,15 @@ export function WalletTopUpForm() {
       });
       setReference("");
       setProof(null);
+      setIdempotencyKey(crypto.randomUUID());
+      setSubmissionLocked(false);
+      void refreshRequests();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "La demande n'a pas pu être envoyée.");
+      if (definitiveRejection) {
+        setSubmissionLocked(false);
+        setIdempotencyKey(crypto.randomUUID());
+      }
     } finally {
       setBusy(false);
     }
@@ -101,12 +116,12 @@ export function WalletTopUpForm() {
       </p>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 12, marginBottom: 18 }}>
-        <button type="button" onClick={() => setPaymentMethod("celtiis")} aria-pressed={paymentMethod === "celtiis"} style={{ textAlign: "left", border: paymentMethod === "celtiis" ? "2px solid #176b58" : "1px solid #d8e2e5", borderRadius: 12, padding: 14, background: paymentMethod === "celtiis" ? "#f1f8f5" : "#fff", cursor: "pointer", color: "#173b4b" }}>
+        <button type="button" onClick={() => setPaymentMethod("celtiis")} aria-pressed={paymentMethod === "celtiis"} disabled={submissionLocked} style={{ textAlign: "left", border: paymentMethod === "celtiis" ? "2px solid #176b58" : "1px solid #d8e2e5", borderRadius: 12, padding: 14, background: paymentMethod === "celtiis" ? "#f1f8f5" : "#fff", cursor: "pointer", color: "#173b4b" }}>
           <span style={{ display: "block", fontSize: 11, color: "#70848b" }}>CELTIIS MONEY</span>
           <strong style={{ display: "block", fontSize: 21, margin: "5px 0" }}>0192023534</strong>
           <span style={{ fontSize: 11 }}>Compte de réception MerKora</span>
         </button>
-        <button type="button" onClick={() => setPaymentMethod("mtn")} aria-pressed={paymentMethod === "mtn"} style={{ textAlign: "left", border: paymentMethod === "mtn" ? "2px solid #176b58" : "1px solid #d8e2e5", borderRadius: 12, padding: 14, background: paymentMethod === "mtn" ? "#f1f8f5" : "#fff", cursor: "pointer", color: "#173b4b" }}>
+        <button type="button" onClick={() => setPaymentMethod("mtn")} aria-pressed={paymentMethod === "mtn"} disabled={submissionLocked} style={{ textAlign: "left", border: paymentMethod === "mtn" ? "2px solid #176b58" : "1px solid #d8e2e5", borderRadius: 12, padding: 14, background: paymentMethod === "mtn" ? "#f1f8f5" : "#fff", cursor: "pointer", color: "#173b4b" }}>
           <span style={{ display: "block", fontSize: 11, color: "#70848b" }}>MTN MOBILE MONEY</span>
           <strong style={{ display: "block", fontSize: 21, margin: "5px 0" }}>0197731270</strong>
           <span style={{ fontSize: 11 }}>Compte de réception MerKora</span>
@@ -125,7 +140,7 @@ export function WalletTopUpForm() {
 
       <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 13, alignItems: "end" }}>
         <label style={labelStyle}>Montant envoyé (FCFA)
-          <input required type="number" min="250" step="1" value={amount} onChange={event => setAmount(event.target.value)} style={inputStyle} />
+          <input required type="number" min="250" step="1" disabled={submissionLocked} value={amount} onChange={event => setAmount(event.target.value)} style={inputStyle} />
         </label>
         <div style={{ borderRadius: 10, padding: 12, background: "#f1f8f5", minHeight: 43 }}>
           <span style={{ display: "block", color: "#688078", fontSize: 10 }}>TU RECEVRAS</span>
@@ -133,19 +148,20 @@ export function WalletTopUpForm() {
           <span style={{ display: "block", color: "#688078", fontSize: 10 }}>Conversion : 1 FCFA = 4 GDJ</span>
         </div>
         <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>Référence de transaction (facultatif si tu joins une photo)
-          <input value={reference} onChange={event => setReference(event.target.value)} maxLength={200} placeholder="Ex. référence indiquée par Celtiis ou MTN" style={inputStyle} />
+          <input disabled={submissionLocked} value={reference} onChange={event => setReference(event.target.value)} maxLength={200} placeholder="Ex. référence indiquée par Celtiis ou MTN" style={inputStyle} />
         </label>
         <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>Photo du reçu (facultatif si tu saisis la référence)
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => setProof(event.target.files?.[0] ?? null)} style={{ ...inputStyle, padding: 9 }} />
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={submissionLocked} onChange={event => setProof(event.target.files?.[0] ?? null)} style={{ ...inputStyle, padding: 9 }} />
           <span style={{ color: "#7b8d94", fontSize: 10, fontWeight: 400 }}>JPG, PNG ou WebP · 5 Mo maximum · image conservée en privé</span>
         </label>
+        {submissionLocked && <p role="status" style={{ gridColumn: "1 / -1", margin: 0, color: "#8a6936", fontSize: 11 }}>Une tentative peut déjà avoir été enregistrée. Réessaie avec les mêmes informations : la même clé empêchera une demande en double.</p>}
         {error && <p role="alert" style={{ gridColumn: "1 / -1", margin: 0, color: "#a33a2b", fontSize: 12 }}>{error}</p>}
         {success && <div role="status" style={{ gridColumn: "1 / -1", padding: 13, borderRadius: 10, background: "#eaf6ef", color: "#176b58", fontSize: 12, lineHeight: 1.6 }}>
           <strong>Demande envoyée, en attente de vérification.</strong><br />
           {money(success.amountXof)} FCFA · {money(success.amountGdj)} GDJ. Aucun crédit n'a encore été ajouté à ton portefeuille. Référence de demande : {success.requestId}
         </div>}
         <button type="submit" disabled={busy || !validAmount} style={{ gridColumn: "1 / -1", border: 0, borderRadius: 9, padding: "13px 18px", background: "#176b58", color: "#fff", fontWeight: 800, cursor: busy ? "wait" : "pointer", opacity: busy || !validAmount ? .6 : 1 }}>
-          {busy ? "Envoi de la demande…" : "J'ai effectué le paiement — envoyer la preuve"}
+          {busy ? "Envoi de la demande…" : submissionLocked ? "Réessayer la même demande" : "J'ai effectué le paiement — envoyer la preuve"}
         </button>
       </form>
     </section>
