@@ -103,6 +103,10 @@ export default async function AccountPage() {
             <div className="mk-account-welcome-art" aria-hidden="true"><div className="mk-account-orbit orbit-one" /><div className="mk-account-orbit orbit-two" /><div className="mk-account-art-card"><span>✳</span><strong>Une idée devient<br/>une solution.</strong><small>MERKORA GDJ · WORKSPACE</small></div></div>
           </section>
 
+          <section className="mk-account-metrics" aria-label="Résumé de ton activité">
+            {metrics.map((metric) => <article key={metric.label}><strong>{metric.value}</strong><span>{metric.label}</span><small>{metric.note}</small></article>)}
+          </section>
+
           <section className="mk-account-section">
             <div className="mk-account-section-heading"><div><span className="mk-account-eyebrow">TES PARCOURS</span><h2>Comment souhaites-tu avancer ?</h2><p>Choisis le parcours adapté à ton besoin. Tu peux revenir à ton espace à tout moment.</p></div></div>
             <div className="mk-account-workspace-grid">
