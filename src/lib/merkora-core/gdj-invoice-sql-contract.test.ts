@@ -94,4 +94,39 @@ describe("GDJ invoice checkout SQL contract", () => {
     expect(publish).toContain("for update");
     expect(publish).toContain("insert into public.client_quote_versions");
   });
+
+  it("keeps the outbox leased, retryable and protected against stale workers", () => {
+    const claim = functionBody("gdj_claim_factory_handoff");
+    const finish = functionBody("gdj_finish_factory_handoff");
+    expect(checkoutSql).toContain("'dispatch_unknown'");
+    expect(checkoutSql).toContain("'awaiting_cost_authorization'");
+    expect(claim).toContain("security invoker");
+    expect(claim).toContain("lease_expires_at");
+    expect(claim).toContain("o.attempts < 8");
+    expect(finish).toContain("o.claim_token = p_claim_token");
+    expect(finish).toContain("o.status = 'preparing'");
+    expect(finish).toContain("'dispatch_unknown'");
+    expect(finish).toContain("claim_token = null");
+    expect(checkoutSql).toContain("grant execute on function public.gdj_claim_factory_handoff(uuid, uuid) to service_role");
+    expect(checkoutSql).toContain("grant execute on function public.gdj_finish_factory_handoff(uuid, uuid, text, uuid, text, text, text) to service_role");
+  });
+
+  it("requires an administrator to classify launch mode and separately authorize external budget", () => {
+    expect(checkoutSql).toContain("factory_launch_mode text");
+    expect(checkoutSql).toContain("p_confirm_external_budget boolean default false");
+    expect(checkoutSql).toContain("p_dispatch_budget_limit_xof bigint default null");
+    expect(checkoutSql).toContain("if v_admin_id is null or not public.is_merkora_admin()");
+    expect(checkoutSql).toContain("dispatch_budget_approved_by = case when p_confirm_external_budget then v_admin_id else null end");
+    expect(checkoutSql).toContain("create or replace function public.gdj_admin_configure_factory_launch");
+    expect(checkoutSql).toContain("security definer");
+    expect(checkoutSql).toContain("create schema if not exists private");
+  });
+
+  it("snapshots the explicit request launch mode in the payment transaction", () => {
+    const payment = functionBody("gdj_pay_client_invoice");
+    expect(payment).toContain("set launch_mode = r.factory_launch_mode");
+    expect(payment).toContain("where o.invoice_payment_id = v_payment_id");
+    expect(payment).toContain("and r.id = v_request_id");
+  });
+
 });
