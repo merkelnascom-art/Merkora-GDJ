@@ -83,7 +83,8 @@ export function buildClientQuoteDraftRecords(
     ["total MerKora", quote.totalXof],
     ["coûts externes", quote.externalCostsXof],
     ["total client", quote.customerTotalXof],
-    ["total GDJ", quote.totalGdj],
+    ["total GDJ des prestations MerKora", quote.totalGdj],
+    ["total GDJ payable", quote.customerTotalGdj],
   ] as const) {
     if (!Number.isSafeInteger(amount) || amount < 0) {
       throw new Error(`Le ${label} doit être un montant entier positif ou nul.`);
@@ -95,7 +96,11 @@ export function buildClientQuoteDraftRecords(
   }
 
   if (quote.totalGdj !== quote.totalXof * 4) {
-    throw new Error("La conversion GDJ ne correspond pas au taux officiel de 4 GDJ par FCFA.");
+    throw new Error("La conversion GDJ des prestations MerKora ne correspond pas au taux officiel de 4 GDJ par FCFA.");
+  }
+
+  if (quote.customerTotalGdj !== quote.customerTotalXof * 4) {
+    throw new Error("Le montant total payable en GDJ doit inclure les prestations et les coûts externes au taux officiel de 4 GDJ par FCFA.");
   }
 
   const validUntil = new Date(expiresAt).toISOString().slice(0, 10);
@@ -120,7 +125,9 @@ export function buildClientQuoteDraftRecords(
         merKoraServiceTotalXof: quote.totalXof,
         externalCostsXof: quote.externalCostsXof,
         customerTotalXof: quote.customerTotalXof,
-        totalGdj: quote.totalGdj,
+        merKoraServiceTotalGdj: quote.totalGdj,
+        customerTotalGdj: quote.customerTotalGdj,
+        totalGdj: quote.customerTotalGdj,
       },
       currency: "XOF",
       total_amount: quote.customerTotalXof,
