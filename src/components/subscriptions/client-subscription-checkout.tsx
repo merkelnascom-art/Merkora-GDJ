@@ -35,6 +35,7 @@ export function ClientSubscriptionCheckout() {
   const [period, setPeriod] = useState<BillingPeriod>("monthly");
   const [organizationName, setOrganizationName] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [renewConfirmed, setRenewConfirmed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -115,6 +116,7 @@ export function ClientSubscriptionCheckout() {
       if (!response.ok) throw new Error(body.error ?? "Le paiement de l'abonnement a échoué.");
       setMessage(String(body.message ?? "Abonnement traité."));
       setConfirmed(false);
+      setRenewConfirmed(false);
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Le paiement de l'abonnement a échoué.");
@@ -154,7 +156,13 @@ export function ClientSubscriptionCheckout() {
         </div>
         {subscription.status === "grace_period" && <p style={{ color: "#97601a", fontSize: 11 }}>Ton compte est dans sa période de grâce. Renouvelle pour rétablir le statut actif.</p>}
         {subscription.status === "pending_admin_review" && <p style={{ color: "#97601a", fontSize: 11 }}>La période de grâce est terminée. Une décision administrative est requise avant toute suspension ; tes données ne sont pas supprimées automatiquement.</p>}
-        {canRenew && <button type="button" onClick={() => void submit("renew")} disabled={busy} style={{ marginTop: 8, border: 0, borderRadius: 9, padding: "11px 14px", background: "#172b46", color: "#fff", fontWeight: 850, fontSize: 11 }}>{busy ? "Traitement…" : "Renouveler pour " + money(Number(subscription.price_gdj)) + " GDJ"}</button>}
+        {canRenew && <>
+          <label style={{ display: "flex", alignItems: "start", gap: 8, marginTop: 12, color: "#526a80", fontSize: 11, lineHeight: 1.5 }}>
+            <input type="checkbox" checked={renewConfirmed} onChange={event => setRenewConfirmed(event.target.checked)} style={{ marginTop: 2 }} />
+            Je confirme le renouvellement et le débit de {money(Number(subscription.price_gdj))} GDJ de mon portefeuille.
+          </label>
+          <button type="button" onClick={() => void submit("renew")} disabled={busy || !renewConfirmed} style={{ marginTop: 8, border: 0, borderRadius: 9, padding: "11px 14px", background: renewConfirmed ? "#172b46" : "#aab6c2", color: "#fff", fontWeight: 850, fontSize: 11 }}>{busy ? "Traitement…" : "Renouveler pour " + money(Number(subscription.price_gdj)) + " GDJ"}</button>
+        </>}
       </div>}
 
       {canPurchase && authenticated && !loading && <div style={{ marginTop: 18 }}>
