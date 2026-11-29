@@ -62,15 +62,21 @@ export default function ProjectsPage() {
     }
     try {
       saveLocalDossier(storage, { id: dossier.id, title: dossier.title, journey: dossier.journey, payload: dossier.payload, version: dossier.version, syncedVersion: dossier.version, updatedAt: new Date().toISOString() });
+    } catch {
+      setStatus("Impossible d'enregistrer ce dossier sur cet appareil. Aucun dossier cloud n'a été supprimé.");
+      return;
+    }
+
+    refreshLocal();
+    try {
       window.sessionStorage.setItem("merkora:active-dossier:v1", JSON.stringify({ id: dossier.id, journey: dossier.journey, payload: dossier.payload, version: dossier.version }));
       if (dossier.journey === "drt") {
         window.sessionStorage.setItem("merkora-v2-understanding-session", JSON.stringify(dossier.payload));
         window.sessionStorage.removeItem("merkora-v2-new-journey");
       }
-      refreshLocal();
       setStatus("Dossier restauré sur cet appareil. L'original cloud reste intact.");
     } catch {
-      setStatus("Impossible d'enregistrer ce dossier sur cet appareil. Aucun dossier cloud n'a été supprimé.");
+      setStatus("Dossier restauré dans le stockage local. La session de travail ne peut pas être réactivée dans cet onglet.");
     }
   }
 
