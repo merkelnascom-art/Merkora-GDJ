@@ -23,11 +23,12 @@ export async function updateIdpRequest(formData: FormData) {
   if (!id || !statuses.includes(status as (typeof statuses)[number])) redirect("/admin/requests?error=invalid");
   if (adminNotes.length > 5000) redirect("/admin/requests?error=note-too-long");
 
-  const { error } = await supabase.from("idp_requests").update({
+  const update = {
     status,
-    assigned_admin: assignToMe ? admin.id : null,
     admin_notes: adminNotes || null,
-  }).eq("id", id);
+    ...(assignToMe ? { assigned_admin: admin.id } : {}),
+  };
+  const { error } = await supabase.from("idp_requests").update(update).eq("id", id);
 
   if (error) redirect("/admin/requests?error=save");
   revalidatePath("/admin/requests");
