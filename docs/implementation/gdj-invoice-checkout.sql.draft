@@ -1,7 +1,6 @@
--- DESIGN DRAFT ONLY — do not apply directly.
--- Convert this into a numbered migration with `supabase migration new`
--- after the SQL contract and existing invoice schema have been reviewed.
--- No live Supabase project or paid development branch was modified.
+-- MerKora GDJ invoice checkout and hybrid factory handoff.
+-- Additive migration. Review and test in a disposable/local Supabase project before applying.
+-- This file is committed to the feature branch only; it has NOT been applied to the connected project.
 
 -- 1) Existing FCFA invoices remain on their historical payment path.
 -- Only invoices created by the new accepted-PCTD-quote RPC are GDJ-payable.
@@ -35,6 +34,47 @@ create table if not exists public.gdj_invoice_payments (
 
 create index if not exists gdj_invoice_payments_client_created_idx
   on public.gdj_invoice_payments (client_user_id, created_at desc);
+
+alter table public.gdj_invoice_payments
+  add column if not exists line_count integer not null default 0
+  check (line_count >= 0);
+
+create table if not exists public.gdj_invoice_payment_lines (
+  id uuid primary key default gen_random_uuid(),
+  invoice_payment_id uuid not null references public.gdj_invoice_payments(id) on delete restrict,
+  line_index integer not null check (line_index >= 1),
+  quote_line_id text not null check (length(btrim(quote_line_id)) between 1 and 160),
+  label text not null check (length(btrim(label)) between 1 and 300),
+  tariff_rule_id text not null check (length(btrim(tariff_rule_id)) between 1 and 160),
+  ledger_entry_id uuid not null unique references public.gdj_wallet_ledger(id) on delete restrict,
+  operation_id uuid not null unique,
+  payment_reference text not null unique,
+  amount_xof bigint not null check (amount_xof > 0),
+  amount_gdj bigint not null check (amount_gdj = amount_xof * 4),
+  created_at timestamptz not null default now(),
+  unique (invoice_payment_id, line_index),
+  unique (invoice_payment_id, quote_line_id)
+);
+
+create index if not exists gdj_invoice_payment_lines_payment_idx
+  on public.gdj_invoice_payment_lines (invoice_payment_id, line_index);
+
+alter table public.gdj_invoice_payment_lines enable row level security;
+revoke all on public.gdj_invoice_payment_lines from anon, authenticated;
+grant select on public.gdj_invoice_payment_lines to authenticated;
+grant all on public.gdj_invoice_payment_lines to service_role;
+
+drop policy if exists gdj_invoice_payment_lines_select_own on public.gdj_invoice_payment_lines;
+create policy gdj_invoice_payment_lines_select_own
+on public.gdj_invoice_payment_lines for select to authenticated
+using (
+  exists (
+    select 1 from public.gdj_invoice_payments p
+    where p.id = invoice_payment_id
+      and (p.client_user_id = (select auth.uid()) or public.is_merkora_admin())
+  )
+);
+
 
 alter table public.gdj_invoice_payments enable row level security;
 revoke all on public.gdj_invoice_payments from anon, authenticated;
@@ -329,6 +369,18 @@ declare
   v_spend jsonb;
   v_ledger_entry_id uuid;
   v_payment_id uuid;
+  v_line record;
+  v_line_record jsonb;
+  v_line_entries jsonb := '[]'::jsonb;
+  v_line_index integer := 0;
+  v_line_xof bigint;
+  v_line_gdj bigint;
+  v_line_spend jsonb;
+  v_line_ledger_entry_id uuid;
+  v_line_operation_id uuid;
+  v_first_ledger_entry_id uuid;
+  v_line_total_xof bigint := 0;
+  v_line_total_gdj bigint := 0;
   v_payment_reference text;
   v_quote_snapshot jsonb;
   v_quote_total_xof bigint;
@@ -415,8 +467,9 @@ begin
   if v_total_xof <= 0 or v_total_gdj <= 0
     or coalesce((v_quote_snapshot ->> 'customerCanAccept')::boolean, false) is not true
     or v_quote_total_xof is distinct from v_total_xof
-    or v_quote_total_gdj is distinct from v_total_gdj then
-    raise exception 'Le montant de facture ne correspond pas au snapshot accepté.';
+    or v_quote_total_gdj is distinct from v_total_gdj
+    or coalesce(nullif(v_quote_snapshot ->> 'externalCostsXof', '')::bigint, 0) <> 0 then
+    raise exception 'Le montant de facture ne correspond pas au snapshot accepté ou contient des coûts fournisseurs externes non facturables.';
   end if;
   v_required_half := v_total_gdj * 2;
 
@@ -458,28 +511,97 @@ begin
     raise exception 'Cette référence GDJ est déjà utilisée par une autre opération ; une réconciliation est nécessaire.';
   end if;
 
-  v_spend := public.gdj_wallet_spend(
-    v_total_gdj,
-    p_operation_id,
-    jsonb_build_object(
-      'kind', 'client_invoice_payment',
-      'invoice_id', v_invoice.id,
-      'invoice_number', v_invoice.invoice_number,
-      'payment_reference', v_payment_reference
-    )
-  );
-  v_ledger_entry_id := nullif(v_spend ->> 'entry_id', '')::uuid;
-  if v_ledger_entry_id is null then
-    raise exception 'Le débit GDJ n’a pas retourné de référence de registre.';
+  -- One atomic wallet debit per priced quote line. Any failure rolls back every
+  -- line debit and the invoice payment because this function runs in one transaction.
+  for v_line in
+    select value from jsonb_array_elements(coalesce(v_quote_snapshot -> 'lines', '[]'::jsonb))
+  loop
+    if v_line.value ->> 'status' = 'priced' then
+      v_line_xof := nullif(v_line.value ->> 'amountXof', '')::bigint;
+      v_line_gdj := nullif(v_line.value ->> 'amountGdj', '')::bigint;
+      if v_line_xof is null or v_line_xof <= 0
+        or v_line_gdj is distinct from v_line_xof * 4
+        or nullif(v_line.value ->> 'tariffRuleId', '') is null then
+        raise exception 'Une ligne du devis accepté possède un montant ou un tarif invalide.';
+      end if;
+      v_line_index := v_line_index + 1;
+      v_line_operation_id := gen_random_uuid();
+      v_line_spend := public.gdj_wallet_spend(
+        v_line_gdj,
+        v_line_operation_id,
+        jsonb_build_object(
+          'kind', 'client_invoice_line_payment',
+          'invoice_id', v_invoice.id,
+          'invoice_number', v_invoice.invoice_number,
+          'payment_reference', v_payment_reference || '-L' || lpad(v_line_index::text, 3, '0'),
+          'quote_line_id', v_line.value ->> 'itemId',
+          'tariff_rule_id', v_line.value ->> 'tariffRuleId',
+          'line_label', v_line.value ->> 'label',
+          'line_index', v_line_index
+        )
+      );
+      v_line_ledger_entry_id := nullif(v_line_spend ->> 'entry_id', '')::uuid;
+      if v_line_ledger_entry_id is null then
+        raise exception 'Le débit GDJ de la ligne % n’a pas retourné de référence de registre.', v_line_index;
+      end if;
+      if v_first_ledger_entry_id is null then
+        v_first_ledger_entry_id := v_line_ledger_entry_id;
+      end if;
+      v_line_total_xof := v_line_total_xof + v_line_xof;
+      v_line_total_gdj := v_line_total_gdj + v_line_gdj;
+      v_line_entries := v_line_entries || jsonb_build_array(jsonb_build_object(
+        'line_index', v_line_index,
+        'quote_line_id', v_line.value ->> 'itemId',
+        'label', v_line.value ->> 'label',
+        'tariff_rule_id', v_line.value ->> 'tariffRuleId',
+        'ledger_entry_id', v_line_ledger_entry_id,
+        'operation_id', v_line_operation_id,
+        'payment_reference', v_payment_reference || '-L' || lpad(v_line_index::text, 3, '0'),
+        'amount_xof', v_line_xof,
+        'amount_gdj', v_line_gdj
+      ));
+    elsif v_line.value ->> 'status' = 'included' then
+      if coalesce(nullif(v_line.value ->> 'amountXof', '')::bigint, 0) <> 0
+        or coalesce(nullif(v_line.value ->> 'amountGdj', '')::bigint, 0) <> 0 then
+        raise exception 'Une ligne incluse ne peut pas contenir de montant.';
+      end if;
+    else
+      raise exception 'Le devis contient une ligne non tarifée ou à vérifier ; le paiement est bloqué.';
+    end if;
+  end loop;
+
+  if v_line_index = 0 or v_line_total_xof <> v_total_xof or v_line_total_gdj <> v_total_gdj then
+    raise exception 'La somme des lignes tarifées ne correspond pas au total de la facture.';
   end if;
 
+  v_ledger_entry_id := v_first_ledger_entry_id;
   insert into public.gdj_invoice_payments (
     invoice_id, client_user_id, wallet_account_id, ledger_entry_id,
-    operation_id, payment_reference, amount_xof, amount_gdj, status
+    operation_id, payment_reference, amount_xof, amount_gdj, status, line_count
   ) values (
     v_invoice.id, v_user_id, v_wallet.id, v_ledger_entry_id,
-    p_operation_id, v_payment_reference, v_total_xof, v_total_gdj, 'paid'
+    p_operation_id, v_payment_reference, v_total_xof, v_total_gdj, 'paid', v_line_index
   ) returning id into v_payment_id;
+
+  for v_line_record in
+    select value from jsonb_array_elements(v_line_entries)
+  loop
+    insert into public.gdj_invoice_payment_lines (
+      invoice_payment_id, line_index, quote_line_id, label, tariff_rule_id,
+      ledger_entry_id, operation_id, payment_reference, amount_xof, amount_gdj
+    ) values (
+      v_payment_id,
+      (v_line_record ->> 'line_index')::integer,
+      v_line_record ->> 'quote_line_id',
+      v_line_record ->> 'label',
+      v_line_record ->> 'tariff_rule_id',
+      (v_line_record ->> 'ledger_entry_id')::uuid,
+      (v_line_record ->> 'operation_id')::uuid,
+      v_line_record ->> 'payment_reference',
+      (v_line_record ->> 'amount_xof')::bigint,
+      (v_line_record ->> 'amount_gdj')::bigint
+    );
+  end loop;
 
   update public.client_invoices
   set payment_status = 'paid', paid_at = now()
@@ -540,6 +662,7 @@ begin
     'invoice_id', v_invoice.id,
     'amount_xof', v_total_xof,
     'amount_gdj', v_total_gdj,
+    'lines_paid', v_line_index,
     'factory_handoff_status', 'pending',
     'project_launch_recorded', true
   );
@@ -1061,8 +1184,7 @@ $$;
 revoke all on function private.gdj_admin_configure_factory_launch(uuid, text, boolean, bigint) from public, anon;
 grant execute on function private.gdj_admin_configure_factory_launch(uuid, text, boolean, bigint) to authenticated;
 
--- IMPORTANT: this remains a reviewed SQL draft. It is not a numbered
--- migration, has not been applied, and does not activate the dispatcher.
+-- Dispatcher activation requires the Edge Function deployment and verified secrets.
 
 
 -- PostgREST entrypoint. The actual privileged operation remains in the
