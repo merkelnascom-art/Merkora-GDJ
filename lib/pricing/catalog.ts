@@ -225,6 +225,8 @@ const reconstructed: TariffItem[] = [
   item("DSN-004","Design & expérience","Design system","Système de composants",30000),
 
   // Hébergement, infrastructure et exploitation (facturation récurrente ou à l'usage)
+  item("SUB-001","Abonnements","Offres","Essentiel",2500,"month"),
+  item("SUB-002","Abonnements","Offres","Créateur",7500,"month"),
   item("INF-001","Infrastructure","Domaines","Nom de domaine standard",5000,"year"),
   item("INF-002","Infrastructure","Domaines","Renouvellement de domaine",5000,"year"),
   item("INF-003","Infrastructure","Hébergement","Hébergement mutualisé",2500,"month"),
