@@ -339,3 +339,11 @@ Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifi�
 - Smoke test SQL ajouté dans `supabase/tests/organization_workspaces.sql`.
 - L'interface de gestion Organisation, invitations, transfert de propriété, facturation des sièges supplémentaires et tests RLS multi-comptes restent à construire.
 - Les migrations IDP et Organisation ont été durcies pour révoquer les privilèges par défaut avant d'accorder les droits précis. Aucune migration appliquée.
+
+
+## Dernières précisions commerciales et tests — 29 novembre 2026
+
+- Le moteur PCTD existant inclut désormais `expiresAt` et `validityDays: 15` dans chaque instantané de devis ; date invalide rejetée. Tests ajoutés.
+- Le moteur de renouvellement refuse explicitement le cycle payant pour l'offre gratuite Découverte. Test ajouté.
+- Les tests TypeScript et unitaires ont réussi sur le commit `a7cbb26` avant ces derniers ajustements ; une nouvelle CI est en cours sur le commit suivant.
+- Les migrations Organisation et IDP révoquent explicitement les privilèges de table par défaut avant de réaccorder uniquement les droits nécessaires.
