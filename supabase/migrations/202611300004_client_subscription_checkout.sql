@@ -225,6 +225,7 @@ declare
   v_current public.client_subscriptions%rowtype;
   v_wallet public.gdj_wallet_accounts%rowtype;
   v_subscription public.client_subscriptions%rowtype;
+  v_existing_event public.client_subscription_events%rowtype;
   v_plan_id text := lower(btrim(coalesce(p_plan_id, '')));
   v_period text := lower(btrim(coalesce(p_billing_period, '')));
   v_price_xof bigint;
@@ -249,6 +250,14 @@ declare
 begin
   if v_user_id is null then raise exception 'Authentification requise.' using errcode = '42501'; end if;
   if p_operation_id is null then raise exception 'Une référence unique de paiement est obligatoire.'; end if;
+  select * into v_existing_event from public.client_subscription_events where operation_id = p_operation_id;
+  if found then
+    return jsonb_build_object(
+      'status','already_processed','subscription_id',v_existing_event.subscription_id,
+      'amount_xof',v_existing_event.amount_xof,'amount_gdj',v_existing_event.amount_gdj,
+      'bonus_gdj',v_existing_event.bonus_gdj,'payment_reference',v_existing_event.payment_reference
+    );
+  end if;
   if v_plan_id not in ('essentiel', 'createur', 'organisation') or v_period not in ('monthly', 'yearly') then
     raise exception 'Offre ou période d’abonnement invalide.';
   end if;
@@ -419,6 +428,7 @@ as $$
 declare
   v_user_id uuid := auth.uid();
   v_subscription public.client_subscriptions%rowtype;
+  v_existing_event public.client_subscription_events%rowtype;
   v_wallet public.gdj_wallet_accounts%rowtype;
   v_spend jsonb;
   v_ledger_entry_id uuid;
@@ -430,6 +440,14 @@ declare
 begin
   if v_user_id is null then raise exception 'Authentification requise.' using errcode = '42501'; end if;
   if p_operation_id is null then raise exception 'Une référence unique de renouvellement est obligatoire.'; end if;
+  select * into v_existing_event from public.client_subscription_events where operation_id = p_operation_id;
+  if found then
+    return jsonb_build_object(
+      'status','already_processed','subscription_id',v_existing_event.subscription_id,
+      'amount_xof',v_existing_event.amount_xof,'amount_gdj',v_existing_event.amount_gdj,
+      'bonus_gdj',v_existing_event.bonus_gdj,'payment_reference',v_existing_event.payment_reference
+    );
+  end if;
 
   select * into v_subscription from public.client_subscriptions
   where user_id = v_user_id for update;
@@ -503,7 +521,8 @@ begin
     ) values (
       v_subscription.organization_id, 'subscription_renewed', v_subscription.billing_period,
       v_subscription.price_xof, v_subscription.price_gdj,
-      v_subscription.renewal_base_gdj, case when v_subscription.billing_period = 'monthly' then v_subscription.renewal_loyalty_gdj else 0 end,
+      case when v_subscription.billing_period = 'monthly' then v_subscription.renewal_base_gdj else 0 end,
+      case when v_subscription.billing_period = 'monthly' then v_subscription.renewal_loyalty_gdj else 0 end,
       v_bonus, v_start, v_end, v_ledger_entry_id, v_payment_reference,
       'renewal:' || p_operation_id::text,
       jsonb_build_object('subscription_id',v_subscription.id,'bonus_credit_id',v_bonus_credit_id), v_user_id
