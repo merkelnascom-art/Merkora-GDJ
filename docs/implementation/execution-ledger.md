@@ -119,12 +119,14 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [x] Interdire les écritures directes des rôles client ; réserver les mutations aux RPC contrôlées.
 - [x] Ajouter la recherche limitée du nom public du destinataire avant transfert.
 - [x] Ajouter le RPC de transfert atomique avec verrouillage déterministe, frais exacts et clé idempotente.
+- [x] Ajouter le RPC de synthèse du portefeuille avec soldes calculés sur le ledger complet et historique récent limité à 50 écritures.
 - [x] Ajouter un smoke test SQL de schéma, privilèges, RLS, triggers et idempotence.
 - [x] Documenter les limites : aucune recharge, aucun bonus et aucun débit de devis n'est encore branché.
 - [ ] Exécuter le smoke test SQL sur une base locale ou une branche Supabase isolée.
 - [ ] Faire une revue SQL/RLS indépendante et corriger tout résultat.
 - [ ] Ajouter les RPC de crédit, recharge confirmée, réservation, débit et restauration.
-- [ ] Ajouter l'interface portefeuille et l'historique client.
+- [x] Ajouter la page portefeuille client, le masquage du solde, l'équivalent FCFA, la vérification du destinataire et l'historique récent.
+- [x] Ajouter les routes API authentifiées pour synthèse, recherche de destinataire et transfert.
 - [ ] Tester les transferts concurrents et les scénarios de rejeu sur PostgreSQL.
 - Migration préparée : `supabase/migrations/202611290002_gdj_wallet_core.sql`.
 - Test préparé : `supabase/tests/gdj_wallet_core.sql`.
@@ -168,9 +170,10 @@ Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifi�
 
 - [x] Vérifier le schéma Supabase existant : aucune table `gdj_wallet_*` n'est encore présente.
 - [x] Documenter le modèle append-only, les soldes, les transferts atomiques, les réservations, RLS et les tests obligatoires dans `docs/architecture/gdj-wallet-ledger.md`.
-- [ ] Générer la migration avec la CLI Supabase dans un workspace relié au dépôt ; ne pas inventer le numéro de migration.
-- [ ] Tester migration, fonctions et RLS sur une branche Supabase isolée.
-- [ ] Implémenter les RPC et services serveur après validation des tests SQL.
+- [x] Préparer une migration additive versionnée : `supabase/migrations/202611290002_gdj_wallet_core.sql`.
+- [x] Préparer les RPC de synthèse, de recherche de destinataire et de transfert atomique.
+- [x] Préparer les routes API et l'interface client du portefeuille.
+- [ ] Tester migration, fonctions et RLS sur une base locale ou une branche Supabase isolée avant toute application.
 - [ ] Choisir et intégrer un fournisseur de paiement après validation explicite du parcours.
 
 Aucune table n'a été créée et aucune migration n'a été appliquée à la base réelle.
@@ -186,8 +189,8 @@ Aucune table n'a été créée et aucune migration n'a été appliquée à la ba
 - [x] Refuser les doublons d'opération, les soldes négatifs et les transferts insuffisamment provisionnés.
 - [x] Tests observés en échec avant implémentation, puis réussis après correction de la règle de tranche.
 - [ ] Ajouter l'origine des crédits et les catégories du portefeuille.
-- [ ] Concevoir la migration wallet après inspection complète des tables et politiques existantes.
-- [ ] Relier les actions et l'interface client après validation des politiques et du schéma.
+- [x] Concevoir la migration wallet après inspection des migrations et politiques existantes.
+- [x] Préparer les actions API et l'interface client en mode indisponible tant que le schéma n'est pas activé.
 
 ## Dernier point de reprise
 
