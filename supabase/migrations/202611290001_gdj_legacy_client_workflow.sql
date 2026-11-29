@@ -147,7 +147,7 @@ for select to authenticated using (
 create policy client_quote_versions_insert_admin on public.client_quote_versions
 for insert to authenticated with check (
   public.is_merkora_admin() and created_by = (select auth.uid()) and exists (
-    select 1 from public.client_quotes q where q.id = quote_id and q.client_user_id = client_user_id
+    select 1 from public.client_quotes q where q.id = public.client_quote_versions.quote_id and q.client_user_id = public.client_quote_versions.client_user_id
   )
 );
 
@@ -168,7 +168,7 @@ for insert to authenticated with check (
   public.is_merkora_admin() and created_by = (select auth.uid()) and exists (
     select 1 from public.client_quote_versions v
     join public.client_quote_decisions d on d.quote_version_id = v.id
-    where v.id = quote_version_id and v.client_user_id = client_user_id
+    where v.id = public.client_invoices.quote_version_id and v.client_user_id = public.client_invoices.client_user_id
       and v.published_at is not null and d.client_user_id = client_user_id and d.decision = 'accepted'
   )
 );
@@ -203,18 +203,18 @@ for insert to authenticated with check (
     join public.client_quotes q on q.id = v.quote_id
     join public.client_requests r on r.id = q.request_id
     where i.id = invoice_id and i.client_user_id = client_user_id
-      and v.id = quote_version_id and v.client_user_id = client_user_id and v.published_at is not null
-      and q.request_id = request_id and r.user_id = client_user_id
-      and i.total_amount = invoice_total_at_launch
-      and exists (select 1 from public.client_quote_decisions d where d.quote_version_id = quote_version_id and d.client_user_id = client_user_id and d.decision = 'accepted')
-      and required_amount <= (
+      and v.id = public.client_project_launches.quote_version_id and v.client_user_id = public.client_project_launches.client_user_id and v.published_at is not null
+      and q.request_id = public.client_project_launches.request_id and r.user_id = public.client_project_launches.client_user_id
+      and i.total_amount = public.client_project_launches.invoice_total_at_launch
+      and exists (select 1 from public.client_quote_decisions d where d.quote_version_id = public.client_project_launches.quote_version_id and d.client_user_id = public.client_project_launches.client_user_id and d.decision = 'accepted')
+      and public.client_project_launches.required_amount <= (
         select coalesce(sum(p.amount),0) from public.client_payment_reviews pr
         join public.client_payment_declarations p on p.id = pr.payment_declaration_id
         where pr.invoice_id = client_project_launches.invoice_id
           and pr.client_user_id = client_project_launches.client_user_id and pr.status = 'confirmed'
           and p.invoice_id = client_project_launches.invoice_id and p.client_user_id = client_project_launches.client_user_id
       )
-      and confirmed_amount_at_launch = (
+      and public.client_project_launches.confirmed_amount_at_launch = (
         select coalesce(sum(p.amount),0) from public.client_payment_reviews pr
         join public.client_payment_declarations p on p.id = pr.payment_declaration_id
         where pr.invoice_id = client_project_launches.invoice_id
