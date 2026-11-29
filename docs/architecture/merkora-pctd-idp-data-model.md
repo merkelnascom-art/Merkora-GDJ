@@ -296,7 +296,6 @@ This code protects the Next.js admin routes, but it does not rewrite production 
 - Admin server actions that mutate data must call the same server-side admin guard; a protected page layout alone is not sufficient to secure independent route handlers or server actions.
 - Never expose a Supabase service-role/secret key to the browser.
 
-
 ## 14. Commercial modes and protection against double billing
 
 The automatic quote engine now requires one explicit commercial mode for each calculation:

@@ -79,6 +79,9 @@ set search_path = ''
 as $$
 begin
   if tg_op = 'UPDATE' then
+    if nullif(btrim(current_setting('app.pctd_change_reason', true)), '') is null then
+      raise exception 'Un motif est obligatoire pour modifier un tarif PCTD.';
+    end if;
     if new.id <> old.id or new.rule_key <> old.rule_key or new.created_at <> old.created_at then
       raise exception 'L’identifiant, la clé et la date de création d’un tarif sont immuables.';
     end if;
@@ -139,6 +142,91 @@ begin
 end;
 $$;
 
+
+-- Audited update boundary. SECURITY INVOKER keeps table grants and RLS in force.
+create or replace function public.pctd_update_tariff_rule(
+  p_rule_id uuid,
+  p_change_reason text,
+  p_label text,
+  p_description text,
+  p_capability_id text,
+  p_domain_ids text[],
+  p_module_ids text[],
+  p_billing_mode text,
+  p_unit_price_xof bigint,
+  p_unit_label text,
+  p_complexity_multipliers jsonb,
+  p_status text,
+  p_valid_from date,
+  p_valid_until date
+)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  if auth.uid() is null or not public.is_merkora_admin() then
+    raise exception 'Accès administrateur requis.' using errcode = '42501';
+  end if;
+  if nullif(btrim(p_change_reason), '') is null then
+    raise exception 'Le motif de modification est obligatoire.';
+  end if;
+  perform set_config('app.pctd_change_reason', left(btrim(p_change_reason), 500), true);
+  update public.pctd_tariff_rules
+  set label = p_label,
+      description = p_description,
+      capability_id = p_capability_id,
+      domain_ids = p_domain_ids,
+      module_ids = p_module_ids,
+      billing_mode = p_billing_mode,
+      unit_price_xof = p_unit_price_xof,
+      unit_label = p_unit_label,
+      complexity_multipliers = p_complexity_multipliers,
+      status = p_status,
+      valid_from = p_valid_from,
+      valid_until = p_valid_until,
+      updated_by = auth.uid()
+  where id = p_rule_id
+  returning id into v_id;
+  if v_id is null then
+    raise exception 'Tarif introuvable.';
+  end if;
+  return v_id;
+end;
+$$;
+
+create or replace function public.pctd_archive_tariff_rule(
+  p_rule_id uuid,
+  p_change_reason text
+)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  if auth.uid() is null or not public.is_merkora_admin() then
+    raise exception 'Accès administrateur requis.' using errcode = '42501';
+  end if;
+  if nullif(btrim(p_change_reason), '') is null then
+    raise exception 'Le motif d’archivage est obligatoire.';
+  end if;
+  perform set_config('app.pctd_change_reason', left(btrim(p_change_reason), 500), true);
+  update public.pctd_tariff_rules
+  set status = 'archived',
+      updated_by = auth.uid()
+  where id = p_rule_id and status <> 'archived'
+  returning id into v_id;
+  if v_id is null then
+    raise exception 'Tarif introuvable ou déjà archivé.';
+  end if;
+  return v_id;
+end;
+$$;
+
 drop trigger if exists pctd_tariff_rules_prepare_update on public.pctd_tariff_rules;
 create trigger pctd_tariff_rules_prepare_update
 before insert or update on public.pctd_tariff_rules
@@ -192,7 +280,14 @@ drop policy if exists pctd_quote_evaluations_admin_insert on public.pctd_quote_e
 create policy pctd_quote_evaluations_admin_insert on public.pctd_quote_evaluations
 for insert to authenticated with check (public.is_merkora_admin());
 
+-- Trigger-only audit function and public RPCs are not callable by anonymous/public roles.
+revoke all on function public.pctd_audit_tariff_rule_change() from public, anon, authenticated;
+revoke all on function public.pctd_update_tariff_rule(uuid, text, text, text, text, text[], text[], text, bigint, text, jsonb, text, date, date) from public, anon;
+revoke all on function public.pctd_archive_tariff_rule(uuid, text) from public, anon;
+
 -- Explicit API grants: RLS remains the row-level security boundary.
+grant execute on function public.pctd_update_tariff_rule(uuid, text, text, text, text, text[], text[], text, bigint, text, jsonb, text, date, date) to authenticated;
+grant execute on function public.pctd_archive_tariff_rule(uuid, text) to authenticated;
 grant select, insert, update on public.pctd_tariff_rules to authenticated;
 grant select on public.pctd_tariff_history to authenticated;
 grant select, insert on public.pctd_quote_evaluations to authenticated;

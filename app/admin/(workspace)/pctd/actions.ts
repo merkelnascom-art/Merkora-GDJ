@@ -52,6 +52,7 @@ export async function saveTariff(formData: FormData) {
   const validFrom = textValue(formData, "valid_from");
   const validUntil = textValue(formData, "valid_until");
   const description = textValue(formData, "description");
+  const changeReason = textValue(formData, "change_reason");
   let multipliers: Record<string, number>;
   try {
     multipliers = parseMultipliers(textValue(formData, "complexity_multipliers"));
@@ -60,6 +61,8 @@ export async function saveTariff(formData: FormData) {
   }
 
   if (!ruleKey || !label || !capabilityId || !unitLabel) fail("Renseignez la clé, le nom, la capacité et l'unité.");
+  if (id && !changeReason) fail("Indiquez le motif de cette modification tarifaire.");
+  if (changeReason.length > 500) fail("Le motif ne peut pas dépasser 500 caractères.");
   if (!["fixed", "variable", "included", "manual_review"].includes(billingMode)) fail("Mode de facturation invalide.");
   if (!["draft", "active"].includes(status)) fail("Statut de tarif invalide.");
   if (!Number.isSafeInteger(price) || price < 0) fail("Le prix doit être un montant entier positif ou nul en FCFA.");
@@ -86,25 +89,45 @@ export async function saveTariff(formData: FormData) {
     updated_by: admin.id,
   };
 
-  const result = id
-    ? await supabase.from("pctd_tariff_rules").update(payload).eq("id", id).select("id").single()
-    : await supabase.from("pctd_tariff_rules").insert(payload).select("id").single();
-
-  if (result.error) fail(result.error.message);
+  if (id) {
+    const { error } = await supabase.rpc("pctd_update_tariff_rule", {
+      p_rule_id: id,
+      p_change_reason: changeReason,
+      p_label: label,
+      p_description: description || null,
+      p_capability_id: capabilityId,
+      p_domain_ids: stringList(textValue(formData, "domain_ids")),
+      p_module_ids: stringList(textValue(formData, "module_ids")),
+      p_billing_mode: billingMode,
+      p_unit_price_xof: price,
+      p_unit_label: unitLabel,
+      p_complexity_multipliers: multipliers,
+      p_status: status,
+      p_valid_from: validFrom || null,
+      p_valid_until: validUntil || null,
+    });
+    if (error) fail(error.message);
+  } else {
+    const { error } = await supabase.from("pctd_tariff_rules").insert(payload);
+    if (error) fail(error.message);
+  }
   revalidatePath("/admin/pctd");
   redirect("/admin/pctd?saved=1");
 }
 
 export async function archiveTariff(formData: FormData) {
-  const admin = await requireMerkoraAdmin();
+  await requireMerkoraAdmin();
   const supabase = await getSupabaseServerClient();
   if (!supabase) fail("Connexion à la base de données indisponible.");
   const id = textValue(formData, "id");
+  const changeReason = textValue(formData, "change_reason");
   if (!id) fail("Identifiant de tarif absent.");
-  const { error } = await supabase.from("pctd_tariff_rules")
-    .update({ status: "archived", updated_by: admin.id })
-    .eq("id", id)
-    .neq("status", "archived");
+  if (!changeReason) fail("Indiquez le motif de cet archivage.");
+  if (changeReason.length > 500) fail("Le motif ne peut pas dépasser 500 caractères.");
+  const { error } = await supabase.rpc("pctd_archive_tariff_rule", {
+    p_rule_id: id,
+    p_change_reason: changeReason,
+  });
   if (error) fail(error.message);
   revalidatePath("/admin/pctd");
   redirect("/admin/pctd?archived=1");
