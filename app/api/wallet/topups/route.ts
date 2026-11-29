@@ -23,13 +23,17 @@ export async function POST(request: NextRequest) {
 
   const paymentMethod = form.get("paymentMethod");
   const amountXof = Number(form.get("amountXof"));
+  const idempotencyKey = String(form.get("idempotencyKey") ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(idempotencyKey)) {
+    return NextResponse.json({ error: "Clé de demande invalide. Actualise le formulaire et réessaie." }, { status: 400 });
+  }
   const externalReference = String(form.get("externalReference") ?? "").trim() || null;
   const proof = form.get("proof");
   if (paymentMethod !== "celtiis" && paymentMethod !== "mtn") {
     return NextResponse.json({ error: "Choisis Celtiis ou MTN." }, { status: 400 });
   }
 
-  const requestId = crypto.randomUUID();
+  const requestId = idempotencyKey;
   let proofObjectPath: string | null = null;
   if (proof instanceof File && proof.size > 0) {
     if (!allowedTypes.has(proof.type) || proof.size > MAX_PROOF_BYTES) {
@@ -59,27 +63,38 @@ export async function POST(request: NextRequest) {
   }
 
   if (proof instanceof File && proofObjectPath) {
-    const { error: uploadError } = await supabase.storage.from(PROOF_BUCKET).upload(
-      proofObjectPath,
-      await proof.arrayBuffer(),
-      { contentType: proof.type, upsert: false },
-    );
-    if (uploadError) {
-      return NextResponse.json({ error: "La preuve n'a pas pu être envoyée. Vérifie que le stockage GDJ est activé." }, { status: 503 });
+    const folder = `${user.id}/${requestId}`;
+    const { data: existingFiles, error: listError } = await supabase.storage
+      .from(PROOF_BUCKET)
+      .list(folder, { limit: 10 });
+    if (listError) {
+      return NextResponse.json({ error: "Impossible de vérifier une éventuelle tentative précédente. Réessaie sans modifier ta demande." }, { status: 503 });
+    }
+    const fileName = proofObjectPath.split("/").pop();
+    const alreadyUploaded = (existingFiles ?? []).some(file => file.name === fileName);
+    if (!alreadyUploaded) {
+      const { error: uploadError } = await supabase.storage.from(PROOF_BUCKET).upload(
+        proofObjectPath,
+        await proof.arrayBuffer(),
+        { contentType: proof.type, upsert: false },
+      );
+      if (uploadError) {
+        return NextResponse.json({ error: "La preuve n'a pas pu être envoyée. Réessaie la même demande sans changer le reçu." }, { status: 503 });
+      }
     }
   }
 
   const { data, error } = await supabase.rpc("gdj_submit_wallet_topup", {
     p_payment_method: validated.paymentMethod,
     p_amount_xof: validated.amountXof,
+    p_idempotency_key: idempotencyKey,
     p_external_reference: validated.externalReference,
     p_proof_object_path: validated.proofObjectPath,
   });
 
   if (error || !data) {
-    if (proofObjectPath) {
-      await supabase.storage.from(PROOF_BUCKET).remove([proofObjectPath]);
-    }
+    // Keep an uploaded receipt after an uncertain database response. The same
+    // idempotency key and object path are reused safely on retry.
     const code = error?.code ?? "";
     const unavailable = ["42883", "42P01", "PGRST202", "PGRST205"].includes(code);
     return NextResponse.json({
