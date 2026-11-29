@@ -75,7 +75,7 @@ export function evaluateGdjInvoicePayment(
   const topUpXof = Math.ceil(shortfallGdj / GDJ_PER_XOF);
   const surplusAfterTopUpGdj = input.availableGdj + topUpXof * GDJ_PER_XOF - invoiceTotalGdj;
 
-  if (!Number.isSafeInteger(topUpXof) || !Number.isSafeInteger(surplusAfterTopUpGdj)) {
+  if (!Number.isSafeInteger(topUpXof) || !Number.isSafeInteger(surplusAfterTopUpGdj * 2)) {
     throw new Error("Le complément de recharge dépasse la limite autorisée.");
   }
 
