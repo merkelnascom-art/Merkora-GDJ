@@ -23,7 +23,8 @@ export async function sendIdpStaffMessage(formData: FormData): Promise<void> {
   const requestId = value(formData, "requestId");
   const body = value(formData, "body");
   const visibility = value(formData, "visibility");
-  if (!requestId || !body || !["client", "internal"].includes(visibility)) {
+  const messageKey = value(formData, "messageKey");
+  if (!requestId || !body || !messageKey || !["client", "internal"].includes(visibility)) {
     redirectWithError(requestId || "unknown", "missing-fields");
   }
 
@@ -31,6 +32,7 @@ export async function sendIdpStaffMessage(formData: FormData): Promise<void> {
     p_request_id: requestId,
     p_body: body,
     p_visibility: visibility,
+    p_message_key: messageKey,
   });
   if (error) redirectWithError(requestId, "message-failed");
 
