@@ -109,6 +109,8 @@ export interface AutomaticQuote {
   lines: AutomaticQuoteLine[];
   reviewReasons: QuoteReviewReason[];
   createdAt: string;
+  expiresAt: string;
+  validityDays: 15;
 }
 
 function review(
@@ -436,6 +438,11 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
   }
 
   const ready = reviewReasons.length === 0;
+  const createdAt = input.createdAt ?? new Date().toISOString();
+  const createdAtMs = Date.parse(createdAt);
+  if (Number.isNaN(createdAtMs)) throw new Error("La date de création du devis est invalide.");
+  const validityDays = 15 as const;
+  const expiresAt = new Date(createdAtMs + validityDays * 24 * 60 * 60 * 1000).toISOString();
   return {
     quoteId: input.quoteId,
     journey: input.journey,
@@ -450,6 +457,8 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
     customerTotalXof: totalXof + externalCostsXof,
     lines,
     reviewReasons,
-    createdAt: input.createdAt ?? new Date().toISOString(),
+    createdAt,
+    expiresAt,
+    validityDays,
   };
 }
