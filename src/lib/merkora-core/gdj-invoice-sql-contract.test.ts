@@ -6,6 +6,10 @@ const checkoutSql = readFileSync(
   resolve(process.cwd(), "docs/implementation/gdj-invoice-checkout.sql.draft"),
   "utf8",
 );
+const migrationSql = readFileSync(
+  resolve(process.cwd(), "supabase/migrations/202611290009_gdj_invoice_checkout_factory_handoff.sql"),
+  "utf8",
+);
 
 function functionBody(name: string): string {
   const start = checkoutSql.indexOf(`create or replace function public.${name}(`);
@@ -15,6 +19,11 @@ function functionBody(name: string): string {
 }
 
 describe("GDJ invoice checkout SQL contract", () => {
+  it("ships the reviewed checkout SQL as the matching numbered migration", () => {
+    const executableSql = (sql: string) => sql.split(/\\r?\\n/).filter(line => !line.trim().startsWith("--")).join("\\n").trim();
+    expect(executableSql(migrationSql)).toBe(executableSql(checkoutSql));
+    expect(migrationSql).toContain("has NOT been applied to the connected project");
+  });
   it("keeps every PL/pgSQL function body correctly dollar-quoted", () => {
     const delimiters = checkoutSql.match(/\$\$/g) ?? [];
     expect(delimiters.length % 2).toBe(0);
