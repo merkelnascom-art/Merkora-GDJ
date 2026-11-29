@@ -109,6 +109,7 @@ describe("GDJ invoice checkout SQL contract", () => {
     expect(finish).toContain("claim_token = null");
     expect(checkoutSql).toContain("grant execute on function public.gdj_claim_factory_handoff(uuid, uuid) to service_role");
     expect(checkoutSql).toContain("grant execute on function public.gdj_finish_factory_handoff(uuid, uuid, text, uuid, text, text, text) to service_role");
+    expect(checkoutSql).toContain("grant execute on function public.create_factory_job_with_tasks(jsonb, jsonb) to service_role");
   });
 
   it("requires an administrator to classify launch mode and separately authorize external budget", () => {
