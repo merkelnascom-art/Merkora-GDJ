@@ -328,4 +328,6 @@ The engine returns a provisional quote and prevents customer acceptance when:
 
 A fully included modular scope may remain a valid zero-charge scope when at least one module is present and every scope line is included. A production stage cannot be added as another billable line to a package or modular project. If a stage is genuinely sold as an independent extra, it must be quoted as a standalone service.
 
+Each billable scope line also carries a stable capability identifier. The registry evaluator resolves exactly one active tariff for the capability, domain, module and calculation date, then passes only resolved rules to the quote engine. Included lines do not require a tariff lookup; missing, ambiguous or invalid-date results are kept in the resolution report and force a provisional quote.
+
 This is a pure calculation-layer safeguard. It does not publish or persist a quote, change an official tariff, create an invoice, debit GDJ or alter the Supabase schema. Customer-facing conversion from XOF to GDJ remains a separate presentation/payment responsibility using the approved conversion rule.
