@@ -295,3 +295,45 @@ This code protects the Next.js admin routes, but it does not rewrite production 
 - Keep the OTP code single-use and do not create a fallback password or browser-only admin flag.
 - Admin server actions that mutate data must call the same server-side admin guard; a protected page layout alone is not sufficient to secure independent route handlers or server actions.
 - Never expose a Supabase service-role/secret key to the browser.
+
+
+## 14. Current IDP implementation and administrator identity review (2026-11-29)
+
+This section updates the conceptual proposal above with the actual first implementation in PR #81. Sections 5.1 and 5.2 used logical names; the migration uses the canonical physical names below.
+
+### Physical IDP tables in the migration
+
+| Logical purpose | Physical table | Important controls |
+|---|---|---|
+| Human-assistance request | `idp_requests` | Owner, assignee, status, initial description, client submission key, current dossier version, anonymization timestamp |
+| Client/team conversation | `idp_messages` | Sender identity and role, client/internal visibility, message idempotency key |
+| Assignment history | `idp_assignments` | Assignee, assigning actor, assignment/reassignment type, mandatory reason |
+| Workflow audit trail | `idp_request_events` | Actor, transition, event details and timestamp |
+| Immutable dossier versions | `idp_dossier_versions` | Version number, payload, digest, change summary, client visibility and unique publication key |
+| Client decisions | `idp_validations` | Exact dossier version, approved/changes_requested/deferred decision and comment |
+
+The first implementation uses the status vocabulary `submitted`, `triage`, `assigned`, `in_progress`, `waiting_client`, `ready_for_validation`, `changes_requested`, `validated`, `quoted`, `closed` and `cancelled`. These labels and the workflow remain a product proposal until explicitly validated; no response-time SLA is implied.
+
+### Idempotency and version rules
+
+- Request creation is keyed by `client_submission_key` per client.
+- Message creation is keyed by `client_message_key` per request and sender.
+- Dossier publication is keyed by `version_key` per request. Repeating the same publication request returns the original version; reusing the key with different content is rejected.
+- Dossier versions, messages, assignment history, request events and client validations are append-only for ordinary application roles.
+- Publishing a dossier version is the only operation that moves a request into `ready_for_validation`. A status-only action cannot impersonate publication.
+- The client decision is bound to the exact published version. A later revision creates a new version.
+
+### Current administrator helper
+
+The read-only review of the live Supabase project on 2026-11-29 confirms that `public.is_merkora_admin()` currently compares the verified JWT email, case-insensitively, with `merkora-gdj@gmail.com`; the function has an empty search path and is executable by `authenticated`, not by `anon`. The earlier observations in section 12 about the legacy email allowlists describe the historical state at the time of that review and must not be read as the current helper definition.
+
+The migration `202611270001_create_merkora_admin_identity.sql` versions this canonical helper before the PCTD and IDP migrations so a fresh environment can reproduce the same authorization rule. It is present in PR #78 with a read-only SQL smoke test, but it has not been applied to the live database.
+
+### Release state and exclusions
+
+- PR #81 contains the first IDP application workflow, client/staff/admin interfaces, a user guide, state-machine tests and the additive SQL migration.
+- TypeScript, unit tests, dependency audit and production build pass on the recorded PR #81 head.
+- The IDP migration and SQL/RLS smoke test have not been run against an isolated Supabase database yet.
+- The live Supabase project has no IDP tables from this migration. The client request form is hidden when the schema is unavailable.
+- Attachments, external notifications, SLA commitments, automatic PCTD quote creation and automatic billing are not implemented or activated.
+- No production migration, data mutation, merge or deployment is included in this work.
