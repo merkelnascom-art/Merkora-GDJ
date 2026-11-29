@@ -183,3 +183,15 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - Conseillers Supabase : avertissement sur 13 fonctions SECURITY DEFINER accessibles aux utilisateurs authentifiés ; ces RPC sont prévues comme points d'entrée et contiennent des contrôles d'identité/propriété ou d'administration, et les smoke tests vérifient leurs droits. L'avertissement Auth sur la protection des mots de passe compromis reste à traiter dans les paramètres Auth. L'audit performance signale aussi plusieurs clés étrangères non indexées (certaines historiques, certaines nouvelles) et des index encore inutilisés ; à revoir avec le trafic réel.
 - CI sur le commit de tête a09dbe7bd39ab825ab410abeeb41326caf4eafed : Verify MerKora run 46297245897 et Quality checks run 46297245900 réussis.
 - PR #82 reste ouverte et en brouillon. Aucun merge, aucun déploiement, aucune modification de main, aucun Sandbox Vercel et aucune dépense payante.
+
+
+
+## Consolidation commerciale PCTD — politique de protection
+
+- Document de référence ajouté : `docs/architecture/pctd-commercial-protection-policy.md`.
+- Il formalise la protection du prix après acceptation d'une version précise, l'absence de supplément sans accord, la correction gratuite des erreurs de réalisation, le traitement distinct des évolutions, et la conservation append-only des versions/décisions.
+- Il distingue les devis standard, complexes et exceptionnels, et décrit les ajustements de budget par simplification, retrait d'options, alternative moins coûteuse ou réalisation par phases.
+- Toute remise administrative doit être justifiée, chiffrée, attribuée à un auteur et validée séparément ; elle ne modifie jamais le registre officiel des tarifs.
+- Les seuils de complexité, plafonds/autorités de remise, règles de cumul et conditions détaillées de paiement par phase restent ouverts : aucune valeur par défaut n'a été inventée.
+- Cette tranche est documentaire uniquement. Aucun calculateur, écran, RPC, migration, donnée Supabase, paiement, fusion ou déploiement n'a été modifié.
+- Prochaine étape d'implémentation : traduire ces invariants en tests comportementaux puis dans le modèle de version/devis et les contrôles de publication/acceptation, sans changer le schéma avant audit et validation isolée.
