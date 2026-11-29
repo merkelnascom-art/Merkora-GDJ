@@ -195,3 +195,22 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - Les seuils de complexité, plafonds/autorités de remise, règles de cumul et conditions détaillées de paiement par phase restent ouverts : aucune valeur par défaut n'a été inventée.
 - Cette tranche est documentaire uniquement. Aucun calculateur, écran, RPC, migration, donnée Supabase, paiement, fusion ou déploiement n'a été modifié.
 - Prochaine étape d'implémentation : traduire ces invariants en tests comportementaux puis dans le modèle de version/devis et les contrôles de publication/acceptation, sans changer le schéma avant audit et validation isolée.
+
+
+## Reprise sans environnement payant — 29 novembre 2026
+
+- Travail effectué sur `feature/merkora-wallet-drt-integration`, sans fusion, déploiement, modification de `main`, ni écriture sur la base Supabase réelle.
+- Contrat SQL de facturation enrichi dans `docs/implementation/gdj-invoice-checkout.sql.draft` :
+  - versions de devis et décisions client protégées contre UPDATE/DELETE (historique append-only) ;
+  - publication, acceptation et création de devis sérialisées par verrouillage du groupe de devis ;
+  - facturation admin bloquée si le snapshot PCTD n'autorise pas l'acceptation ;
+  - un devis déjà accepté reste payable selon son snapshot contractuel, même si sa date d'affichage expire ou qu'une version ultérieure est créée ;
+  - validation stricte des totaux XOF/GDJ du snapshot avant débit ;
+  - création atomique du lancement commercial `client_project_launches` et de l'outbox après le débit GDJ, avec idempotence et contrôle de conflit sur la demande ;
+  - les reprises de paiement relisent désormais le statut réel de l'outbox au lieu de retourner systématiquement « pending ».
+- Tests de contrat ajoutés dans `src/lib/merkora-core/gdj-invoice-sql-contract.test.ts` pour l'immutabilité, la sérialisation publication/acceptation, le snapshot accepté et le lancement commercial.
+- Commits de cette reprise : `48ca99328ad0b0914dcdc2f268b383dff1360918`, `df3d2c3a538e7ce53f5b86a42dc9c6ebe7477db1`, `27ad4d989691c0a5cf636189bdcc10f8cd4cdccc`, `e1452e4a18e65d6e031c84deafc62fe7c8ba75e2`, `425175a93a3e22fc3a0d613899cdfc55ec666f15`.
+- Limites de vérification : la CLI Supabase n'est pas installée dans l'environnement local disponible ; le dépôt n'a pas pu être cloné depuis GitHub depuis cet environnement réseau. Aucun test Vitest ni PostgreSQL n'a donc été exécuté après ces changements. Les tests sont ajoutés mais non déclarés passants.
+- Le SQL demeure un `.draft` : il n'a pas été converti par `supabase migration new`, n'a pas été appliqué et les RPC de facture/paiement/outbox ne sont pas actifs sur le projet réel.
+- Raccordement restant à finaliser : l'outbox enregistre maintenant le lancement commercial attendu par le worker, mais aucun consommateur ne déclenche encore automatiquement le workflow GitHub. Le worker déployé exige un `project_factory_job` déjà créé, un plan versionné dont les empreintes correspondent, les approbations admin `admin_review` et `execution_authorization`, et le lancement commercial confirmé. Le workflow GitHub est déclenché par `workflow_dispatch` et exécute un Vercel Sandbox ; son déclenchement n'a pas été tenté pour éviter des frais. La fonction Edge déployée ne fait pas confiance à la branche wallet actuelle pour son identité GitHub OIDC.
+- Prochaine étape sûre : générer la migration avec la Supabase CLI dans un environnement gratuit disponible, l'exécuter sur PostgreSQL local, compléter les tests comportementaux réels, puis concevoir un dispatch explicite et autorisé de la Fabrique qui respecte les approbations et les coûts. Ne pas appliquer au projet Supabase réel sans validation séparée.
