@@ -51,9 +51,10 @@ describe("MerKora master tariff catalog", () => {
 
   it("returns an accessible reconstructed quote in GDJ", () => {
     const quote = quoteTariff("WEB-007", "low");
-    expect(quote.priceXof).toBe(30000);
-    expect(quote.priceGdj).toBe(120000);
+    expect(quote.priceXof).toBe(24000);
+    expect(quote.priceGdj).toBe(96000);
     expect(quote.status).toBe("reconstructed");
+    expect(quoteTariff("WEB-007", "very_high").priceXof).toBe(52500);
   });
 
   it("totals basket lines individually and never authorizes a debit", () => {
