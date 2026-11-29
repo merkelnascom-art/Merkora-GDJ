@@ -21,9 +21,12 @@ const STATUS_LABELS: Record<string, string> = {
 export default async function IdpPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ error?: string }>;
+  searchParams?: Promise<{ error?: string; submissionKey?: string }>;
 }) {
   const params = searchParams ? await searchParams : {};
+  const submissionKey = params.submissionKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.submissionKey)
+    ? params.submissionKey
+    : randomUUID();
   const context = await getAuthenticatedContext();
 
   return (
@@ -68,7 +71,7 @@ export default async function IdpPage({
               <h2>Nouvelle demande d'accompagnement</h2>
               <p>Présente ton activité, ton idée ou la difficulté que tu souhaites résoudre. Tu n'as pas besoin de connaître les termes techniques.</p>
               <form action={createIdpRequest} className="mk2-idp-form">
-                <input type="hidden" name="submissionKey" value={randomUUID()} />
+                <input type="hidden" name="submissionKey" value={submissionKey} />
                 <label>
                   <span>Titre de la demande</span>
                   <input name="title" required maxLength={160} placeholder="Ex. : Organiser la gestion de mon centre de formation" />
