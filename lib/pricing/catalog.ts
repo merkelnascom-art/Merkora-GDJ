@@ -7,6 +7,7 @@
  * "historical-recovered". Aucun devis ne doit être débité sans acceptation.
  */
 export type TariffStatus = "historical-recovered" | "reconstructed";
+export type BillingAudience = "client" | "internal";
 export type TariffTier = "essential" | "standard" | "advanced";
 
 export interface TierPrice {
@@ -23,6 +24,7 @@ export interface TariffItem {
   name: string;
   description: string;
   status: TariffStatus;
+  billingAudience: BillingAudience;
   tiers: Record<TariffTier, TierPrice>;
   billingUnit: "project" | "module" | "month" | "year" | "usage";
   includes: string[];
@@ -40,10 +42,12 @@ const tiers = (base: number): Record<TariffTier, TierPrice> => ({
 const item = (
   code: string, domain: string, category: string, name: string, base: number,
   billingUnit: TariffItem["billingUnit"] = "project",
+  billingAudience: BillingAudience = "client",
 ): TariffItem => ({
   code, domain, category, name,
   description: `${name} — prestation MerKora configurable selon le périmètre validé.`,
   status: "reconstructed",
+  billingAudience,
   tiers: tiers(base),
   billingUnit,
   includes: ["Cadrage du périmètre convenu", "Configuration correspondant au niveau choisi", "Vérification fonctionnelle de base"],
@@ -57,6 +61,7 @@ const recovered = (
   code, domain, category, name,
   description: `${name} — fourchette tarifaire historique retrouvée, à conserver comme référence.`,
   status: "historical-recovered",
+  billingAudience: "client",
   tiers: {
     essential: p(min, Math.round((min + max) / 2), max, min),
     standard: p(min, Math.round((min + max) / 2), max, Math.round((min + max) / 2)),
@@ -235,11 +240,11 @@ const reconstructed: TariffItem[] = [
   item("INF-013","Infrastructure","Maintenance","Maintenance évolutive",10000,"month"),
   item("INF-014","Infrastructure","Déploiement","Mise en service initiale",5000),
   item("INF-015","Infrastructure","Déploiement","Migration d'hébergement",5000),
-  item("API-001","Consommations externes","IA","Budget IA / appels API",500,"usage"),
-  item("API-002","Consommations externes","Communication","Envoi SMS",10,"usage"),
-  item("API-003","Consommations externes","Communication","Messages WhatsApp via fournisseur",25,"usage"),
-  item("API-004","Consommations externes","Communication","E-mails transactionnels",1,"usage"),
-  item("API-005","Consommations externes","Cartographie","Requêtes cartographiques",10,"usage"),
+  item("API-001","Coûts internes fournisseurs","IA","Coût fournisseur IA / appels API",500,"usage","internal"),
+  item("API-002","Coûts internes fournisseurs","Communication","Coût fournisseur SMS",10,"usage","internal"),
+  item("API-003","Coûts internes fournisseurs","Communication","Coût fournisseur WhatsApp",25,"usage","internal"),
+  item("API-004","Coûts internes fournisseurs","Communication","Coût fournisseur e-mails transactionnels",1,"usage","internal"),
+  item("API-005","Coûts internes fournisseurs","Cartographie","Coût fournisseur cartographie",10,"usage","internal"),
   item("API-006","Consommations externes","Paiements","Frais d'intégration fournisseur de paiement",5000,"project"),
   // Intégrations et modules transversaux
   item("INT-001","Intégrations","Communication","Intégration e-mail",5000,"module"),
@@ -292,6 +297,7 @@ export function getTariff(code: string): TariffItem | undefined {
 export function quoteTariff(code: string, tier: TariffTier) {
   const entry = getTariff(code);
   if (!entry) throw new Error(`Tarif inconnu : ${code}`);
+  if (entry.billingAudience !== "client") throw new Error(`Tarif interne non facturable au client : ${code}`);
   const priceXof = entry.tiers[tier].merkoraXof;
   return {
     code: entry.code,
