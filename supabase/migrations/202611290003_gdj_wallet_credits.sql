@@ -131,7 +131,7 @@ begin
     raise exception 'Une référence de paiement vérifié est obligatoire pour créditer une recharge.';
   end if;
   if p_credit_source = 'subscription' and v_external_reference is null then
-    raise exception 'Une référence d'événement d'abonnement est obligatoire.';
+    raise exception 'Une référence d''événement d''abonnement est obligatoire.';
   end if;
 
   select * into v_account
@@ -216,7 +216,7 @@ begin
             and credit_source = 'subscription'
             and external_reference = v_external_reference
         ) then
-        raise exception 'Ce bonus a déjà été attribué pour cet événement d'abonnement.';
+        raise exception 'Ce bonus a déjà été attribué pour cet événement d''abonnement.';
       end if;
       raise exception 'Cette clé idempotente est déjà utilisée par une autre opération GDJ.';
     end if;
