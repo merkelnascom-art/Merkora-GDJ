@@ -1,3 +1,4 @@
+import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 import Link from "next/link";
 import {
   getBaselineModuleLabel,
@@ -20,6 +21,9 @@ export default function CataloguePage() {
         </Link>
         <Link className="mk2-space-back" href="/">← Accueil MerKora GDJ</Link>
       </header>
+
+      <section className="mk2-space-content mk2-catalogue-content">
+      <AccountWorkspaceNav active="/catalogue" />
 
       <section className="mk2-space-content mk2-catalogue-content">
         <span className="mk2-space-kicker">ESPACE PRODUITS ET OFFRES</span>
