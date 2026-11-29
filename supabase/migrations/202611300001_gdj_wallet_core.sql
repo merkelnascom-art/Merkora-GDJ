@@ -58,7 +58,9 @@ create table if not exists public.gdj_wallet_ledger (
   constraint gdj_wallet_ledger_transfer_shape check (
     (entry_kind = 'transfer_out'
       and transfer_id is not null
+      and transfer_amount_half_gdj is not null
       and transfer_amount_half_gdj > 0
+      and fee_half_gdj is not null
       and fee_half_gdj >= 0
       and amount_half_gdj = transfer_amount_half_gdj + fee_half_gdj)
     or
@@ -179,19 +181,45 @@ begin
 
   select * into v_sender
   from public.gdj_wallet_accounts
-  where user_id = v_user_id and status = 'active';
+  where user_id = v_user_id;
   if not found then
     raise exception 'Aucun portefeuille GDJ actif n’est associé à ce compte.';
   end if;
 
   select * into v_recipient
   from public.gdj_wallet_accounts
-  where wallet_number = upper(btrim(p_recipient_wallet_number)) and status = 'active';
+  where wallet_number = upper(btrim(p_recipient_wallet_number));
   if not found then
     raise exception 'Portefeuille destinataire introuvable ou indisponible.';
   end if;
   if v_sender.id = v_recipient.id then
     raise exception 'Un transfert GDJ vers soi-même est interdit.';
+  end if;
+
+  -- A completed request remains replayable even if an account is frozen later.
+  select * into v_existing
+  from public.gdj_wallet_transfers
+  where idempotency_key = btrim(p_idempotency_key);
+
+  if found then
+    if v_existing.sender_account_id <> v_sender.id
+      or v_existing.recipient_account_id <> v_recipient.id
+      or v_existing.amount_half_gdj <> p_amount_gdj * 2 then
+      raise exception 'Cette clé idempotente est déjà liée à un autre transfert.';
+    end if;
+    return jsonb_build_object(
+      'transfer_id', v_existing.id,
+      'status', 'completed',
+      'amount_gdj', v_existing.amount_half_gdj / 2,
+      'fee_gdj', v_existing.fee_half_gdj::numeric / 2,
+      'total_debit_gdj', (v_existing.amount_half_gdj + v_existing.fee_half_gdj)::numeric / 2,
+      'recipient_wallet_number', v_recipient.wallet_number,
+      'replayed', true
+    );
+  end if;
+
+  if v_sender.status <> 'active' or v_recipient.status <> 'active' then
+    raise exception 'Un des portefeuilles est temporairement indisponible.';
   end if;
 
   -- A deterministic lock order prevents deadlocks for simultaneous opposite transfers.
@@ -201,7 +229,7 @@ begin
   order by a.id
   for update;
 
-  -- Recheck idempotency after locking: a concurrent identical request may have committed.
+  -- Recheck after acquiring account locks to serialize concurrent requests.
   select * into v_existing
   from public.gdj_wallet_transfers
   where idempotency_key = btrim(p_idempotency_key);
