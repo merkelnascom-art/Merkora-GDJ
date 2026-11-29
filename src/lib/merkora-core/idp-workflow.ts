@@ -50,10 +50,7 @@ const STAFF_TRANSITIONS: Readonly<Partial<Record<IdpRequestStatus, readonly IdpR
 
 /** Owners, assigned counselors and administrators may view a request. */
 export function canViewIdpRequest(actor: IdpActor, request: IdpRequestAccess): boolean {
-  if (ADMIN_ROLES.has(actor.role)) {
-    if ((to === "in_progress" || to === "waiting_client") && request.assignedTo === null) return false;
-    return true;
-  }
+  if (ADMIN_ROLES.has(actor.role)) return true;
   if (actor.role === "client" && actor.userId === request.clientUserId) return true;
   return STAFF_ROLES.has(actor.role) && actor.userId === request.assignedTo;
 }
@@ -83,7 +80,10 @@ export function canTransitionIdpStatus(
 ): boolean {
   if (!ALLOWED_TRANSITIONS[from]?.includes(to)) return false;
 
-  if (ADMIN_ROLES.has(actor.role)) return true;
+  if (ADMIN_ROLES.has(actor.role)) {
+    if ((to === "in_progress" || to === "waiting_client") && request.assignedTo === null) return false;
+    return true;
+  }
 
   if (actor.role === "client") {
     return actor.userId === request.clientUserId
