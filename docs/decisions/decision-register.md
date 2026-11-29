@@ -90,6 +90,7 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | PCTD-015 | Prestation autonome | Une prestation supplémentaire vendue seule utilise son tarif autonome PCTD. | CONFIRMÉ | Ne pas la cumuler artificiellement avec un prix complet de projet. |
 | PCTD-016 | Coûts externes | Domaines, hébergement, licences et fournisseurs sont affichés séparément des prestations MerKora. | CONFIRMÉ | Les coûts externes ne sont pas débités comme consommation GDJ MerKora. |
 | PCTD-017 | Totaux | Séparer le sous-total des prestations MerKora, les coûts externes et le total client. | CONFIRMÉ | Total client = prestations MerKora + coûts externes ; aucune double addition des étapes. |
+| PCTD-018 | Conversion GDJ | Le sous-total des prestations MerKora est converti à 4 GDJ par FCFA/XOF ; les coûts externes restent séparés en FCFA. | CONFIRMÉ | Les coûts externes ne deviennent pas une consommation GDJ MerKora. |
 
 ## Décisions réalisation et exploitation
 
