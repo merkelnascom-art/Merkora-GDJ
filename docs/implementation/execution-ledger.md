@@ -65,16 +65,11 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 ## Lot 3 — Fondations applicatives
 
 - [ ] Revue de la séparation Catalogue / IDP / DRT sur la prévisualisation.
-- [x] Persistance des dossiers et reprise multi-appareil — code préparé dans la PR #80 ; TypeScript, tests et build CI vérifiés sur son HEAD. PR encore en brouillon.
+- [ ] Persistance des dossiers et reprise multi-appareil.
 - [ ] Authentification et permissions de chaque espace.
 - [ ] Parcours DRT adaptatif complet.
 - [ ] Parcours Catalogue et configurateurs spécialisés.
-- [x] Workflow IDP — demande persistante, affectation, messages idempotents, notes internes, versions immuables et validation client implémentés dans la PR #81.
-- [x] Rendre la publication d'une version de dossier idempotente avec une clé stable et une contrainte unique par demande ; une nouvelle tentative ne crée pas de version doublon.
-- [x] Masquer le formulaire client tant que le schéma IDP n'est pas accessible dans l'environnement.
-- [ ] Exécuter le test SQL IDP et les scénarios RLS dans un environnement Supabase isolé.
-- [ ] Vérifier la migration IDP dans un environnement Supabase isolé ; 202611290001_idp_human_guided_workflow.sql n'est pas appliquée à la base réelle.
-- [x] Ajouter le guide d'utilisation IDP pour le client, le conseiller et l'administrateur : docs/user-guide/guide-idp.md.
+- [ ] Workflow IDP, attribution des conseillers, messages et versions de dossier.
 
 ## Lot 4 — Commerce et finance
 
@@ -116,40 +111,22 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Revue de coûts et des fournisseurs.
 - [ ] Validation explicite de mise en production.
 
-## État actuel vérifié — 2026-11-29
+## Lot 3B — Workflow IDP humain
 
-### Branches et pull requests
-- PR #77 — parcours Catalogue/IDP/DRT et fondations PCTD : ouverte, brouillon, non fusionnée.
-- PR #78 — référentiel produit, journal d'exécution et audit PCTD : ouverte, brouillon, non fusionnée. La migration de l'identité administrateur canonique et son test isolé sont ajoutés à cette branche.
-- PR #79 — noyau métier du portefeuille GDJ : ouverte, brouillon ; tests CI réussis sur son HEAD.
-- PR #80 — synchronisation DRT multi-appareil : ouverte, brouillon ; tests CI réussis sur son HEAD.
-- PR #81 — workflow IDP humain : ouverte, brouillon ; TypeScript, tests unitaires, audit npm et build réussis sur le HEAD indiqué ci-dessus.
-- Aucune PR n'a été fusionnée.
+- [x] Parcours IDP indépendant de Catalogue et DRT.
+- [x] Demandes persistantes, affectation/re-affectation avec motif et historique.
+- [x] Conversation client et notes internes séparées.
+- [x] Clés idempotentes pour création de demande, messages et publication de version du dossier.
+- [x] Versions de dossier immuables et décisions client liées à une version précise.
+- [x] Formulaire client masqué tant que le schéma IDP n'est pas accessible.
+- [x] Guide client/conseiller/administrateur : docs/user-guide/guide-idp.md.
+- [x] Modèle de données et limites de mise en service documentés.
+- [ ] Exécuter la migration et le test SQL/RLS dans un environnement Supabase isolé ; ne pas appliquer à la base réelle.
+- [ ] Vérifier les accès avec plusieurs comptes clients, conseillers et administrateurs.
+- CI complète réussie sur le HEAD PR #81 055fd4c4ce5d9e079f074e7f0271e197a80e4380 : TypeScript, tests unitaires, audit npm et build.
+- PR #81 reste ouverte et en brouillon ; aucune fusion ni mise en production.
 
-### État réel de Supabase
-- Projet tvwkickjtqjqwoiidmxj : actif.
-- Historique des migrations appliquées : dernière version 20261115192400.
-- Les migrations PCTD 202611280001 et IDP 202611290001 ne sont pas appliquées.
-- La migration 202611270001_create_merkora_admin_identity.sql et son test SQL sont présents dans la PR #78 ; CI TypeScript, tests, audit npm et build réussis sur son HEAD 9ad1efb794ea1d3fc5daf8b17d03593aff1e993f. Elle n'est pas appliquée à la base réelle.
-- La fonction public.is_merkora_admin() existe déjà dans la base réelle et compare l'e-mail JWT à l'identité administrateur canonique.
-- Aucune table, politique, fonction ou donnée de production n'a été modifiée pendant cette reprise.
-
-### Vérifications et limites
-- CI IDP : TypeScript, tests unitaires, audit des dépendances et build réussis sur le commit 72eb8a8089a4b26075ca5546c79aca489fd3dfea.
-- Le guide IDP et le registre des décisions sont présents ; le contrôle CI complet du HEAD 72eb8a8089a4b26075ca5546c79aca489fd3dfea est réussi.
-- Les tests SQL IDP restent à exécuter dans un environnement isolé ; le test statique ne remplace pas une vérification RLS multi-comptes.
-- Aucune pièce jointe, notification externe, SLA, création automatique de devis ou facturation IDP n'est activée.
-- Supabase Advisor signale la protection contre les mots de passe compromis désactivée ; plusieurs avertissements de performance/RLS sont également présents. Aucun réglage de sécurité n'a été changé.
-- Vercel est sur le plan Hobby ; aucun déploiement de production ni achat payant n'a été lancé.
-
-### Prochaines étapes sûres
-1. Terminer la CI de la PR #78 et vérifier la migration d'identité administrateur.
-2. Relire les migrations PCTD et IDP, puis les tester dans un environnement isolé sans données réelles.
-3. Effectuer les tests RLS avec plusieurs comptes clients, conseillers et administrateurs.
-4. Compléter les guides et critères d'acceptation de chaque parcours.
-5. Préparer les PR pour revue ; aucune fusion ou mise en production sans accord explicite.
-
-## Historique du premier point de reprise
+## Dernier point de reprise
 
 La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
 - `supabase/migrations/202611280001_pctd_tariff_registry.sql`
