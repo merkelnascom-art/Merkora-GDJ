@@ -17,8 +17,6 @@ create table if not exists public.idp_requests (
   admin_notes text,
   submitted_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint idp_requests_no_admin_assignment_for_non_admin
-    check (assigned_admin is null or assigned_admin is not null)
 );
 
 create index if not exists idp_requests_client_created_idx
@@ -78,13 +76,10 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  v_type text;
 begin
   if tg_op = 'INSERT' then
-    v_type := 'submitted';
     insert into public.idp_request_events (request_id, actor_user_id, event_type, new_status)
-    values (new.id, auth.uid(), v_type, new.status);
+    values (new.id, auth.uid(), 'submitted', new.status);
     return new;
   end if;
 
