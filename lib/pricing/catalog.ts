@@ -39,6 +39,11 @@ const tiers = (base: number): Record<TariffTier, TierPrice> => ({
   medium: p(base * 2, base * 3, base * 4, Math.round(base * 1.35)),
   high: p(base * 2, base * 3, base * 4, Math.round(base * 1.75)),
 });
+const fixedTiers = (base: number): Record<TariffTier, TierPrice> => ({
+  low: p(base * 2, base * 3, base * 4, base),
+  medium: p(base * 2, base * 3, base * 4, base),
+  high: p(base * 2, base * 3, base * 4, base),
+});
 const item = (
   code: string, domain: string, category: string, name: string, base: number,
   billingUnit: TariffItem["billingUnit"] = "project",
@@ -48,7 +53,7 @@ const item = (
   description: `${name} — prestation MerKora configurable selon le périmètre validé.`,
   status: "reconstructed",
   billingAudience,
-  tiers: tiers(base),
+  tiers: ["month", "year", "usage"].includes(billingUnit) ? fixedTiers(base) : tiers(base),
   billingUnit,
   includes: ["Cadrage du périmètre convenu", "Configuration correspondant au niveau choisi", "Vérification fonctionnelle de base"],
   excludes: ["Fonctionnalités non prévues au devis", "Frais fournisseur exceptionnels non approuvés"],
