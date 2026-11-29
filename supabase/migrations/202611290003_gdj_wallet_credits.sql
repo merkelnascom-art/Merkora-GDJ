@@ -93,8 +93,11 @@ begin
   if p_amount_gdj is null or p_amount_gdj < 1 or p_amount_gdj > 4500000000000000 then
     raise exception 'Le montant du crédit GDJ est invalide.';
   end if;
-  if p_credit_source not in ('welcome', 'purchased', 'promotional', 'subscription', 'referral', 'admin_adjustment') then
+  if p_credit_source is null or p_credit_source not in ('welcome', 'purchased', 'promotional', 'subscription', 'referral', 'admin_adjustment') then
     raise exception 'L’origine du crédit GDJ est invalide.';
+  end if;
+  if p_credit_source = 'referral' then
+    raise exception 'Les crédits de parrainage restent désactivés tant que leur montant officiel n’est pas confirmé.';
   end if;
   if p_idempotency_key is null or char_length(btrim(p_idempotency_key)) not between 8 and 160 then
     raise exception 'Une clé idempotente valide est obligatoire.';
@@ -104,6 +107,9 @@ begin
   end if;
   if v_external_reference is not null and char_length(v_external_reference) > 200 then
     raise exception 'La référence externe est trop longue.';
+  end if;
+  if p_credit_source = 'purchased' and v_external_reference is null then
+    raise exception 'Une référence de paiement vérifié est obligatoire pour créditer une recharge.';
   end if;
 
   select * into v_account
