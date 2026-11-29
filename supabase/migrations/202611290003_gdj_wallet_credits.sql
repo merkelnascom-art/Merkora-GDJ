@@ -222,7 +222,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user_id uuid := auth.uid();
   v_account public.gdj_wallet_accounts%rowtype;
@@ -319,7 +319,7 @@ begin
     'recent_entries', v_recent_entries
   );
 end;
-$;
+$$;
 
 revoke all on function public.gdj_get_wallet_summary() from public, anon;
 grant execute on function public.gdj_get_wallet_summary() to authenticated;
