@@ -1,0 +1,199 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+type PaymentEvaluation =
+  | { status: "ready"; invoiceTotalGdj: number; availableGdj: number; remainingGdj: number; shortfallGdj: 0; topUpXof: 0; surplusAfterTopUpGdj: number }
+  | { status: "insufficient_balance"; invoiceTotalGdj: number; availableGdj: number; remainingGdj: 0; shortfallGdj: number; topUpXof: number; surplusAfterTopUpGdj: number }
+  | { status: "already_paid" }
+  | { status: "blocked"; reason: string };
+
+type Invoice = {
+  id: string;
+  invoice_number: string;
+  description: string;
+  currency: string;
+  total_amount: number;
+  amountXof: number;
+  amountGdj: number;
+  due_date: string | null;
+  created_at: string;
+  gdj_payment_enabled: boolean;
+  payment_status: string;
+  paymentEvaluation: PaymentEvaluation;
+  payment: null | {
+    payment_reference: string;
+    amount_gdj: number;
+    amount_xof: number;
+    status: string;
+    created_at: string;
+    factory_handoff_status: string | null;
+    factory_job_id: string | null;
+  };
+};
+
+type InvoiceResponse = {
+  wallet: { availableGdj: number; equivalentXof: number };
+  invoices: Invoice[];
+};
+
+const formatGdj = (value: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(value) + " GDJ";
+const formatXof = (value: number) => new Intl.NumberFormat("fr-FR").format(value) + " FCFA";
+
+function handoffLabel(value: string | null | undefined) {
+  if (!value) return "En attente du traitement de fabrication";
+  const labels: Record<string, string> = {
+    queued: "Dans la file de fabrication",
+    already_queued: "Fabrication déjà programmée",
+    handoff_pending: "Transmission à réconcilier",
+    awaiting_plan: "En attente du plan de fabrication",
+    awaiting_approval: "En attente des validations administratives",
+    needs_project_link: "Projet à associer au compte",
+    building: "Fabrication en cours",
+    completed: "Fabrication terminée",
+    failed: "Échec à examiner",
+  };
+  return labels[value] ?? value.replaceAll("_", " ");
+}
+
+export function ClientGdjInvoicesPanel() {
+  const [data, setData] = useState<InvoiceResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [shortfalls, setShortfalls] = useState<Record<string, { amountGdj: number; amountXof: number; surplusGdj: number }>>({});
+  const [idempotencyKeys, setIdempotencyKeys] = useState<Record<string, string>>({});
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/client/invoices", { cache: "no-store" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Les factures GDJ ne sont pas disponibles.");
+      setData(body as InvoiceResponse);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de charger les factures.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function pay(invoice: Invoice) {
+    const key = idempotencyKeys[invoice.id] ?? crypto.randomUUID();
+    setIdempotencyKeys(current => ({ ...current, [invoice.id]: key }));
+    setBusy(invoice.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`/api/client/invoices/${invoice.id}/pay`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idempotencyKey: key }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 409 && body.status === "insufficient_balance") {
+        setShortfalls(current => ({
+          ...current,
+          [invoice.id]: {
+            amountGdj: Number(body.shortfall_gdj ?? body.shortfallGdj ?? 0),
+            amountXof: Number(body.top_up_xof ?? body.topUpXof ?? 0),
+            surplusGdj: Number(body.surplus_after_top_up_gdj ?? body.surplusAfterTopUpGdj ?? 0),
+          },
+        }));
+        setNotice("Le portefeuille ne couvre pas encore cette facture. Recharge uniquement le complément indiqué.");
+        return;
+      }
+      if (!response.ok) throw new Error(body.error ?? body.message ?? "Le paiement n'a pas été confirmé.");
+      setShortfalls(current => {
+        const next = { ...current };
+        delete next[invoice.id];
+        return next;
+      });
+      setIdempotencyKeys(current => {
+        const next = { ...current };
+        delete next[invoice.id];
+        return next;
+      });
+      setNotice(body.message ?? "Facture acquittée.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Le paiement est momentanément indisponible.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <section style={{ maxWidth: 1080, margin: "2rem auto", padding: "clamp(16px,3vw,26px)", border: "1px solid rgba(220,190,130,.24)", borderRadius: 22, background: "rgba(12,17,38,.82)", color: "#f8f5ff" }}>
+      <div style={{ color: "#d6b77a", fontSize: 10, fontWeight: 800, letterSpacing: 1.7 }}>FACTURATION · PORTEFEUILLE GDJ</div>
+      <h1 style={{ margin: "8px 0", fontSize: "clamp(24px,4vw,34px)" }}>Mes factures</h1>
+      <p style={{ color: "#c2bfd0", lineHeight: 1.7, fontSize: 13 }}>Toutes les factures de projet sont réglées en GDJ. Si ton solde est insuffisant, recharge uniquement le complément en FCFA depuis ton portefeuille, puis reviens payer la facture en GDJ.</p>
+
+      <div style={{ margin: "18px 0", padding: 16, borderRadius: 14, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)" }}>
+        <span style={{ color: "#b9b4c9", fontSize: 11 }}>Solde disponible</span>
+        <div style={{ fontSize: 25, fontWeight: 800, marginTop: 4 }}>{loading ? "Chargement…" : data ? formatGdj(data.wallet.availableGdj) : "—"}</div>
+        {data && <div style={{ color: "#aaa5ba", fontSize: 12, marginTop: 4 }}>Équivalent : {formatXof(data.wallet.equivalentXof)}</div>}
+        <Link href="/account/wallet" style={{ display: "inline-block", marginTop: 12, color: "#e4c78f", fontSize: 12, fontWeight: 800 }}>Alimenter mon portefeuille →</Link>
+      </div>
+
+      {error && <p role="alert" style={{ padding: 12, borderRadius: 10, background: "rgba(180,50,50,.14)", color: "#ffb8b0", fontSize: 12 }}>{error}</p>}
+      {notice && <p role="status" style={{ padding: 12, borderRadius: 10, background: "rgba(40,140,100,.14)", color: "#a8edce", fontSize: 12 }}>{notice}</p>}
+
+      {loading && <p style={{ color: "#b9b4c9" }}>Chargement des factures…</p>}
+      {!loading && data?.invoices.length === 0 && <div style={{ padding: 22, border: "1px dashed rgba(255,255,255,.2)", borderRadius: 14, color: "#b9b4c9" }}>Aucune facture n'est encore disponible pour ton compte.</div>}
+
+      <div style={{ display: "grid", gap: 14 }}>
+        {data?.invoices.map(invoice => {
+          const evaluation = invoice.paymentEvaluation;
+          const shortfall = shortfalls[invoice.id];
+          const paid = invoice.payment_status === "paid" || evaluation.status === "already_paid";
+          const enabled = invoice.gdj_payment_enabled;
+          return (
+            <article key={invoice.id} style={{ padding: 17, border: "1px solid rgba(255,255,255,.12)", borderRadius: 16, background: "rgba(255,255,255,.035)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
+                <div>
+                  <div style={{ color: "#d6b77a", fontSize: 10, fontWeight: 800 }}>FACTURE {invoice.invoice_number}</div>
+                  <h2 style={{ margin: "6px 0", fontSize: 18 }}>{invoice.description || "Prestation MerKora"}</h2>
+                  <div style={{ color: "#aaa5ba", fontSize: 11 }}>Émise le {new Date(invoice.created_at).toLocaleDateString("fr-FR")}</div>
+                </div>
+                <span style={{ padding: "6px 10px", borderRadius: 99, background: paid ? "rgba(40,140,100,.18)" : "rgba(214,183,122,.12)", color: paid ? "#a8edce" : "#e4c78f", fontSize: 10, fontWeight: 800 }}>{paid ? "ACQUITTÉE" : invoice.payment_status === "void" ? "ANNULÉE" : "À RÉGLER"}</span>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, margin: "16px 0", padding: 13, borderRadius: 12, background: "rgba(0,0,0,.16)" }}>
+                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Total facture</div><strong style={{ display: "block", marginTop: 5 }}>{formatGdj(invoice.amountGdj)}</strong></div>
+                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Équivalent FCFA</div><strong style={{ display: "block", marginTop: 5 }}>{formatXof(invoice.amountXof)}</strong></div>
+                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Solde portefeuille</div><strong style={{ display: "block", marginTop: 5 }}>{formatGdj(data.wallet.availableGdj)}</strong></div>
+              </div>
+
+              {paid && invoice.payment && <div style={{ padding: 12, borderRadius: 10, background: "rgba(40,140,100,.12)", color: "#b5ead0", fontSize: 12 }}>
+                <strong>Reçu : {invoice.payment.payment_reference}</strong>
+                <div style={{ marginTop: 4 }}>{formatGdj(invoice.payment.amount_gdj)} · {new Date(invoice.payment.created_at).toLocaleString("fr-FR")}</div>
+                <div style={{ marginTop: 7 }}>Fabrication : {handoffLabel(invoice.payment.factory_handoff_status)}</div>
+                {invoice.payment.factory_job_id && <div style={{ marginTop: 4 }}>Référence Fabrique : {invoice.payment.factory_job_id}</div>}
+              </div>}
+
+              {!paid && !enabled && <p style={{ color: "#aaa5ba", fontSize: 12 }}>Cette facture appartient à l'ancien circuit ou attend la publication du parcours GDJ. Elle n'est pas encore payable depuis le portefeuille.</p>}
+              {!paid && enabled && evaluation.status === "ready" && <button type="button" disabled={busy === invoice.id} onClick={() => void pay(invoice)} style={buttonStyle}>{busy === invoice.id ? "Paiement en cours…" : "Payer la facture en GDJ"}</button>}
+              {!paid && enabled && evaluation.status === "insufficient_balance" && <div style={{ color: "#e4c78f", fontSize: 12 }}>Il manque {formatGdj(evaluation.shortfallGdj)}. Recharge au moins {formatXof(evaluation.topUpXof)} pour pouvoir régler la facture.</div>}
+              {shortfall && <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: "rgba(214,183,122,.1)", color: "#f0d7a8", fontSize: 12 }}>
+                Complément nécessaire : <strong>{formatGdj(shortfall.amountGdj)}</strong> · Recharge minimale estimée : <strong>{formatXof(shortfall.amountXof)}</strong>
+                {shortfall.surplusGdj > 0 && <div style={{ marginTop: 4 }}>Après conversion, {formatGdj(shortfall.surplusGdj)} resteront dans ton portefeuille après paiement.</div>}
+                <Link href="/account/wallet" style={{ display: "inline-block", marginTop: 9, color: "#f0d7a8", fontWeight: 800 }}>Recharger le complément →</Link>
+              </div>}
+              {!paid && enabled && evaluation.status === "blocked" && <p style={{ color: "#ffcc9d", fontSize: 12 }}>Cette facture ne peut pas être réglée : {evaluation.reason === "quote_not_accepted" ? "le devis correspondant n'est pas accepté." : "son statut ne permet pas le paiement."}</p>}
+            </article>
+          );
+        })}
+      </div>
+
+      <button type="button" onClick={() => void load()} disabled={loading} style={{ ...buttonStyle, marginTop: 16, background: "transparent", border: "1px solid rgba(255,255,255,.2)", color: "#e8e4f2" }}>Actualiser les factures</button>
+    </section>
+  );
+}
+
+const buttonStyle = { border: 0, borderRadius: 10, padding: "12px 16px", background: "linear-gradient(135deg,#d8b87d,#a8874f)", color: "#182033", fontWeight: 800, cursor: "pointer" as const, fontSize: 12 };
