@@ -54,24 +54,6 @@ const item = (
   excludes: ["Fonctionnalités non prévues au devis", "Frais fournisseur exceptionnels non approuvés"],
 });
 
-const recovered = (
-  code: string, domain: string, category: string, name: string,
-  min: number, max: number,
-): TariffItem => ({
-  code, domain, category, name,
-  description: `${name} — fourchette tarifaire historique retrouvée, à conserver comme référence.`,
-  status: "historical-recovered",
-  billingAudience: "client",
-  tiers: {
-    essential: p(min, Math.round((min + max) / 2), max, min),
-    standard: p(min, Math.round((min + max) / 2), max, Math.round((min + max) / 2)),
-    advanced: p(min, Math.round((min + max) / 2), max, max),
-  },
-  billingUnit: "project",
-  includes: ["Périmètre à préciser dans le devis"],
-  excludes: ["Options et extensions non mentionnées au devis"],
-});
-
 /**
  * Catalogue initial de reconstruction : 100+ portes d'entrée métiers.
  * Les prix reconstruits sont des propositions de travail à contrôler avant
@@ -309,20 +291,7 @@ const reconstructed: TariffItem[] = [
   item("LOG-012","Transport & logistique","Entretien","Planification d’entretien",20000),
 ];
 
-const historical: TariffItem[] = [
-  recovered("HST-WEB-001","Web & présence","Sites web","Site professionnel",50000,100000),
-  recovered("HST-WEB-002","Web & présence","Contenus","Blog / média",40000,90000),
-  recovered("HST-WEB-003","Web & présence","Catalogue","Site catalogue",40000,90000),
-  recovered("HST-WEB-004","Web & présence","Commerce","E-commerce",60000,200000),
-  recovered("HST-WEB-005","Web & présence","Réservation","Réservation",30000,80000),
-  recovered("HST-WEB-006","Web & présence","Annuaire","Annuaire professionnel",80000,200000),
-  recovered("HST-WEB-007","Web & présence","Portails","Portail",50000,100000),
-  recovered("HST-APP-001","Applications","Applications web","Application web professionnelle",150000,400000),
-  recovered("HST-APP-002","Applications","Applications mobiles","Application mobile simple",50000,100000),
-  recovered("HST-REA-001","Immobilier","Gestion immobilière","Plateforme de gestion immobilière",200000,700000),
-];
-
-export const MERKORA_TARIFF_CATALOG: TariffItem[] = [...historical, ...reconstructed];
+export const MERKORA_TARIFF_CATALOG: TariffItem[] = [...reconstructed];
 
 export const GDJ_PER_XOF = 4;
 export const XOF_PER_GDJ = 0.25;
