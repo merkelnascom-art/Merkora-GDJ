@@ -75,10 +75,20 @@ Cette migration ne met pas encore en place :
 - les crédits par abonnement et parrainage ;
 - les débits de devis/prestations ;
 - les réservations, libérations et restaurations par RPC ;
-- les écrans portefeuille, recharge, transfert et historique ;
+- la recharge et l'historique complet/paginé ;
 - les notifications, contrôles anti-fraude et outils administrateur.
 
 Ces opérations doivent être ajoutées séparément avec leurs propres clés d'idempotence, validations et tests. Aucun crédit ne doit être créé à partir d'une simple déclaration client de paiement.
+
+## API et interface préparées
+
+- \`GET /api/wallet\` appelle le RPC de synthèse authentifié.
+- \`POST /api/wallet/recipient\` vérifie l'identité publique du destinataire.
+- \`POST /api/wallet/transfers\` appelle le transfert idempotent après validation des paramètres.
+- \`/account/wallet\` affiche le solde masquable, l'équivalent FCFA, les transferts et les 50 dernières écritures.
+- Le formulaire affiche le nom du destinataire, le montant reçu, les frais et le total débité avant confirmation.
+- En cas de réponse réseau incertaine, le navigateur conserve la même clé idempotente pour une nouvelle tentative.
+- Tant que la migration n'est pas appliquée, l'interface indique que le portefeuille n'est pas activé ; aucun solde fictif n'est affiché.
 
 ## Migration et vérification
 
