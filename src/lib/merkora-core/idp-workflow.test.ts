@@ -16,8 +16,10 @@ const admin: IdpActor = { userId: "admin-1", role: "superadmin" };
 const request: IdpRequestAccess = { clientUserId: "client-1", assignedTo: "designer-1" };
 
 describe("IDP access and workflow rules", () => {
-  it("allows a client to view only their own request", () => {
+  it("allows a client to view only their own request, regardless of their team role", () => {
+    const staffOwner: IdpActor = { userId: "client-1", role: "designer" };
     expect(canViewIdpRequest(owner, request)).toBe(true);
+    expect(canViewIdpRequest(staffOwner, request)).toBe(true);
     expect(canViewIdpRequest(otherClient, request)).toBe(false);
   });
 
@@ -27,9 +29,12 @@ describe("IDP access and workflow rules", () => {
     expect(canViewIdpRequest(admin, request)).toBe(true);
   });
 
-  it("allows clients to send client-visible messages but never internal notes", () => {
+  it("allows request owners to send client-visible messages but never internal notes", () => {
+    const staffOwner: IdpActor = { userId: "client-1", role: "designer" };
     expect(canSendIdpMessage(owner, request, "client")).toBe(true);
     expect(canSendIdpMessage(owner, request, "internal")).toBe(false);
+    expect(canSendIdpMessage(staffOwner, request, "client")).toBe(true);
+    expect(canSendIdpMessage(staffOwner, request, "internal")).toBe(false);
   });
 
   it("allows assigned staff and administrators to send internal or client-visible messages", () => {
