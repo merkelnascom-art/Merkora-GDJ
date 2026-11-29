@@ -1,3 +1,4 @@
+import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 "use client";
 
 import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-badge";
@@ -383,6 +384,9 @@ export default function ConversationPage() {
         <WalletBalanceBadge />
         <a className="mk-back-link" href="/">← Retour</a>
       </header>
+
+      <section className="mk-conversation-layout">
+      <AccountWorkspaceNav active="/conversation" />
 
       <section className="mk-conversation-layout">
         <div className="mk-orb-column">
