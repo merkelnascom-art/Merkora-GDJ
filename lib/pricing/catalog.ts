@@ -331,22 +331,22 @@ export const REFERRAL_BONUS_GDJ = 1000;
 export const SUBSCRIPTION_INVITEE_LIMITS = { essentiel: 3, createur: 5 } as const;
 export const SUBSCRIPTION_PLANS = {
   decouverte: {
-    priceXof: 0, yearlyPriceXof: 0, monthlyGdj: 0, initialBonusGdj: 2000,
+    priceXof: 0, yearlyPriceXof: 0, monthlyPriceGdj: 0, initialBonusGdj: 2000,
     renewalBonusGdj: 0, activeProjects: 1, users: 1, prototypesPerProject: 1,
     workspaces: 1, invitedActiveLimit: 0, graceDays: 0,
   },
   essentiel: {
-    priceXof: 2500, yearlyPriceXof: 25000, monthlyGdj: 10000, initialBonusGdj: 5000,
+    priceXof: 2500, yearlyPriceXof: 25000, monthlyPriceGdj: 10000, initialBonusGdj: 5000,
     renewalBonusGdj: 7500, activeProjects: 3, users: 1, prototypesPerProject: 2,
     workspaces: 1, invitedActiveLimit: 3, graceDays: 15,
   },
   createur: {
-    priceXof: 7500, yearlyPriceXof: 75000, monthlyGdj: 30000, initialBonusGdj: 15000,
+    priceXof: 7500, yearlyPriceXof: 75000, monthlyPriceGdj: 30000, initialBonusGdj: 15000,
     renewalBonusGdj: 22500, activeProjects: 6, users: 4, prototypesPerProject: 5,
     workspaces: 3, invitedActiveLimit: 5, graceDays: 15,
   },
   organisation: {
-    priceXof: 20000, yearlyPriceXof: 200000, monthlyGdj: 80000, initialBonusGdj: 40000,
+    priceXof: 20000, yearlyPriceXof: 200000, monthlyPriceGdj: 80000, initialBonusGdj: 40000,
     renewalBonusGdj: 60000, activeProjects: 10, users: null, prototypesPerProject: 5,
     workspaces: null, invitedActiveLimit: null, graceDays: 20,
     departments: "extensible", seats: "contractual", multiEntity: true,
