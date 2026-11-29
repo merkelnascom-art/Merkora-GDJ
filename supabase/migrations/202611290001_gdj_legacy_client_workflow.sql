@@ -136,7 +136,7 @@ for select to authenticated using (client_user_id = (select auth.uid()) or publi
 create policy client_quotes_insert_admin on public.client_quotes
 for insert to authenticated with check (
   public.is_merkora_admin() and created_by = (select auth.uid()) and exists (
-    select 1 from public.client_requests r where r.id = request_id and r.user_id = client_user_id
+    select 1 from public.client_requests r where r.id = public.client_quotes.request_id and r.user_id = public.client_quotes.client_user_id
   )
 );
 
@@ -169,7 +169,7 @@ for insert to authenticated with check (
     select 1 from public.client_quote_versions v
     join public.client_quote_decisions d on d.quote_version_id = v.id
     where v.id = public.client_invoices.quote_version_id and v.client_user_id = public.client_invoices.client_user_id
-      and v.published_at is not null and d.client_user_id = client_user_id and d.decision = 'accepted'
+      and v.published_at is not null and d.client_user_id = public.client_invoices.client_user_id and d.decision = 'accepted'
   )
 );
 
@@ -188,7 +188,7 @@ create policy client_payment_reviews_insert_admin on public.client_payment_revie
 for insert to authenticated with check (
   public.is_merkora_admin() and reviewed_by = (select auth.uid()) and exists (
     select 1 from public.client_payment_declarations p
-    where p.id = payment_declaration_id and p.invoice_id = invoice_id and p.client_user_id = client_user_id
+    where p.id = public.client_payment_reviews.payment_declaration_id and p.invoice_id = public.client_payment_reviews.invoice_id and p.client_user_id = public.client_payment_reviews.client_user_id
   )
 );
 
@@ -202,7 +202,7 @@ for insert to authenticated with check (
     join public.client_quote_versions v on v.id = i.quote_version_id
     join public.client_quotes q on q.id = v.quote_id
     join public.client_requests r on r.id = q.request_id
-    where i.id = invoice_id and i.client_user_id = client_user_id
+    where i.id = public.client_project_launches.invoice_id and i.client_user_id = public.client_project_launches.client_user_id
       and v.id = public.client_project_launches.quote_version_id and v.client_user_id = public.client_project_launches.client_user_id and v.published_at is not null
       and q.request_id = public.client_project_launches.request_id and r.user_id = public.client_project_launches.client_user_id
       and i.total_amount = public.client_project_launches.invoice_total_at_launch
