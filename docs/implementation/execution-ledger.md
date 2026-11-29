@@ -287,3 +287,42 @@ Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifi�
 - Le dossier et la demande restent deux objets différents : sauvegarder un brouillon ne transmet pas une demande.
 - À valider : CI complète sur le dernier SHA, application et smoke test de la migration uniquement sur un environnement Supabase jetable/isolé, parcours client authentifié, contrôle d'accès multi-comptes, et historique visible côté client.
 - Aucune migration Supabase n'a été appliquée. Aucun déploiement ni merge.
+
+
+## Point de reprise — 29 novembre 2026, lots 3 à 8 (fondations)
+
+### 3. DRT
+- Le socle DRT local-first et sa synchronisation cloud versionnée existaient déjà sur la branche.
+- La migration `journey` reste additive et non appliquée ; l'hypothèse de classification des anciens dossiers comme DRT doit être vérifiée sur un jeu de données isolé avant activation.
+- Les scénarios multi-comptes/appareils et conflits réels restent à tester.
+
+### 4. PCTD / devis
+- Le référentiel tarifaire administratif, son historique et le moteur pur `src/lib/merkora-core/quote-engine.ts` existent déjà.
+- Le moteur existant a été conservé comme source unique ; une seconde implémentation concurrente a été retirée.
+- Les règles existantes empêchent les prix inventés, les doublons de facturation, le cumul du prix global et des étapes, et séparent les coûts externes des prestations MerKora.
+- Les tests existants couvrent les modes packagé, modulaire, autonome, tarifs manquants/ambigus et coûts externes.
+- Reste à raccorder le moteur au cycle réel des demandes/devis, au pont vers les tables financières historiques, aux versions publiées, à l'acceptation client et aux factures. Ne pas contourner la contrainte historique `client_quotes.request_id` sans adapter explicitement le modèle.
+
+### 5. Abonnements et GDJ
+- Ajout de `src/lib/subscriptions/entitlements.ts` avec les quatre offres, prix mensuels/annuels, limites de projets, utilisateurs, prototypes, espaces et invités.
+- Ajout des contrôles de quotas et de renouvellement mensuel : pas d'auto-renouvellement par défaut, aucun débit partiel, bonus uniquement après renouvellement mensuel réussi.
+- Les bonus annuels restent explicitement bloqués car leur règle commerciale n'est pas confirmée.
+- Ajout de tests sur prix, limites, renouvellements et bonus.
+- Ajout de la page publique `/subscriptions` présentant les quatre offres et leurs limites, sans déclencher de paiement.
+- Reste à créer le stockage des contrats/abonnements, l'application transactionnelle des quotas, le renouvellement idempotent, les reçus et la gestion des expirations/grâces. Aucun renouvellement automatique n'est activé.
+
+### 6. Organisation et permissions
+- Ajout de `src/lib/organizations/authorization.ts` : permissions minimales par rôle, isolation par organisation/département/espace/projet, contrôle de membre actif, restrictions financières et conversations privées, limites de sièges.
+- Tests ajoutés pour l'isolation, les rôles, la confidentialité et les sièges.
+- Il s'agit d'un moteur de décision pur à réutiliser côté serveur ; il ne remplace pas encore les contrôles RLS ni un modèle persistant d'organisations, membres, départements, invitations et audit. Aucun droit réel n'est activé par ce seul module.
+
+### 7. Réalisation, livraison et maintenance
+- Ajout de `src/lib/merkora-core/realization-lifecycle.ts` : acceptation du devis par le client, paiement initial vérifié, démarrage administrateur, soumission de livraison, réception client, garantie corrective de 30 jours, maintenance facultative, suspension/reprise et annulation.
+- Tests ajoutés sur les transitions et les rôles autorisés.
+- Reste à connecter cette machine d'état à un stockage projet, à des jalons de paiement, aux tâches, aux pièces jointes, au procès-verbal de réception et au service de maintenance. Le code ne déclenche aucun paiement.
+
+### 8. Vérification et documentation
+- Les nouveaux tests sont ajoutés à côté des modules purs.
+- CI GitHub Actions doit être validée sur le dernier SHA de la branche après la série de modifications.
+- Les migrations IDP, dossier et GDJ n'ont pas été appliquées ; leurs smoke tests restent à exécuter sur une base jetable/isolée.
+- Aucun merge, déploiement, paiement fournisseur ou changement de données de production.
