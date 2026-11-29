@@ -30,6 +30,7 @@ export type GdjInvoicePaymentEvaluation =
   | { status: "blocked"; reason: "quote_not_accepted" | "invoice_not_payable" };
 
 const GDJ_PER_XOF = 4;
+const MIN_TOP_UP_XOF = 250;
 
 /**
  * Evaluates an all-or-nothing invoice checkout in GDJ.
@@ -72,7 +73,7 @@ export function evaluateGdjInvoicePayment(
   }
 
   const shortfallGdj = invoiceTotalGdj - input.availableGdj;
-  const topUpXof = Math.ceil(shortfallGdj / GDJ_PER_XOF);
+  const topUpXof = Math.max(MIN_TOP_UP_XOF, Math.ceil(shortfallGdj / GDJ_PER_XOF));
   const surplusAfterTopUpGdj = input.availableGdj + topUpXof * GDJ_PER_XOF - invoiceTotalGdj;
 
   if (!Number.isSafeInteger(topUpXof) || !Number.isSafeInteger(surplusAfterTopUpGdj * 2)) {
