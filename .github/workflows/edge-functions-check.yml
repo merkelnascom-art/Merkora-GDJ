@@ -23,5 +23,5 @@ jobs:
           deno-version: v2.x
       - name: Type-check Edge Functions without invoking them
         run: |
-          deno check supabase/functions/gdj-factory-handoff-dispatcher/index.ts
-          deno check supabase/functions/factory-worker/index.ts
+          deno check --config supabase/functions/deno.json supabase/functions/gdj-factory-handoff-dispatcher/index.ts
+          deno check --config supabase/functions/deno.json supabase/functions/factory-worker/index.ts
