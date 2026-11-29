@@ -386,9 +386,9 @@ begin
       'invoice_total_gdj', v_total_gdj,
       'available_gdj', v_available_half / 2,
       'shortfall_gdj', (v_required_half - v_available_half) / 2,
-      'top_up_xof', ceil(((v_required_half - v_available_half)::numeric / 2) / 4),
+      'top_up_xof', greatest(250, ceil(((v_required_half - v_available_half)::numeric / 2) / 4)),
       'surplus_after_top_up_gdj',
-        (ceil(((v_required_half - v_available_half)::numeric / 2) / 4) * 4)
+        (greatest(250, ceil(((v_required_half - v_available_half)::numeric / 2) / 4)) * 4)
           - ((v_required_half - v_available_half) / 2)
     );
   end if;
