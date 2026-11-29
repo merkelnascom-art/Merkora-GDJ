@@ -78,6 +78,7 @@ export default function ProjectsPage() {
     setBusy(true);
     let saved = 0;
     let conflicts = 0;
+    let errors = 0;
     try {
       for (const dossier of local) {
         const exists = cloud.find(item => item.id === dossier.id);
@@ -108,11 +109,15 @@ export default function ProjectsPage() {
         } else if (response.status === 401 || response.status === 503) {
           setStatus("Connexion ou configuration cloud nécessaire. Aucun dossier local n'a été supprimé.");
           return;
+        } else {
+          errors++;
         }
       }
       refreshLocal();
       await loadCloud();
-      setStatus(`Synchronisation terminée : ${saved} dossier(s) synchronisé(s), ${conflicts} conflit(s) à vérifier. Les originaux locaux sont conservés.`);
+      setStatus(`Synchronisation terminée : ${saved} dossier(s) synchronisé(s), ${conflicts} conflit(s), ${errors} erreur(s). Les originaux locaux sont conservés.`);
+    } catch {
+      setStatus("Le réseau ou le stockage local est indisponible. Les dossiers déjà enregistrés localement sont conservés.");
     } finally { setBusy(false); }
   }
 
