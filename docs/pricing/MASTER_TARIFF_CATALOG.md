@@ -9,6 +9,8 @@
 - Abonnement Organisation : `supabase/migrations/202611300001_organization_subscription_lifecycle.sql`.
 - Bonus de bienvenue et parrainage : `supabase/migrations/202611300002_gdj_welcome_referral_rewards.sql`.
 - Prix récurrents fixes : `supabase/migrations/202611300003_fix_recurring_tariff_complexity.sql`.
+- Achat et renouvellement des abonnements : `supabase/migrations/202611300004_client_subscription_checkout.sql`.
+- Revue administrative des abonnements : `supabase/migrations/202611300005_admin_subscription_review.sql`.
 - Paiement GDJ ligne par ligne : `supabase/migrations/202611290009_gdj_invoice_checkout_factory_handoff.sql`.
 
 Le catalogue de reconstruction contient 206 entrées : 200 prestations tarifables pour le client et 6 coûts internes fournisseurs. Il couvre les sites, applications, logiciels métiers, éducation, santé, commerce, finance, immobilier, transport, tourisme, agriculture, industrie, services professionnels, juridique, sport, culture, énergie, gouvernance publique, médias, RH, sécurité, IA, intégrations, abonnements, hébergement et infrastructure.
