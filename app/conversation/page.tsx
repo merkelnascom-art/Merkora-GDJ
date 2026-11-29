@@ -1,5 +1,7 @@
 "use client";
 
+import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-badge";
+
 import React, { useEffect, useState } from "react";
 import { browserDossierStorage, getLatestLocalDossier, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
 import { isDrtUnderstandingSessionPayload } from "../../src/lib/merkora-core/journey-boundaries";
@@ -292,6 +294,7 @@ export default function ConversationPage() {
           <span className="mk-brand-mark">M</span>
           <span><strong>MerKora GDJ</strong><small>GUIDED DIGITAL JOURNEY · V2</small></span>
         </a>
+        <WalletBalanceBadge />
         <a className="mk-back-link" href="/">← Retour</a>
       </header>
 

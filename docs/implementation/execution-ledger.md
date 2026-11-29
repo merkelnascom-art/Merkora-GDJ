@@ -111,6 +111,109 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Revue de coûts et des fournisseurs.
 - [ ] Validation explicite de mise en production.
 
+## Lot 4B — Persistance et transferts GDJ (préparé, non appliqué)
+
+- [x] Ajouter une migration additive pour comptes de portefeuille, transferts et ledger append-only.
+- [x] Créer un portefeuille vide à l'inscription et prévoir le rattrapage des comptes existants lors de l'application de la migration.
+- [x] Ajouter les politiques RLS de lecture propriétaire et de visibilité des transferts aux deux participants.
+- [x] Interdire les écritures directes des rôles client ; réserver les mutations aux RPC contrôlées.
+- [x] Ajouter la recherche limitée du nom public du destinataire avant transfert.
+- [x] Ajouter le RPC de transfert atomique avec verrouillage déterministe, frais exacts et clé idempotente.
+- [x] Ajouter le RPC de synthèse du portefeuille avec soldes calculés sur le ledger complet et historique récent limité à 50 écritures.
+- [x] Ajouter un smoke test SQL de schéma, privilèges, RLS, triggers et idempotence.
+- [x] Documenter les limites : aucune recharge, aucun bonus et aucun débit de devis n'est encore branché.
+- [ ] Exécuter le smoke test SQL sur une base locale ou une branche Supabase isolée.
+- [ ] Faire une revue SQL/RLS indépendante et corriger tout résultat.
+- [ ] Ajouter les RPC de crédit, recharge confirmée, réservation, débit et restauration.
+- [x] Ajouter la page portefeuille client, le masquage du solde, l'équivalent FCFA, la vérification du destinataire et l'historique récent.
+- [x] Afficher un badge compact de solde GDJ dans les en-têtes des espaces compte, projets et conversation.
+- [x] Ajouter les routes API authentifiées pour synthèse, recherche de destinataire et transfert.
+- [ ] Tester les transferts concurrents et les scénarios de rejeu sur PostgreSQL.
+- Migration préparée : `supabase/migrations/202611290002_gdj_wallet_core.sql`.
+- Test préparé : `supabase/tests/gdj_wallet_core.sql`.
+- Documentation : `docs/architecture/gdj-wallet-ledger.md`.
+- La migration n'a pas été appliquée ; aucune donnée réelle n'a été modifiée.
+
+## Lot 4B — Persistance et transferts GDJ (préparé, non appliqué)
+
+- [x] Ajouter une migration additive pour comptes de portefeuille, transferts et ledger append-only.
+- [x] Créer un portefeuille vide à l'inscription et prévoir le rattrapage des comptes existants lors de l'application de la migration.
+- [x] Ajouter les politiques RLS de lecture propriétaire et de visibilité des transferts aux deux participants.
+- [x] Interdire les écritures directes des rôles client ; réserver les mutations aux RPC contrôlées.
+- [x] Ajouter la recherche limitée du nom public du destinataire avant transfert.
+- [x] Ajouter le RPC de transfert atomique avec verrouillage déterministe, frais exacts et clé idempotente.
+- [x] Ajouter un smoke test SQL de schéma, privilèges, RLS, triggers et idempotence.
+- [x] Documenter les limites : aucune recharge, aucun bonus et aucun débit de devis n'est encore branché.
+- [ ] Exécuter le smoke test SQL sur une base locale ou une branche Supabase isolée.
+- [ ] Faire une revue SQL/RLS indépendante et corriger tout résultat.
+- [ ] Ajouter les RPC de crédit, recharge confirmée, réservation, débit et restauration.
+- [ ] Ajouter l'interface portefeuille et l'historique client.
+- [ ] Tester les transferts concurrents et les scénarios de rejeu sur PostgreSQL.
+- Migration préparée : `supabase/migrations/202611290002_gdj_wallet_core.sql`.
+- Test préparé : `supabase/tests/gdj_wallet_core.sql`.
+- Documentation : `docs/architecture/gdj-wallet-ledger.md`.
+- La migration n'a pas été appliquée ; aucune donnée réelle n'a été modifiée.
+
+## Lot 4C — Crédits GDJ contrôlés par origine (préparé, non appliqué)
+
+- [x] Ajouter le registre immuable des crédits entrants avec source et référence externe.
+- [x] Ajouter une clé idempotente unique pour chaque attribution de crédit.
+- [x] Relier chaque crédit à une écriture append-only du ledger.
+- [x] Restreindre les crédits à l'administrateur MerKora authentifié ou au service backend.
+- [x] Exiger une recharge d'au moins 1 000 GDJ (250 FCFA) et un multiple de 4 GDJ, avec référence de paiement unique vérifiée.
+- [x] Fixer le bonus de bienvenue à 2 000 GDJ et le limiter à une attribution par portefeuille.
+- [x] Exiger une référence d'événement unique pour chaque crédit d'abonnement.
+- [x] Bloquer explicitement les crédits de parrainage tant que le montant officiel reste contradictoire.
+- [x] Exposer les totaux cumulés crédités par origine sans les confondre avec les soldes disponibles par origine.
+- [x] Ajouter un smoke test SQL de privilèges, RLS, immutabilité, garde de parrainage et historique administrateur.
+- [ ] Exécuter les deux smoke tests SQL sur une base isolée.
+- [x] Ajouter une page administrateur de crédit manuel contrôlé et d'historique des attributions.
+- [ ] Ajouter la procédure de vérification du paiement auprès des opérateurs avant l'attribution d'une recharge.
+- [ ] Définir et tester l'attribution unique du bonus de bienvenue et des bonus d'abonnement via le backend.
+- [ ] Concevoir l'allocation des dépenses entre origines de crédits avant d'afficher des soldes disponibles par catégorie.
+- Migration : `supabase/migrations/202611290003_gdj_wallet_credits.sql`.
+- Test : `supabase/tests/gdj_wallet_credits.sql`.
+- Aucun crédit n'est attribué automatiquement et aucune migration n'est appliquée à la base réelle.
+
+## Dernier point de reprise
+
+La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
+- `supabase/migrations/202611280001_pctd_tariff_registry.sql`
+- `app/admin/(workspace)/pctd/actions.ts`
+- `app/admin/(workspace)/pctd/page.tsx`
+
+Les documents ajoutés :
+- `docs/product/merkora-gdj-master-specification.md`
+- `docs/decisions/decision-register.md`
+
+Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifiée. Aucune PR n'a été fusionnée. Aucun déploiement de production n'a été lancé.
+
+## Persistance GDJ — préparation
+
+- [x] Vérifier le schéma Supabase existant : aucune table `gdj_wallet_*` n'est encore présente.
+- [x] Documenter le modèle append-only, les soldes, les transferts atomiques, les réservations, RLS et les tests obligatoires dans `docs/architecture/gdj-wallet-ledger.md`.
+- [x] Préparer une migration additive versionnée : `supabase/migrations/202611290002_gdj_wallet_core.sql`.
+- [x] Préparer les RPC de synthèse, de recherche de destinataire et de transfert atomique.
+- [x] Préparer les routes API et l'interface client du portefeuille.
+- [ ] Tester migration, fonctions et RLS sur une base locale ou une branche Supabase isolée avant toute application.
+- [ ] Choisir et intégrer un fournisseur de paiement après validation explicite du parcours.
+
+Aucune table n'a été créée et aucune migration n'a été appliquée à la base réelle.
+
+## Lot 4A — Noyau métier GDJ (en cours)
+
+- [x] Définir un ledger append-only en demi-GDJ pour représenter exactement les frais de 1,5 GDJ.
+- [x] Calculer les soldes disponibles, réservés et dépensés.
+- [x] Contrôler les réservations, libérations, dépenses et restaurations.
+- [x] Calculer les frais de transfert par tranche complète de 10 GDJ selon les exemples conservés.
+- [x] Construire les deux écritures d'un transfert, avec montant exact au destinataire et frais en supplément pour l'expéditeur.
+- [x] Bloquer les montants fractionnaires de transfert tant que cette granularité n'est pas confirmée ; conserver les demi-GDJ uniquement pour les soldes et frais.
+- [x] Refuser les doublons d'opération, les soldes négatifs et les transferts insuffisamment provisionnés.
+- [x] Tests observés en échec avant implémentation, puis réussis après correction de la règle de tranche.
+- [ ] Ajouter l'origine des crédits et les catégories du portefeuille.
+- [x] Concevoir la migration wallet après inspection des migrations et politiques existantes.
+- [x] Préparer les actions API et l'interface client en mode indisponible tant que le schéma n'est pas activé.
+
 ## Dernier point de reprise
 
 La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
