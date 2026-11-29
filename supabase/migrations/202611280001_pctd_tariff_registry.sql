@@ -280,8 +280,10 @@ drop policy if exists pctd_quote_evaluations_admin_insert on public.pctd_quote_e
 create policy pctd_quote_evaluations_admin_insert on public.pctd_quote_evaluations
 for insert to authenticated with check (public.is_merkora_admin());
 
--- Trigger-only audit function must not be callable directly by API roles.
+-- Trigger-only audit function and public RPCs are not callable by anonymous/public roles.
 revoke all on function public.pctd_audit_tariff_rule_change() from public, anon, authenticated;
+revoke all on function public.pctd_update_tariff_rule(uuid, text, text, text, text, text[], text[], text, bigint, text, jsonb, text, date, date) from public, anon;
+revoke all on function public.pctd_archive_tariff_rule(uuid, text) from public, anon;
 
 -- Explicit API grants: RLS remains the row-level security boundary.
 grant execute on function public.pctd_update_tariff_rule(uuid, text, text, text, text, text[], text[], text, bigint, text, jsonb, text, date, date) to authenticated;
