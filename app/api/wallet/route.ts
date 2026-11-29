@@ -18,7 +18,7 @@ export async function GET() {
 
   const { data, error } = await supabase.rpc("gdj_get_wallet_summary");
   if (error) {
-    if (unavailableSchema(error.code)) {
+    if (unavailableSchema(error.code) || error.message?.includes("Portefeuille GDJ introuvable")) {
       return NextResponse.json({ error: "Le portefeuille GDJ n'est pas encore activé sur cet environnement." }, { status: 503 });
     }
     return NextResponse.json({ error: "Impossible de charger le portefeuille GDJ." }, { status: 500 });
