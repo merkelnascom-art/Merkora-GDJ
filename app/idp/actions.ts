@@ -1,0 +1,76 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+
+function safeText(value: FormDataEntryValue | null): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export async function createIdpRequest(formData: FormData): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) redirect("/idp?error=unconfigured");
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) redirect("/auth?next=%2Fidp");
+
+  const title = safeText(formData.get("title"));
+  const initialMessage = safeText(formData.get("initialMessage"));
+  if (!title || !initialMessage) redirect("/idp?error=missing-fields");
+
+  const { data: requestId, error } = await supabase.rpc("idp_create_request", {
+    p_title: title,
+    p_initial_message: initialMessage,
+  });
+  if (error || typeof requestId !== "string") redirect("/idp?error=create-failed");
+
+  revalidatePath("/idp");
+  redirect(`/idp/${requestId}`);
+}
+
+export async function sendIdpClientMessage(formData: FormData): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) redirect("/idp?error=unconfigured");
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) redirect("/auth?next=%2Fidp");
+
+  const requestId = safeText(formData.get("requestId"));
+  const body = safeText(formData.get("body"));
+  if (!requestId || !body) redirect("/idp?error=missing-fields");
+
+  const { error } = await supabase.rpc("idp_send_message", {
+    p_request_id: requestId,
+    p_body: body,
+    p_visibility: "client",
+  });
+  if (error) redirect(`/idp/${requestId}?error=message-failed`);
+
+  revalidatePath(`/idp/${requestId}`);
+  redirect(`/idp/${requestId}`);
+}
+
+export async function validateIdpDossier(formData: FormData): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) redirect("/idp?error=unconfigured");
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) redirect("/auth?next=%2Fidp");
+
+  const requestId = safeText(formData.get("requestId"));
+  const versionId = safeText(formData.get("versionId"));
+  const decision = safeText(formData.get("decision"));
+  const comment = safeText(formData.get("comment"));
+  if (!requestId || !versionId || !["approved", "changes_requested", "deferred"].includes(decision)) {
+    redirect("/idp?error=invalid-decision");
+  }
+
+  const { error } = await supabase.rpc("idp_validate_dossier", {
+    p_request_id: requestId,
+    p_version_id: versionId,
+    p_decision: decision,
+    p_comment: comment || null,
+  });
+  if (error) redirect(`/idp/${requestId}?error=validation-failed`);
+
+  revalidatePath(`/idp/${requestId}`);
+  redirect(`/idp/${requestId}`);
+}
