@@ -261,7 +261,9 @@ begin
       raise exception 'Le reçu joint est introuvable dans le stockage privé.';
     end if;
     v_reference := coalesce(
-      v_request.external_reference,
+      case when v_request.external_reference is not null
+        then upper(v_request.payment_method) || ':' || v_request.external_reference
+        else null end,
       'preuve-manuel:' || v_request.id::text
     );
     v_credit := public.gdj_wallet_credit(
