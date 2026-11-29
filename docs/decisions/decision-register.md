@@ -84,6 +84,12 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | PCTD-009 | Non-double-facturation | Le total projet et les allocations d'étapes ne sont pas additionnés automatiquement. | CONFIRMÉ | Un mode commercial par devis. |
 | PCTD-010 | Architecture | Tarif autonome gratuit dans le référentiel de prestations courant. | CONFIRMÉ | Les exemples antérieurs de 150 GDJ sont illustratifs, pas tarif officiel. |
 | PCTD-011 | Tarifs métier manquants | Les montants non retrouvés ne doivent pas être inventés. | CONFIRMÉ | Conserver comme non validés jusqu'à vérification. |
+| PCTD-012 | Modes commerciaux | Un devis choisit un seul mode : produit packagé, projet modulaire, prestation autonome ou coûts externes. | CONFIRMÉ | Ne jamais mélanger un prix global et des étapes facturées. |
+| PCTD-013 | Produit packagé | Un seul prix global facturable ; modules et étapes de production sont des allocations incluses. | CONFIRMÉ | Une seule ligne principale de produit. |
+| PCTD-014 | Projet modulaire | Les modules retenus sont détaillés et facturables ; les étapes de production restent internes. | CONFIRMÉ | Pas de ligne de total projet ajoutée aux modules. |
+| PCTD-015 | Prestation autonome | Une prestation supplémentaire vendue seule utilise son tarif autonome PCTD. | CONFIRMÉ | Ne pas la cumuler artificiellement avec un prix complet de projet. |
+| PCTD-016 | Coûts externes | Domaines, hébergement, licences et fournisseurs sont affichés séparément des prestations MerKora. | CONFIRMÉ | Les coûts externes ne sont pas débités comme consommation GDJ MerKora. |
+| PCTD-017 | Totaux | Séparer le sous-total des prestations MerKora, les coûts externes et le total client. | CONFIRMÉ | Total client = prestations MerKora + coûts externes ; aucune double addition des étapes. |
 
 ## Décisions réalisation et exploitation
 
@@ -128,4 +134,5 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 ## Historique de cette version
 
 - 2026-11-29 : première consolidation structurée dans le dépôt depuis les décisions connues, les documents de travail et les enregistrements consultés.
+- 2026-11-29 : précision des quatre modes commerciaux PCTD et de la séparation des coûts externes (PCTD-012 à PCTD-017).
 - Toute nouvelle décision doit être ajoutée ci-dessous avec son identifiant et son statut, sans réécrire silencieusement l'historique.
