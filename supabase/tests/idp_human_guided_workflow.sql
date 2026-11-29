@@ -78,6 +78,26 @@ begin
     raise exception 'Dossier versions must be immutable and RPC-created.';
   end if;
 
+  if has_table_privilege('authenticated', 'public.idp_assignments', 'INSERT')
+    or has_table_privilege('authenticated', 'public.idp_assignments', 'UPDATE')
+    or has_table_privilege('authenticated', 'public.idp_assignments', 'DELETE')
+    or has_table_privilege('authenticated', 'public.idp_request_events', 'INSERT')
+    or has_table_privilege('authenticated', 'public.idp_request_events', 'UPDATE')
+    or has_table_privilege('authenticated', 'public.idp_request_events', 'DELETE')
+    or has_table_privilege('authenticated', 'public.idp_validations', 'INSERT')
+    or has_table_privilege('authenticated', 'public.idp_validations', 'UPDATE')
+    or has_table_privilege('authenticated', 'public.idp_validations', 'DELETE') then
+    raise exception 'IDP assignment, event and validation history must be immutable and RPC-created.';
+  end if;
+
+  if not has_function_privilege('authenticated', 'public.idp_send_message(uuid,text,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.idp_assign_request(uuid,uuid,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.idp_set_request_status(uuid,text,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.idp_create_dossier_version(uuid,jsonb,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.idp_validate_dossier(uuid,uuid,text,text)', 'EXECUTE') then
+    raise exception 'One or more authenticated IDP RPC grants are missing.';
+  end if;
+
   if has_function_privilege('anon', 'public.idp_create_request(text,text)', 'EXECUTE')
     or not has_function_privilege('authenticated', 'public.idp_create_request(text,text)', 'EXECUTE') then
     raise exception 'IDP request RPC grants are incorrect.';
