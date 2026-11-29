@@ -5,6 +5,7 @@ import {
   NEW_ACCOUNT_BONUS_GDJ,
   REFERRAL_BONUS_GDJ,
   SUBSCRIPTION_INVITEE_LIMITS,
+  SUBSCRIPTION_PLANS,
   gdjToXof,
   quoteBasket,
   quoteTariff,
@@ -23,6 +24,8 @@ describe("MerKora master tariff catalog", () => {
     expect(NEW_ACCOUNT_BONUS_GDJ).toBe(2000);
     expect(REFERRAL_BONUS_GDJ).toBe(1000);
     expect(SUBSCRIPTION_INVITEE_LIMITS).toEqual({ essentiel: 3, createur: 5 });
+    expect(SUBSCRIPTION_PLANS.essentiel).toEqual({ priceXof: 2500, priceGdj: 10000, invitedActiveLimit: 3 });
+    expect(SUBSCRIPTION_PLANS.createur).toEqual({ priceXof: 7500, priceGdj: 30000, invitedActiveLimit: 5 });
   });
 
   it("returns a quote in GDJ while preserving the origin status", () => {
@@ -44,6 +47,7 @@ describe("MerKora master tariff catalog", () => {
 
   it("rejects unknown tariff codes and invalid quantities", () => {
     expect(() => quoteTariff("UNKNOWN", "essential")).toThrow("Tarif inconnu");
+    expect(() => quoteTariff("API-001", "essential")).toThrow("Tarif interne non facturable au client");
     expect(() => quoteBasket([{ code: "HST-WEB-004", tier: "essential", quantity: 0 }])).toThrow();
   });
 });
