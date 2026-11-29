@@ -1,7 +1,7 @@
 -- MerKora GDJ master tariff seed.
 -- Additive and idempotent: never deletes or overwrites existing administrator changes.
--- "active" makes the seeded rules available to PCTD in the test/preview integration.
--- Existing accepted quote snapshots remain immutable and retain their original price.
+-- Provider API/SMS/WhatsApp/email/maps costs are internal cost controls, not separate client charges.
+-- Reconstructed values are low-cost proposals; historical-recovered rows preserve ranges found.
 insert into public.pctd_tariff_rules
   (rule_key,label,description,capability_id,domain_ids,module_ids,billing_mode,unit_price_xof,unit_label,complexity_multipliers,status,version)
 values
@@ -147,11 +147,6 @@ values
 ('INF-013','Maintenance évolutive','Infrastructure · Maintenance','infrastructure',ARRAY['infrastructure'],ARRAY[]::text[],'fixed',10000,'month', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
 ('INF-014','Mise en service initiale','Infrastructure · Déploiement','infrastructure',ARRAY['infrastructure'],ARRAY[]::text[],'fixed',5000,'project', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
 ('INF-015','Migration d''hébergement','Infrastructure · Déploiement','infrastructure',ARRAY['infrastructure'],ARRAY[]::text[],'fixed',5000,'project', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
-('API-001','Budget IA / appels API','Consommations externes · IA','consommations-externes',ARRAY['consommations-externes'],ARRAY[]::text[],'fixed',500,'usage', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
-('API-002','Envoi SMS','Consommations externes · Communication','consommations-externes',ARRAY['consommations-externes'],ARRAY[]::text[],'fixed',10,'usage', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
-('API-003','Messages WhatsApp via fournisseur','Consommations externes · Communication','consommations-externes',ARRAY['consommations-externes'],ARRAY[]::text[],'fixed',25,'usage', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
-('API-004','E-mails transactionnels','Consommations externes · Communication','consommations-externes',ARRAY['consommations-externes'],ARRAY[]::text[],'fixed',1,'usage', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
-('API-005','Requêtes cartographiques','Consommations externes · Cartographie','consommations-externes',ARRAY['consommations-externes'],ARRAY[]::text[],'fixed',10,'usage', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
 ('API-006','Frais d''intégration fournisseur de paiement','Consommations externes · Paiements','consommations-externes',ARRAY['consommations-externes'],ARRAY[]::text[],'fixed',5000,'project', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
 ('INT-001','Intégration e-mail','Intégrations · Communication','integrations',ARRAY['integrations'],ARRAY[]::text[],'fixed',5000,'module', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
 ('INT-002','Intégration WhatsApp (connecteur)','Intégrations · Communication','integrations',ARRAY['integrations'],ARRAY[]::text[],'fixed',10000,'module', '{"essential":1,"standard":2,"advanced":4}'::jsonb,'active',1),
