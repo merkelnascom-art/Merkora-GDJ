@@ -8,7 +8,7 @@ const navigation = [
   { label: "Parcours & dossiers", href: "#parcours", icon: "◇", disabled: true },
   { label: "Tarification & devis", href: "/admin/pctd", icon: "₣", badge: "Actif" },
   { label: "Portefeuille GDJ", href: "/admin/wallet", icon: "◉" },
-  { label: "Réalisation", href: "#realisation", icon: "⌁", disabled: true },
+  { label: "Lancement des projets", href: "/admin/factory-launch", icon: "⌁" },
   { label: "Intégrations", href: "/admin/integrations", icon: "⧉" },
 ];
 
@@ -63,6 +63,16 @@ const modules = [
     tone: "priority",
     icon: "◉",
     detail: "Crédits · transferts · traçabilité",
+  },
+  {
+    id: "factory",
+    number: "06",
+    title: "Lancement des projets",
+    description: "Classer le mode de lancement, autoriser explicitement les coûts externes et suivre la transmission à la Fabrique.",
+    status: "Raccordement préparé",
+    tone: "priority",
+    icon: "⌁",
+    detail: "Automatique · personnel · autorisations",
   },
 ];
 
@@ -131,7 +141,7 @@ export default async function AdminWorkspacePage() {
                 <p style={{ margin: 0, color: "#258267", fontSize: 10, fontWeight: 800, letterSpacing: "1.5px" }}>ORGANISATION DE LA PLATEFORME</p>
                 <h2 style={{ margin: "6px 0 0", color: "#173b48", fontSize: 20 }}>Modules d'administration</h2>
               </div>
-              <span style={{ color: "#73878d", fontSize: 11 }}>Vue structurée · 5 pôles</span>
+              <span style={{ color: "#73878d", fontSize: 11 }}>Vue structurée · 6 pôles</span>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 285px), 1fr))", gap: 16 }}>
@@ -148,7 +158,7 @@ export default async function AdminWorkspacePage() {
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: item.tone === "success" ? "#18734f" : item.tone === "priority" ? "#176b58" : "#74868c", fontSize: 10, fontWeight: 800 }}>
                       <span style={{ width: 6, height: 6, borderRadius: "50%", background: item.tone === "success" ? "#25966b" : item.tone === "priority" ? "#1b9672" : "#aab8bc" }} />{item.status}
                     </span>
-                    {item.id === "pctd" ? <Link href="/admin/pctd" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LE PCTD →</Link> : item.id === "demandes" ? <Link href="/admin/requests" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LES DEMANDES →</Link> : item.id === "parcours" ? <span style={{ color: "#18734f", fontSize: 10, fontWeight: 700 }}>STRUCTURE POSÉE</span> : <span style={{ color: "#89999e", fontSize: 10 }}>NON ACTIVÉ</span>}
+                    {item.id === "pctd" ? <Link href="/admin/pctd" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LE PCTD →</Link> : item.id === "demandes" ? <Link href="/admin/requests" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>OUVRIR LES DEMANDES →</Link> : item.id === "factory" ? <Link href="/admin/factory-launch" style={{ color: "#176b58", fontSize: 10, fontWeight: 800, textDecoration: "none" }}>CONFIGURER LE LANCEMENT →</Link> : item.id === "parcours" ? <span style={{ color: "#18734f", fontSize: 10, fontWeight: 700 }}>STRUCTURE POSÉE</span> : <span style={{ color: "#89999e", fontSize: 10 }}>NON ACTIVÉ</span>}
                   </div>
                 </article>
               ))}
