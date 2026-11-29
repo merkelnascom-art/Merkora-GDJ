@@ -3,6 +3,20 @@ import type { CustomerJourney } from "./journey-boundaries";
 export type QuoteComplexity = "simple" | "standard" | "complex" | "very_complex";
 export type QuoteCommercialMode = "packaged_product" | "custom_modular" | "standalone_service" | "external_costs";
 export type QuoteCommercialRole = "package" | "module" | "stage" | "standalone_service" | "external_cost";
+
+export const GDJ_PER_XOF = 4;
+
+/** Converts an integer FCFA/XOF service amount to GDJ at the approved 4:1 rate. */
+export function xofToGdj(amountXof: number): number {
+  if (!Number.isSafeInteger(amountXof) || amountXof < 0) {
+    throw new Error("Le montant XOF doit être un entier sûr positif ou nul.");
+  }
+  const amountGdj = amountXof * GDJ_PER_XOF;
+  if (!Number.isSafeInteger(amountGdj)) {
+    throw new Error("Le montant converti dépasse la capacité numérique autorisée.");
+  }
+  return amountGdj;
+}
 export type QuoteBillingTreatment = "included" | "billable" | "manual_review";
 export type QuoteLineStatus = "included" | "priced" | "requires_review";
 
@@ -71,6 +85,8 @@ export interface AutomaticQuoteLine {
   unitPriceXof: number;
   multiplier: number;
   amountXof: number;
+  /** GDJ payable to MerKora; external costs are always zero in this field. */
+  amountGdj: number;
   status: QuoteLineStatus;
   reason?: string;
   tariffRuleId?: string;
@@ -86,6 +102,7 @@ export interface AutomaticQuote {
   customerCanAccept: boolean;
   /** MerKora service subtotal; external provider costs are excluded. */
   totalXof: number;
+  totalGdj: number;
   externalCostsXof: number;
   /** Customer-facing XOF total including separately itemized external costs. */
   customerTotalXof: number;
@@ -173,6 +190,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         unitPriceXof: 0,
         multiplier: 1,
         amountXof: 0,
+        amountGdj: 0,
         status: "requires_review",
         reason: "Élément dupliqué dans le périmètre.",
       });
@@ -193,6 +211,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         unitPriceXof: 0,
         multiplier: 1,
         amountXof: 0,
+        amountGdj: 0,
         status: "included",
         reason: "Cette capacité est déjà prise en compte dans une autre ligne du devis.",
       });
@@ -223,6 +242,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         unitPriceXof: 0,
         multiplier: 1,
         amountXof: 0,
+        amountGdj: 0,
         status: "requires_review",
         reason: "Mode commercial incompatible.",
         tariffRuleId: item.tariffRuleId,
@@ -247,6 +267,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         unitPriceXof: 0,
         multiplier: 1,
         amountXof: 0,
+        amountGdj: 0,
         status: "requires_review",
         reason: "Plusieurs prix globaux ont été fournis pour un seul produit packagé.",
         tariffRuleId: item.tariffRuleId,
@@ -266,6 +287,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         unitPriceXof: 0,
         multiplier: 1,
         amountXof: 0,
+        amountGdj: 0,
         status: "included",
         reason: "Inclus dans le périmètre validé.",
       });
@@ -285,6 +307,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         unitPriceXof: 0,
         multiplier: 1,
         amountXof: 0,
+        amountGdj: 0,
         status: "requires_review",
         reason: "Évaluation complémentaire nécessaire.",
       });
@@ -298,6 +321,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         itemId: item.id, label: item.label, domainId: item.domainId, capabilityId: item.capabilityId, moduleId: item.moduleId,
         commercialRole: item.commercialRole,
         quantity: item.quantity ?? 1, unitPriceXof: 0, multiplier: 1, amountXof: 0,
+        amountGdj: 0,
         status: "requires_review", reason: "Tarif non configuré.", tariffRuleId: item.tariffRuleId,
       });
       continue;
@@ -308,6 +332,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         itemId: item.id, label: item.label, domainId: item.domainId, capabilityId: item.capabilityId, moduleId: item.moduleId,
         commercialRole: item.commercialRole,
         quantity: item.quantity ?? 1, unitPriceXof: 0, multiplier: 1, amountXof: 0,
+        amountGdj: 0,
         status: "requires_review", reason: "Règle tarifaire ambiguë.", tariffRuleId: item.tariffRuleId,
       });
       continue;
@@ -322,6 +347,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         itemId: item.id, label: item.label, domainId: item.domainId, capabilityId: item.capabilityId, moduleId: item.moduleId,
         commercialRole: item.commercialRole,
         quantity: item.quantity ?? 1, unitPriceXof: 0, multiplier: 1, amountXof: 0,
+        amountGdj: 0,
         status: "requires_review", reason: "Périmètre du tarif incompatible.", tariffRuleId: rule.id,
       });
       continue;
@@ -334,6 +360,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         itemId: item.id, label: item.label, domainId: item.domainId, capabilityId: item.capabilityId, moduleId: item.moduleId,
         commercialRole: item.commercialRole,
         quantity: 0, unitPriceXof: 0, multiplier: 1, amountXof: 0,
+        amountGdj: 0,
         status: "requires_review", reason: "Quantité à vérifier.", tariffRuleId: rule.id,
       });
       continue;
@@ -345,6 +372,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         itemId: item.id, label: item.label, domainId: item.domainId, capabilityId: item.capabilityId, moduleId: item.moduleId,
         commercialRole: item.commercialRole,
         quantity, unitPriceXof: 0, multiplier: 1, amountXof: 0,
+        amountGdj: 0,
         status: "requires_review", reason: "Prix de référence invalide.", tariffRuleId: rule.id,
       });
       continue;
@@ -358,6 +386,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         itemId: item.id, label: item.label, domainId: item.domainId, capabilityId: item.capabilityId, moduleId: item.moduleId,
         commercialRole: item.commercialRole,
         quantity, unitPriceXof: rule.unitPriceXof, multiplier: 1, amountXof: 0,
+        amountGdj: 0,
         status: "requires_review", reason: "Coefficient de complexité manquant.", tariffRuleId: rule.id,
       });
       continue;
@@ -366,10 +395,14 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
     const amountXof = Math.round(rule.unitPriceXof * quantity * multiplier);
     const nextTotalXof = item.commercialRole === "external_cost" ? totalXof : totalXof + amountXof;
     const nextExternalCostsXof = item.commercialRole === "external_cost" ? externalCostsXof + amountXof : externalCostsXof;
+    const amountGdj = item.commercialRole === "external_cost" ? 0 : amountXof * GDJ_PER_XOF;
+    const nextTotalGdj = nextTotalXof * GDJ_PER_XOF;
     if (
       !Number.isSafeInteger(amountXof) || amountXof < 0 ||
       !Number.isSafeInteger(nextTotalXof) ||
       !Number.isSafeInteger(nextExternalCostsXof) ||
+      !Number.isSafeInteger(amountGdj) ||
+      !Number.isSafeInteger(nextTotalGdj) ||
       !Number.isSafeInteger(nextTotalXof + nextExternalCostsXof)
     ) {
       reviewReasons.push(review(item, "amount_overflow", "Le montant calculé dépasse les limites de calcul autorisées."));
@@ -377,6 +410,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         itemId: item.id, label: item.label, domainId: item.domainId, capabilityId: item.capabilityId, moduleId: item.moduleId,
         commercialRole: item.commercialRole,
         quantity, unitPriceXof: rule.unitPriceXof, multiplier, amountXof: 0,
+        amountGdj: 0,
         status: "requires_review", reason: "Montant à vérifier.", tariffRuleId: rule.id,
       });
       continue;
@@ -395,6 +429,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       unitPriceXof: rule.unitPriceXof,
       multiplier,
       amountXof,
+      amountGdj,
       status: "priced",
       tariffRuleId: rule.id,
     });
@@ -410,6 +445,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
     status: ready ? "ready" : "provisional",
     customerCanAccept: ready,
     totalXof,
+    totalGdj: xofToGdj(totalXof),
     externalCostsXof,
     customerTotalXof: totalXof + externalCostsXof,
     lines,
