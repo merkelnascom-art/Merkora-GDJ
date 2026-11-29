@@ -33,7 +33,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
   if (launchMode !== "automatic" && launchMode !== "staff_required") {
     return NextResponse.json({ error: "Choisis un mode de lancement valide." }, { status: 400 });
   }
-  if (confirmExternalBudget && (!Number.isSafeInteger(budgetLimit) || Number(budgetLimit) <= 0)) {
+  if (confirmExternalBudget && (typeof budgetLimit !== "number" || !Number.isSafeInteger(budgetLimit) || budgetLimit <= 0)) {
     return NextResponse.json({ error: "Un plafond de budget positif est obligatoire pour confirmer le Sandbox." }, { status: 400 });
   }
   if (!confirmExternalBudget && budgetLimit !== undefined && budgetLimit !== null) {
