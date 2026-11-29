@@ -216,6 +216,7 @@ export function WalletDashboard() {
     setBusy(true);
     setError("");
     setNotice("Demande envoyée. Garde cette opération inchangée jusqu'à sa confirmation.");
+    let outcomeUnknown = true;
     try {
       const response = await fetch("/api/wallet/transfers", {
         method: "POST",
@@ -231,6 +232,7 @@ export function WalletDashboard() {
         // A complete 4xx response means the RPC rejected the transaction before
         // commit. Keep the key as a draft; a timeout/5xx remains unresolved.
         if (response.status >= 400 && response.status < 500) {
+          outcomeUnknown = false;
           const prepared = { ...submitted, submitted: false, updatedAt: new Date().toISOString() };
           savePendingWalletTransfer(storage, prepared);
           setPendingTransfer(prepared);
@@ -249,9 +251,9 @@ export function WalletDashboard() {
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Le transfert est momentanément indisponible.");
-      setNotice(pendingTransfer?.submitted
+      setNotice(outcomeUnknown
         ? "Le résultat peut être incertain. Réessaie la même opération ; la clé persistante empêche un second débit."
-        : "La demande est conservée pour une nouvelle tentative.");
+        : "Le serveur a rejeté cette tentative sans valider le transfert. Tu peux corriger les informations puis recommencer.");
       // An unknown outcome deliberately keeps submitted=true and the same key.
     } finally {
       setBusy(false);
