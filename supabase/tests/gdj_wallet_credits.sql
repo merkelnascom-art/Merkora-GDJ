@@ -55,6 +55,18 @@ begin
     raise exception 'A purchased payment reference could be credited more than once.';
   end if;
 
+  if not exists (
+    select 1 from pg_indexes
+    where schemaname = 'public'
+      and indexname = 'gdj_wallet_credits_welcome_once_idx'
+  ) or not exists (
+    select 1 from pg_indexes
+    where schemaname = 'public'
+      and indexname = 'gdj_wallet_credits_subscription_event_once_idx'
+  ) then
+    raise exception 'One-time welcome or subscription event credit protection is missing.';
+  end if;
+
   select p.prosecdef, pg_get_functiondef(p.oid)
   into v_definer, v_definition
   from pg_proc p
@@ -67,7 +79,9 @@ begin
   if position('is_merkora_admin' in v_definition) = 0
     or position('service_role' in v_definition) = 0
     or position('referral' in v_definition) = 0
-    or position('Cette référence de paiement a déjà été créditée' in v_definition) = 0 then
+    or position('Cette référence de paiement a déjà été créditée' in v_definition) = 0
+    or position('exactement de 2 000 GDJ' in v_definition) = 0
+    or position('4 GDJ par FCFA' in v_definition) = 0 then
     raise exception 'Wallet credit RPC authorization, referral guard or duplicate payment protection is missing.';
   end if;
 
