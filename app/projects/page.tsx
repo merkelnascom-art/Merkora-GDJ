@@ -1,5 +1,6 @@
-import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 "use client";
+
+import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 
 import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-badge";
 
