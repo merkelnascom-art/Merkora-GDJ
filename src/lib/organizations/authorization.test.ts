@@ -32,7 +32,8 @@ describe("Organization access control", () => {
   it("does not let an owner or administrator read another person's private conversation by default", () => {
     const owner = member({ role: "owner", permissions: ["*"], departmentIds: [], workspaceIds: [], projectIds: [] });
     expect(canPerformOrganizationAction({ membership: owner, resource: resource({ sensitivity: "private", ownerUserId: "user-2" }), permission: "read_messages", actorUserId: "user-1" })).toBe(false);
-    expect(canPerformOrganizationAction({ membership: owner, resource: resource({ sensitivity: "private", ownerUserId: "user-2" }), permission: "read_messages", actorUserId: "user-1" })).toBe(false);
+    const explicitlyAuthorized = { ...owner, permissions: ["*", "read_private_messages"] };
+    expect(canPerformOrganizationAction({ membership: explicitlyAuthorized, resource: resource({ sensitivity: "private", ownerUserId: "user-2" }), permission: "read_messages", actorUserId: "user-1" })).toBe(true);
   });
 
   it("requires explicit financial permissions for financial resources", () => {
