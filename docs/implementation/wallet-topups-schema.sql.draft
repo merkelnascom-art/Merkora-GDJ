@@ -99,7 +99,7 @@ as $$
 declare
   v_user_id uuid := auth.uid();
   v_account public.gdj_wallet_accounts%rowtype;
-  v_id uuid;
+  v_id uuid := gen_random_uuid();
   v_reference text := nullif(btrim(p_external_reference), '');
   v_proof text := nullif(btrim(p_proof_object_path), '');
 begin
