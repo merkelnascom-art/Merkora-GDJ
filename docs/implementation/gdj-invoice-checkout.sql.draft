@@ -128,6 +128,10 @@ begin
   if not found or v_version.published_at is null or v_version.valid_until < current_date then
     raise exception 'Le devis publié est introuvable ou expiré.';
   end if;
+  perform 1 from public.client_quotes q
+  where q.id = v_version.quote_id and q.client_user_id = v_version.client_user_id
+  for update;
+  if not found then raise exception 'Le groupe de devis est introuvable.'; end if;
   if not exists (
     select 1 from public.client_quote_decisions d
     where d.quote_version_id = v_version.id
@@ -156,6 +160,9 @@ begin
   end if;
 
   v_quote := coalesce(v_version.snapshot -> 'quote', v_version.snapshot);
+  if coalesce((v_quote ->> 'customerCanAccept')::boolean, false) is not true then
+    raise exception 'Le PCTD n’a pas autorisé la facturation de cette proposition.';
+  end if;
   v_total_xof := nullif(v_quote ->> 'customerTotalXof', '')::bigint;
   v_total_gdj := nullif(v_quote ->> 'customerTotalGdj', '')::bigint;
   if v_total_xof is null or v_total_gdj is null
@@ -222,6 +229,10 @@ begin
   if not found or v_version.published_at is null or v_version.valid_until < current_date then
     raise exception 'Ce devis est introuvable, non publié ou expiré.';
   end if;
+  perform 1 from public.client_quotes q
+  where q.id = v_version.quote_id and q.client_user_id = v_user_id
+  for update;
+  if not found then raise exception 'Le groupe de devis est introuvable.'; end if;
   if exists (
     select 1 from public.client_quote_versions newer
     where newer.quote_id = v_version.quote_id
@@ -689,6 +700,10 @@ begin
   where id = p_quote_version_id
   for update;
   if not found then raise exception 'Brouillon de devis introuvable.'; end if;
+  perform 1 from public.client_quotes q
+  where q.id = v_draft.quote_id and q.client_user_id = v_draft.client_user_id
+  for update;
+  if not found then raise exception 'Le groupe de devis est introuvable.'; end if;
 
   if v_draft.published_at is not null then
     return jsonb_build_object('status', 'already_published',
