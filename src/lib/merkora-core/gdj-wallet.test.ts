@@ -29,7 +29,10 @@ describe("MerKora GDJ wallet ledger", () => {
     expect(calculateTransferFeeGdj(20)).toBe(3);
     expect(calculateTransferFeeGdj(25)).toBe(3);
     expect(calculateTransferFeeGdj(50)).toBe(7.5);
-    expect(() => calculateTransferFeeGdj(9)).toThrow("Le transfert minimum est de 10 GDJ.");
+    expect(calculateTransferFeeGdj(10.5)).toBe(1.5);
+    expect(calculateTransferFeeGdj(19.5)).toBe(1.5);
+    expect(calculateTransferFeeGdj(20.5)).toBe(3);
+    expect(() => calculateTransferFeeGdj(9.5)).toThrow("Le transfert minimum est de 10 GDJ.");
   });
 
   it("moves credits through available, reserved, spent and restored balances", () => {
@@ -75,6 +78,29 @@ describe("MerKora GDJ wallet ledger", () => {
     expect(calculateWalletBalance(combined, "recipient")).toMatchObject({
       availableGdj: 15,
       receivedGdj: 15,
+    });
+  });
+
+  it("supports half-GDJ transfer amounts without rounding the recipient amount", () => {
+    const ledger: WalletLedgerEntry[] = [
+      entry({ id: "credit", operationId: "credit-1", accountId: "sender", kind: "credit", amountHalfGdj: 40 }),
+    ];
+    const transfer = createTransferEntries(ledger, {
+      operationId: "transfer-half",
+      senderAccountId: "sender",
+      recipientAccountId: "recipient",
+      amountGdj: 10.5,
+      createdAt: timestamp,
+    });
+    const combined = [...ledger, ...transfer];
+
+    expect(calculateWalletBalance(combined, "sender")).toMatchObject({
+      availableGdj: 8,
+      transferFeesGdj: 1.5,
+    });
+    expect(calculateWalletBalance(combined, "recipient")).toMatchObject({
+      availableGdj: 10.5,
+      receivedGdj: 10.5,
     });
   });
 
