@@ -66,4 +66,11 @@ describe("MerKora realization lifecycle", () => {
     expect(transitionRealizationProject(project, { type: "activate_maintenance" }, "client", now))
       .toMatchObject({ status: "warranty", maintenanceActive: true });
   });
+
+  it("does not verify a payment before the client has accepted the quote", () => {
+    const project = createRealizationProject({ id: "project-prepay", quoteValidUntil: "2026-12-14T12:00:00.000Z", paymentPlan: "single_payment" });
+    expect(() => transitionRealizationProject(project, { type: "confirm_initial_payment" }, "admin", now))
+      .toThrow(/aucun paiement initial/i);
+  });
+
 });
