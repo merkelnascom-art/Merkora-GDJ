@@ -28,6 +28,12 @@ export default async function IdpPage({
     ? params.submissionKey
     : randomUUID();
   const context = await getAuthenticatedContext();
+  const supabase = await getSupabaseServerClient();
+  let schemaReady = false;
+  if (context && supabase) {
+    const { error } = await supabase.from("idp_requests").select("id").limit(1);
+    schemaReady = !error;
+  }
 
   return (
     <main className="mk2-space-page">
@@ -64,6 +70,12 @@ export default async function IdpPage({
             <h2>Connecte-toi pour ouvrir une demande IDP.</h2>
             <p>La connexion permet de retrouver ta demande et les échanges avec ton conseiller.</p>
             <Link className="mk2-space-back" href="/auth?next=%2Fidp">Se connecter ou créer un compte →</Link>
+          </div>
+        ) : !schemaReady ? (
+          <div className="mk2-space-empty">
+            <span>◎</span>
+            <h2>L'espace IDP n'est pas encore activé.</h2>
+            <p>Le service d'accompagnement humain sera disponible ici après vérification et activation de son espace de données. Tes autres parcours MerKora restent accessibles.</p>
           </div>
         ) : (
           <>
