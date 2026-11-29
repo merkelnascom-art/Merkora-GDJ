@@ -7,6 +7,8 @@ type ReferralData = {
   referredBonusGdj: number;
   referrerBonusGdj: number;
   debitGdj: number;
+  referralStatus?: string;
+  referralMessage?: string;
 };
 
 export function ClientReferralPanel() {
@@ -23,7 +25,10 @@ export function ClientReferralPanel() {
       .then(async response => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error ?? "Code de parrainage indisponible.");
-        if (active) setData(body as ReferralData);
+        if (active) {
+          setData(body as ReferralData);
+          if (typeof body.referralMessage === "string" && body.referralMessage) setMessage(body.referralMessage);
+        }
       })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Erreur de chargement."); })
       .finally(() => { if (active) setLoading(false); });
