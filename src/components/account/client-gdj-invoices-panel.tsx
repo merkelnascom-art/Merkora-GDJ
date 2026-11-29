@@ -179,7 +179,7 @@ export function ClientGdjInvoicesPanel() {
 
               {!paid && !enabled && <p style={{ color: "#aaa5ba", fontSize: 12 }}>Cette facture appartient à l'ancien circuit ou attend la publication du parcours GDJ. Elle n'est pas encore payable depuis le portefeuille.</p>}
               {!paid && enabled && evaluation.status === "ready" && <button type="button" disabled={busy === invoice.id} onClick={() => void pay(invoice)} style={buttonStyle}>{busy === invoice.id ? "Paiement en cours…" : "Payer la facture en GDJ"}</button>}
-              {!paid && enabled && evaluation.status === "insufficient_balance" && <div style={{ color: "#e4c78f", fontSize: 12 }}>Il manque {formatGdj(evaluation.shortfallGdj)}. Recharge au moins {formatXof(evaluation.topUpXof)} pour pouvoir régler la facture.</div>}
+              {!paid && enabled && evaluation.status === "insufficient_balance" && <div style={{ color: "#e4c78f", fontSize: 12 }}>Il manque {formatGdj(evaluation.shortfallGdj)}. Recharge au moins {formatXof(evaluation.topUpXof)} pour pouvoir régler la facture. <Link href="/account/wallet" style={{ color: "#f0d7a8", fontWeight: 800 }}>Recharger le complément →</Link></div>}
               {shortfall && <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: "rgba(214,183,122,.1)", color: "#f0d7a8", fontSize: 12 }}>
                 Complément nécessaire : <strong>{formatGdj(shortfall.amountGdj)}</strong> · Recharge minimale estimée : <strong>{formatXof(shortfall.amountXof)}</strong>
                 {shortfall.surplusGdj > 0 && <div style={{ marginTop: 4 }}>Après conversion, {formatGdj(shortfall.surplusGdj)} resteront dans ton portefeuille après paiement.</div>}
