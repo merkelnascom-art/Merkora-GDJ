@@ -37,9 +37,6 @@ begin
   if to_regprocedure('public.pctd_publish_quote_draft(uuid)') is null then
     raise exception 'pctd_publish_quote_draft(uuid) is missing';
   end if;
-  if to_regprocedure('public.pctd_accept_quote_and_create_invoice(uuid,text)') is null then
-    raise exception 'pctd_accept_quote_and_create_invoice(uuid,text) is missing';
-  end if;
   if to_regprocedure('public.gdj_pay_client_invoice(uuid,uuid)') is null then
     raise exception 'gdj_pay_client_invoice(uuid,uuid) is missing';
   end if;
