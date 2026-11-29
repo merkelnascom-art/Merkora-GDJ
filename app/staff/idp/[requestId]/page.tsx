@@ -43,12 +43,15 @@ export default async function StaffIdpRequestPage({
   searchParams,
 }: {
   params: Promise<{ requestId: string }>;
-  searchParams?: Promise<{ error?: string; messageKey?: string }>;
+  searchParams?: Promise<{ error?: string; messageKey?: string; versionKey?: string }>;
 }) {
   const { requestId } = await params;
   const query = searchParams ? await searchParams : {};
   const messageKey = query.messageKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query.messageKey)
     ? query.messageKey
+    : randomUUID();
+  const versionKey = query.versionKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query.versionKey)
+    ? query.versionKey
     : randomUUID();
   const staff = await requireMerkoraStaff();
   const supabase = await getSupabaseServerClient();
@@ -165,6 +168,7 @@ export default async function StaffIdpRequestPage({
           <h2>Préparer une nouvelle version du dossier</h2>
           <p>Chaque publication crée une version immuable. Le client recevra cette version pour validation.</p>
           <form action={publishIdpDossierVersion} className="mk-idp-form">
+            <input type="hidden" name="versionKey" value={versionKey} />
             <input type="hidden" name="requestId" value={request.id} />
             <label><span>Résumé du projet</span><textarea name="projectSummary" rows={3} required maxLength={5000} placeholder="Présente la solution et le besoin compris..." /></label>
             <label><span>Objectifs</span><textarea name="objectives" rows={3} maxLength={5000} /></label>
