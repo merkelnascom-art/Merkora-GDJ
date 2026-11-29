@@ -15,6 +15,7 @@ function item(overrides: Partial<QuoteScopeItem> = {}): QuoteScopeItem {
     billingKey: "education:learner-management",
     label: "Gestion des apprenants",
     domainId: "education",
+    capabilityId: "learner-management",
     moduleId: "learner_management",
     billingTreatment: "billable",
     commercialRole: "module",
