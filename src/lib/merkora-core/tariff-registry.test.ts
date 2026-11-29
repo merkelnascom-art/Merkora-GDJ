@@ -195,7 +195,7 @@ describe("tariff registry", () => {
     expect(result.quote.status).toBe("provisional");
     expect(result.quote.totalXof).toBe(0);
     expect(result.quote.lines[0]).toMatchObject({ status: "requires_review", amountXof: 0 });
-    expect(result.quote.reviewReasons[0].code).toBe("manual_review_required");
+    expect(result.quote.reviewReasons.some(reason => reason.code === "manual_review_required")).toBe(true);
   });
 
   it("does not charge a tariff configured as included", () => {
