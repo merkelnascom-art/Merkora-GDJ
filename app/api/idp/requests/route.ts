@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
     status: "submitted",
   }).select("id,project_name,status,submitted_at").single();
 
+  if (error?.code === "23505") return NextResponse.json({ error: "Une demande existe déjà pour ce dossier. Consulte son suivi avant de la renvoyer." }, { status: 409 });
   if (error) {
     const missingSchema = error.code === "42P01" || error.code === "PGRST205";
     return NextResponse.json({
