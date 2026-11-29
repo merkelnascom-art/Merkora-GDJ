@@ -63,6 +63,11 @@ describe("local-first project dossiers", () => {
     expect(markDossierSyncedIfNotOlder(current, 3)).toBeNull();
   });
 
+  it("never moves the recorded cloud version backwards", () => {
+    const current = { id: "dossier-1", title: "Projet", payload: {}, version: 4, syncedVersion: 3, updatedAt: "2026-11-15T12:00:00.000Z" };
+    expect(markDossierSyncedIfNotOlder(current, 2)).toEqual(current);
+  });
+
   it("allows cloud restoration only when no unsynced or conflicting local copy exists", () => {
     expect(canRestoreCloudDossier(undefined, 3)).toBe(true);
     expect(canRestoreCloudDossier({ id: "a", title: "A", payload: {}, version: 3, updatedAt: "2026-11-15T12:00:00.000Z" }, 3)).toBe(false);
