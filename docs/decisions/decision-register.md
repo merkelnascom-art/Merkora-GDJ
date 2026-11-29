@@ -53,7 +53,7 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | WAL-005 | Ledger | Historique append-only, opérations idempotentes, pas de double débit/crédit, pas de solde négatif. | CONFIRMÉ | Correction par écriture compensatoire. |
 | WAL-006 | Réservation | Réserver les crédits pour les opérations longues, débiter au succès et libérer en cas d'échec. | CONFIRMÉ | Pas de débit si l'opération échoue. |
 | WAL-007 | Transfert | Minimum 10 GDJ ; le destinataire reçoit le montant annoncé ; frais payés en supplément par l'expéditeur. | CONFIRMÉ | Identité du destinataire montrée avant validation. |
-| WAL-008 | Frais transfert | 1,5 GDJ par tranche de 10 GDJ envoyés, et non 1,5 %. | CORRIGÉ | Vérifier l'arrondi exact par tests avant activation. |
+| WAL-008 | Frais transfert | 1,5 GDJ par tranche complète de 10 GDJ envoyés, et non 1,5 %. | CORRIGÉ | Exemples conservés : 10/15 => 1,5 ; 20/25 => 3 ; 50 => 7,5 GDJ. Tests automatisés ajoutés. |
 | WAL-009 | Limite transfert | Aucune limite quotidienne a été indiquée. | CONFIRMÉ | Contrôles anti-fraude toujours requis. |
 | WAL-010 | Paiement mixte | Possibilité de combiner GDJ disponibles et paiement FCFA pour un devis. | CONFIRMÉ | Afficher la ventilation avant validation. |
 | WAL-011 | Parrainage | Deux montants contradictoires ont été retrouvés : 500 GDJ chacun et 1 000 GDJ chacun. | BLOQUÉ | Récompense indépendante de l'abonnement ; financée par MerKora, jamais prélevée sur le parrain. Le montant doit être confirmé avant activation. |
@@ -124,6 +124,12 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 8. Politique de migration technique payante.
 9. Assistance prioritaire Organisation.
 10. Règles de conservation et export des pièces jointes IDP.
+
+## Décisions portefeuille GDJ — précisions techniques en attente
+
+| ID | Sujet | Décision courante | Statut | Notes |
+|---|---|---|---|---|
+| WAL-013 | Granularité transfert | Le moteur de domaine sait représenter des demi-GDJ pour les frais et prend actuellement en charge les montants transférés par demi-GDJ. | À CONFIRMER | Confirmer si le client doit pouvoir envoyer des montants fractionnaires ou seulement des GDJ entiers avant activation du transfert. |
 
 ## Historique de cette version
 
