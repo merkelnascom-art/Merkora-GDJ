@@ -62,6 +62,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }, { status: 409 });
   }
   if (result.status === "already_paid") {
+    if (typeof result.payment_id === "string") {
+      const { data: handoff } = await supabase.functions.invoke("gdj-factory-handoff-dispatcher", {
+        body: { paymentId: result.payment_id },
+      });
+      return NextResponse.json({
+        ...result,
+        factory_handoff_status: handoff && typeof handoff.status === "string"
+          ? handoff.status : result.factory_handoff_status ?? "pending_dispatcher_activation",
+        message: "Cette facture est déjà acquittée. Le dossier de transmission est vérifié à nouveau sans débiter le portefeuille une seconde fois.",
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
     return NextResponse.json({ ...result, message: "Cette facture est déjà acquittée. Son reçu existant est conservé." });
   }
   if (result.status !== "paid") {
@@ -71,8 +82,21 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }, { status: 409 });
   }
 
+  // The payment transaction has already committed. Handoff failures must never
+  // turn a confirmed debit into a failed checkout response; the outbox is durable
+  // and can be retried by an authorized dispatcher.
+  const { data: handoff, error: handoffError } = await supabase.functions.invoke(
+    "gdj-factory-handoff-dispatcher",
+    { body: { paymentId: result.payment_id } },
+  );
+
   return NextResponse.json({
     ...result,
-    message: "Paiement GDJ confirmé et facture acquittée. Le suivi de transmission à la Fabrique est enregistré ; le lancement attend la vérification des prérequis du projet.",
+    factory_handoff_status: !handoffError && handoff && typeof handoff.status === "string"
+      ? handoff.status : "pending_dispatcher_activation",
+    factory_handoff_error: handoffError ? "dispatcher_unavailable" : undefined,
+    message: !handoffError && handoff && typeof handoff.status === "string"
+      ? "Paiement GDJ confirmé. Le dossier de lancement a été traité selon son mode, ses autorisations et ses prérequis."
+      : "Paiement GDJ confirmé et facture acquittée. Le reçu est conservé ; la transmission à la Fabrique attend l'activation ou la reprise du dispatcher.",
   }, { headers: { "Cache-Control": "no-store" } });
 }
