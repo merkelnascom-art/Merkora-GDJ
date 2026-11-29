@@ -135,5 +135,15 @@ La première tranche de code porte sur la traçabilité des modifications tarifa
 Les documents ajoutés :
 - `docs/product/merkora-gdj-master-specification.md`
 - `docs/decisions/decision-register.md`
+- `docs/user-guide/guide-utilisation-client.md`
+- `docs/user-guide/guide-administration.md`
+
+## Vérification des lots ouverts
+
+- PR #78 — fondations produit, registre de décisions et PCTD : TypeScript, tests et build réussis.
+- PR #79 — noyau métier GDJ : TypeScript, tests et build réussis ; frais par tranche complète vérifiés.
+- PR #80 — synchronisation DRT et guides : TypeScript, tests, audit des dépendances et build réussis.
+- Les trois PR restent en brouillon et non fusionnées.
+- Aucun déploiement de production ni migration Supabase n'a été exécuté.
 
 Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifiée. Aucune PR n'a été fusionnée. Aucun déploiement de production n'a été lancé.
