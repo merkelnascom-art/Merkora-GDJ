@@ -138,7 +138,11 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
   const primaryItems = input.items.filter((item) =>
     item.commercialRole === primaryRole && item.billingTreatment === "billable"
   );
-  if (primaryItems.length === 0) {
+  const fullyIncludedModularScope =
+    input.commercialMode === "custom_modular" &&
+    input.items.length > 0 &&
+    input.items.every((item) => item.billingTreatment === "included");
+  if (primaryItems.length === 0 && !fullyIncludedModularScope) {
     reviewReasons.push({
       itemId: "__quote__",
       code: "missing_primary_line",
