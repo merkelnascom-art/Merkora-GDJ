@@ -138,3 +138,16 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - L'outbox enregistre l'événement de paiement mais n'est pas encore connectée au worker de la Fabrique. Le lancement automatique réel attend le raccordement du worker et la vérification des validations, du consentement et du dossier de construction.
 - CI sur le commit code `80a2d3074b8ab3fcc70dc8ea5a80a9b147d6185b` : **Verify MerKora run 46295057457 réussi** et **Quality checks run 46295057455 réussi** (audit dépendances, TypeScript, tests unitaires et build production).
 - Le contrat SQL reste un brouillon documentaire, pas une migration exécutable. Aucune migration n'a été appliquée à Supabase réel ; aucune branche Supabase payante, aucun merge, aucun déploiement et aucune modification de `main`.
+
+
+### Mise à jour PCTD administrateur et publication — 18:32 UTC
+
+- Espace administrateur `/admin/pctd/quotes` ajouté, accessible depuis le panneau PCTD. Il liste les demandes `client_requests`, permet de structurer le périmètre, sélectionne le parcours et le mode commercial, puis demande au moteur PCTD de calculer avec les tarifs actifs côté serveur.
+- API `POST /api/admin/pctd/quotes/draft` : le navigateur transmet des lignes de périmètre, jamais des prix ; le serveur charge les règles tarifaires actives, calcule et demande une persistance atomique du brouillon.
+- API `POST /api/admin/pctd/quotes/[versionId]/publish` : publication par insertion d'une nouvelle version immuable. Les brouillons provisoires ne sont pas publiables.
+- Le contrat SQL brouillon inclut désormais `pctd_save_quote_draft` et `pctd_publish_quote_draft`, en plus de l'acceptation client, de la création de facture, du paiement GDJ et de l'outbox.
+- Les modes de facturation des règles tarifaires sont désormais respectés par le moteur : `included` ne facture pas, `manual_review` reste provisoire, les règles facturables alimentent le calcul.
+- Limite actuelle de l'espace admin : il utilise `payload.pctdScopeItems` si présent, sinon il expose un éditeur JSON de périmètre. Le mapping automatique complet du dossier DRT/IDP vers les lignes PCTD reste à réaliser ; l'exemple prérempli est un modèle, pas une proposition tarifaire officielle.
+- Le worker de la Fabrique n'est pas encore raccordé à l'outbox. Le paiement GDJ et la création de l'événement sont conçus ensemble, mais le déclenchement réel du worker attend la réconciliation avec les fondations Factory existantes et les prérequis d'autorisation. Aucun Sandbox Vercel payant n'a été lancé.
+- CI sur le commit `81296ef36cef960ef0d4afd360663df98f5d755a` : **Verify MerKora run 46295654396 réussi** et **Quality checks run 46295654316 réussi** (audit dépendances, TypeScript, 541 tests et build production).
+- SQL toujours en brouillon documentaire ; aucune migration exécutée. Aucune modification Supabase réelle, aucune branche payante, aucun merge et aucun déploiement.
