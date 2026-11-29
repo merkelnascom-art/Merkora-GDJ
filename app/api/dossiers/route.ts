@@ -29,15 +29,21 @@ export async function POST(request: NextRequest) {
   let body: DossierInput;
   try { body = await request.json() as DossierInput; }
   catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
-  if (typeof body.id !== "string" || !body.id.trim() || typeof body.title !== "string" || !body.title.trim() || !("payload" in body)) {
-    return NextResponse.json({ error: "A dossier id, title and payload are required." }, { status: 400 });
+  const version = body.version === undefined ? 1 : body.version;
+  if (
+    typeof body.id !== "string" || !body.id.trim() ||
+    typeof body.title !== "string" || !body.title.trim() ||
+    !("payload" in body) ||
+    typeof version !== "number" || !Number.isSafeInteger(version) || version < 1
+  ) {
+    return NextResponse.json({ error: "A dossier id, title, payload and a positive safe integer version are required." }, { status: 400 });
   }
   const { data, error } = await auth.supabase.from("user_project_dossiers").insert({
     id: body.id,
     user_id: auth.user.id,
     title: body.title.slice(0, 160),
     payload: body.payload,
-    version: typeof body.version === "number" && Number.isInteger(body.version) && body.version > 0 ? body.version : 1,
+    version,
   }).select("id,title,payload,version,updated_at").single();
   if (error?.code === "23505") return NextResponse.json({ error: "This dossier already exists in the cloud. Reload it before updating." }, { status: 409 });
   if (error || !data) return NextResponse.json({ error: "Unable to save this dossier." }, { status: 500 });
