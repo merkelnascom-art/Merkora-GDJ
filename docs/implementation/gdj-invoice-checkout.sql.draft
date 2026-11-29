@@ -782,3 +782,263 @@ $$;
 
 revoke all on function public.pctd_publish_quote_draft(uuid) from public, anon;
 grant execute on function public.pctd_publish_quote_draft(uuid) to authenticated;
+
+
+-- 2) Hybrid factory handoff control plane (draft only; not applied to Supabase).
+-- Existing paid invoices remain immutable. The request's launch mode is explicit:
+-- NULL means not yet classified; no automatic dispatch may be inferred.
+alter table public.client_requests
+  add column if not exists factory_launch_mode text
+    check (factory_launch_mode in ('automatic', 'staff_required'));
+
+alter table public.gdj_factory_handoff_outbox
+  drop constraint if exists gdj_factory_handoff_outbox_status_check;
+
+alter table public.gdj_factory_handoff_outbox
+  add constraint gdj_factory_handoff_outbox_status_check
+  check (status in (
+    'pending',
+    'preparing',
+    'awaiting_prerequisites',
+    'awaiting_staff',
+    'awaiting_cost_authorization',
+    'queued',
+    'dispatched',
+    'dispatch_unknown',
+    'completed',
+    'failed_retryable',
+    'blocked'
+  ));
+
+alter table public.gdj_factory_handoff_outbox
+  add column if not exists launch_mode text
+    check (launch_mode in ('automatic', 'staff_required')),
+  add column if not exists claim_token uuid,
+  add column if not exists lease_expires_at timestamptz,
+  add column if not exists last_attempt_at timestamptz,
+  add column if not exists dispatched_at timestamptz,
+  add column if not exists dispatch_run_id text,
+  add column if not exists dispatch_unknown_at timestamptz,
+  add column if not exists dispatch_budget_approved_at timestamptz,
+  add column if not exists dispatch_budget_approved_by uuid references auth.users(id) on delete restrict,
+  add column if not exists dispatch_budget_limit_xof bigint
+    check (dispatch_budget_limit_xof is null or dispatch_budget_limit_xof > 0),
+  add column if not exists last_error_code text
+    check (last_error_code is null or char_length(last_error_code) <= 100);
+
+create index if not exists gdj_factory_handoff_claim_idx
+  on public.gdj_factory_handoff_outbox (status, lease_expires_at, created_at);
+
+-- Snapshot the explicitly configured mode from the originating request when
+-- the atomic invoice-payment transaction creates the outbox record.
+update public.gdj_factory_handoff_outbox o
+set launch_mode = r.factory_launch_mode
+from public.client_invoices i
+join public.client_quote_versions v on v.id = i.quote_version_id
+join public.client_quotes q on q.id = v.quote_id
+join public.client_requests r on r.id = q.request_id
+where o.invoice_id = i.id
+  and o.launch_mode is null;
+
+-- The outbox claim is a compare-and-set lease. It is service-role-only and
+-- SECURITY INVOKER: the service role is the only principal allowed to execute.
+create or replace function public.gdj_claim_factory_handoff(
+  p_outbox_id uuid,
+  p_claim_token uuid
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_outbox public.gdj_factory_handoff_outbox%rowtype;
+begin
+  if p_outbox_id is null or p_claim_token is null then
+    raise exception 'outbox_id_and_claim_token_required' using errcode = '22023';
+  end if;
+
+  update public.gdj_factory_handoff_outbox o
+  set status = 'preparing',
+      attempts = o.attempts + 1,
+      claim_token = p_claim_token,
+      lease_expires_at = now() + interval '3 minutes',
+      last_attempt_at = now(),
+      last_error = null,
+      last_error_code = null
+  where o.id = p_outbox_id
+    and o.attempts < 8
+    and (
+      o.status in (
+        'pending', 'failed_retryable', 'awaiting_prerequisites',
+        'awaiting_staff', 'awaiting_cost_authorization'
+      )
+      or (o.status = 'preparing' and o.lease_expires_at < now())
+    )
+  returning o.* into v_outbox;
+
+  if not found then
+    return jsonb_build_object('claimed', false, 'status', 'not_claimable');
+  end if;
+
+  return jsonb_build_object(
+    'claimed', true,
+    'outbox_id', v_outbox.id,
+    'invoice_payment_id', v_outbox.invoice_payment_id,
+    'invoice_id', v_outbox.invoice_id,
+    'client_user_id', v_outbox.client_user_id,
+    'launch_mode', v_outbox.launch_mode,
+    'dispatch_budget_approved_at', v_outbox.dispatch_budget_approved_at,
+    'dispatch_budget_approved_by', v_outbox.dispatch_budget_approved_by,
+    'dispatch_budget_limit_xof', v_outbox.dispatch_budget_limit_xof,
+    'attempts', v_outbox.attempts,
+    'claim_token', v_outbox.claim_token,
+    'lease_expires_at', v_outbox.lease_expires_at
+  );
+end;
+$$;
+
+revoke all on function public.gdj_claim_factory_handoff(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.gdj_claim_factory_handoff(uuid, uuid) to service_role;
+
+-- Finalize only the exact lease owner. dispatch_unknown is intentionally
+-- non-retryable until GitHub Actions has been reconciled to avoid duplicate runs.
+create or replace function public.gdj_finish_factory_handoff(
+  p_outbox_id uuid,
+  p_claim_token uuid,
+  p_status text,
+  p_factory_job_id uuid default null,
+  p_dispatch_run_id text default null,
+  p_error_code text default null,
+  p_error text default null
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_outbox public.gdj_factory_handoff_outbox%rowtype;
+  v_allowed constant text[] := array[
+    'awaiting_prerequisites', 'awaiting_staff', 'awaiting_cost_authorization',
+    'queued', 'dispatched', 'dispatch_unknown', 'completed',
+    'failed_retryable', 'blocked'
+  ];
+begin
+  if p_outbox_id is null or p_claim_token is null
+    or p_status is null or not (p_status = any(v_allowed)) then
+    raise exception 'invalid_factory_handoff_transition' using errcode = '22023';
+  end if;
+
+  update public.gdj_factory_handoff_outbox o
+  set status = p_status,
+      factory_job_id = coalesce(p_factory_job_id, o.factory_job_id),
+      dispatch_run_id = coalesce(p_dispatch_run_id, o.dispatch_run_id),
+      dispatched_at = case when p_status = 'dispatched' then coalesce(o.dispatched_at, now()) else o.dispatched_at end,
+      dispatch_unknown_at = case when p_status = 'dispatch_unknown' then coalesce(o.dispatch_unknown_at, now()) else o.dispatch_unknown_at end,
+      last_error_code = left(p_error_code, 100),
+      last_error = left(p_error, 1000),
+      processed_at = case when p_status in ('dispatched', 'completed', 'blocked') then now() else null end,
+      claim_token = null,
+      lease_expires_at = null
+  where o.id = p_outbox_id
+    and o.status = 'preparing'
+    and o.claim_token = p_claim_token
+  returning o.* into v_outbox;
+
+  if not found then
+    return jsonb_build_object('updated', false, 'status', 'claim_lost');
+  end if;
+
+  return jsonb_build_object(
+    'updated', true,
+    'status', v_outbox.status,
+    'factory_job_id', v_outbox.factory_job_id,
+    'dispatched_at', v_outbox.dispatched_at
+  );
+end;
+$$;
+
+revoke all on function public.gdj_finish_factory_handoff(uuid, uuid, text, uuid, text, text, text) from public, anon, authenticated;
+grant execute on function public.gdj_finish_factory_handoff(uuid, uuid, text, uuid, text, text, text) to service_role;
+
+-- Only an administrator may classify a request and explicitly authorize an
+-- external Sandbox budget. The amount is a declared ceiling/approval record;
+-- it is not a live billing meter or a guarantee of the provider's final charge.
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create or replace function private.gdj_admin_configure_factory_launch(
+  p_request_id uuid,
+  p_launch_mode text,
+  p_confirm_external_budget boolean default false,
+  p_dispatch_budget_limit_xof bigint default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_admin_id uuid := auth.uid();
+  v_request public.client_requests%rowtype;
+  v_updated integer := 0;
+begin
+  if v_admin_id is null or not public.is_merkora_admin() then
+    raise exception 'Accès administrateur requis.' using errcode = '42501';
+  end if;
+  if p_request_id is null or p_launch_mode not in ('automatic', 'staff_required') then
+    raise exception 'Demande ou mode de lancement invalide.' using errcode = '22023';
+  end if;
+  if p_confirm_external_budget is true and
+    (p_dispatch_budget_limit_xof is null or p_dispatch_budget_limit_xof <= 0) then
+    raise exception 'Un plafond de budget positif est obligatoire pour autoriser le Sandbox.' using errcode = '22023';
+  end if;
+  if p_confirm_external_budget is false and p_dispatch_budget_limit_xof is not null then
+    raise exception 'Le plafond de dépense doit être omis sans confirmation explicite.' using errcode = '22023';
+  end if;
+
+  select * into v_request
+  from public.client_requests
+  where id = p_request_id
+  for update;
+  if not found then raise exception 'Demande client introuvable.' using errcode = 'P0002'; end if;
+
+  update public.client_requests
+  set factory_launch_mode = p_launch_mode
+  where id = p_request_id;
+
+  update public.gdj_factory_handoff_outbox o
+  set launch_mode = p_launch_mode,
+      dispatch_budget_approved_at = case when p_confirm_external_budget then now() else null end,
+      dispatch_budget_approved_by = case when p_confirm_external_budget then v_admin_id else null end,
+      dispatch_budget_limit_xof = case when p_confirm_external_budget then p_dispatch_budget_limit_xof else null end,
+      status = case
+        when o.status in ('awaiting_prerequisites', 'awaiting_staff', 'awaiting_cost_authorization')
+          then 'pending'
+        else o.status
+      end
+  from public.client_invoices i
+  join public.client_quote_versions v on v.id = i.quote_version_id
+  join public.client_quotes q on q.id = v.quote_id
+  where o.invoice_id = i.id
+    and q.request_id = p_request_id
+    and o.status not in ('dispatched', 'dispatch_unknown', 'completed', 'blocked');
+  get diagnostics v_updated = row_count;
+
+  return jsonb_build_object(
+    'configured', true,
+    'request_id', p_request_id,
+    'launch_mode', p_launch_mode,
+    'external_budget_authorized', p_confirm_external_budget,
+    'updated_outbox_count', v_updated
+  );
+end;
+$$;
+
+revoke all on function private.gdj_admin_configure_factory_launch(uuid, text, boolean, bigint) from public, anon;
+grant execute on function private.gdj_admin_configure_factory_launch(uuid, text, boolean, bigint) to authenticated;
+
+-- IMPORTANT: this remains a reviewed SQL draft. It is not a numbered
+-- migration, has not been applied, and does not activate the dispatcher.
