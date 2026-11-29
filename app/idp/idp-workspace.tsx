@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { browserDossierStorage, getLatestLocalDossier, type LocalDossier } from "@/src/lib/dossiers/local-dossiers";
 import { persistDossierAndSync } from "@/src/lib/dossiers/save-and-sync";
@@ -163,7 +163,7 @@ export default function IdpWorkspace() {
   );
 }
 
-const fieldLabel: React.CSSProperties = {
+const fieldLabel: CSSProperties = {
   display: "grid", gap: 8, marginTop: 18, color: "#244651", fontSize: 13, fontWeight: 700,
 };
 
