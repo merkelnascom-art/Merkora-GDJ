@@ -18,7 +18,7 @@ describe("MerKora subscription entitlements", () => {
     expect(SUBSCRIPTION_PLANS.essentiel.priceXof).toEqual({ monthly: 2500, yearly: 25000 });
     expect(SUBSCRIPTION_PLANS.createur.priceXof).toEqual({ monthly: 7500, yearly: 75000 });
     expect(SUBSCRIPTION_PLANS.organisation.priceXof).toEqual({ monthly: 20000, yearly: 200000 });
-    expect(SUBSCRIPTION_PLANS.decouverte.initialBonusGdj).toBe(2000);
+    expect(SUBSCRIPTION_PLANS.decouverte.initialBonusGdj).toBe(0);
   });
 
   it("enforces project, collaborator, invite and prototype limits", () => {
