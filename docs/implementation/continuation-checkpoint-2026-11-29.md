@@ -6,22 +6,17 @@ Ce document complète le journal historique d'exécution. Il constitue le point 
 
 - Dépôt : `merkelnascom-art/Merkora-GDJ`
 - Branche de travail : `feature/merkora-wallet-drt-integration`
-- Commit contrôlé : `829a5d71e916a4ad42cff1158d3e6ed937e07389`
+- Dernier commit vérifié : `991249dc1554c590fd9b84d059a46feef146e468`
 - PR : [#82](https://github.com/merkelnascom-art/Merkora-GDJ/pull/82), ouverte et en brouillon.
 - Branche cible : `feature/merkora-full-system-foundation`.
 - La branche `main` n'a pas été modifiée pendant cette continuation.
 
 ## Vérification CI
 
-Le workflow GitHub Actions **Quality checks**, run `46258308200`, a terminé avec succès sur le commit contrôlé :
-- installation des dépendances : réussie ;
-- audit des dépendances : réussi ;
-- vérification TypeScript : réussie ;
-- tests unitaires : réussis ;
-- build de production : réussi ;
-- persistance du fichier npm lock : réussie.
-
-Le workflow **Verify MerKora**, run `46258251788`, a également réussi ses étapes TypeScript et tests unitaires.
+Sur le dernier commit vérifié :
+- **Quality checks**, run `46283713313` : succès complet (audit dépendances, TypeScript, tests unitaires, build de production, persistance lockfile).
+- **Verify MerKora**, run `46283713243` : succès (TypeScript et tests unitaires).
+- La séquence TDD du nouvel adaptateur PCTD a observé le test rouge attendu sur le commit `a82fe983548b18aa6d5347c5ed8bf4f0a8db96e7` (module absent), puis le test vert après ajout de `src/lib/merkora-core/quote-persistence.ts` au commit vérifié `991249d`.
 
 Cette validation porte sur le code et le build. Elle ne constitue pas une validation d'intégration Supabase, de sécurité inter-comptes, de paiements réels ou de mise en production.
 
@@ -32,11 +27,20 @@ Cette validation porte sur le code et le build. Elle ne constitue pas une valida
 | 1. Catalogue | Sauvegarde locale-first, synchronisation cloud versionnée, parcours catalogue identifié | Reprise multi-appareil, conflits et restauration end-to-end |
 | 2. IDP | Saisie, brouillon, transmission authentifiée, file admin, statuts, notes internes, suivi client, historique | Messagerie conseiller-client, pièces jointes, versions et validation explicite du dossier |
 | 3. DRT | Synchronisation locale/cloud, contrôle optimiste de version, conservation locale en cas d'échec | Tests multi-appareils, restauration et parcours adaptatif complet |
-| 4. PCTD / devis | Moteur tarifaire central, règles de calcul, validité de 15 jours | Raccordement au modèle historique demandes/devis, publication, acceptation et facturation sans dupliquer les tables |
+| 4. PCTD / devis | Moteur tarifaire central, règles de calcul, validité de 15 jours, audit schéma existant et adaptateur testé pour transformer le calcul en devis versionné non publié | RPC transactionnelle, raccordement aux écrans admin/client, publication contrôlée, décision client et facturation |
 | 5. GDJ / abonnements | Ledger et transferts préparés, crédits par origine, règles de plans et quotas documentées | Tests SQL isolés, recharges vérifiées, réservations/débits/restaurations, contrats persistés et quotas réellement appliqués |
 | 6. Organisation | Modèle SQL préparé, rôles, périmètres, garde-fous et tests unitaires de permissions | Invitations, interface propriétaire, validation serveur des périmètres, sièges contractuels et tests RLS multi-comptes |
 | 7. Réalisation | Machine d'état métier et tests unitaires | Persistance, tâches/jalons, paiements par étape, livrables, réception et garantie |
 | 8. Qualité / exploitation | Guides, registre de décisions, smoke tests SQL, CI verte | Tests SQL sur base jetable, E2E, RLS, responsive/PWA, sauvegarde/restauration et revue opérationnelle |
+
+## Audit Supabase PCTD
+
+- Le schéma historique existe : `client_requests`, `client_quotes`, `client_quote_versions`, `client_quote_decisions`, `client_invoices`, `client_payment_declarations`, `client_payment_reviews` et `client_project_launches`.
+- `client_quotes.request_id` est unique : les révisions doivent créer des versions successives dans le groupe de devis existant.
+- Les versions publiées et les décisions client doivent être traitées comme append-only.
+- L'audit est documenté dans `docs/implementation/pctd-existing-schema-audit-2026-11-29.md`.
+- L'adaptateur pur est `src/lib/merkora-core/quote-persistence.ts`, testé par `src/lib/merkora-core/quote-persistence.test.ts`. Il conserve la séparation prestations MerKora / coûts externes / GDJ et laisse la version non publiée.
+- Les migrations PCTD, IDP, GDJ et Organisation ne sont pas appliquées au projet Supabase actuel.
 
 ## Décisions et protections à conserver
 
@@ -49,15 +53,14 @@ Cette validation porte sur le code et le build. Elle ne constitue pas une valida
 - Les crédits GDJ sont des crédits internes, pas de l'argent retirable.
 - Conserver le moteur PCTD existant comme source unique de calcul ; ne pas créer un second calculateur.
 
-## Ordre de continuation recommandé
+## Prochaine tranche
 
-1. Auditer précisément le schéma existant des demandes, devis, factures et paiements avant tout raccordement PCTD.
-2. Finaliser les contrats d'abonnement et l'application des quotas en mode sans débit, sans renouvellement automatique.
-3. Construire l'espace Organisation côté utilisateur avec autorisation vérifiée côté serveur.
-4. Persister le cycle de réalisation et les jalons sans déclencher de paiement.
-5. Étendre IDP avec conversation, pièces jointes et versions de dossier.
-6. Exécuter les migrations et smoke tests uniquement dans un environnement Supabase jetable ou isolé.
-7. Réaliser les tests E2E et inter-comptes, puis soumettre une revue avant toute décision de fusion.
+1. Créer un environnement Supabase isolé pour tester les migrations et les RPC. Le tarif retourné pour une branche de développement est de `0,01344 par heure` ; demander une confirmation explicite avant de créer cette branche.
+2. Ajouter une RPC transactionnelle de création de brouillon PCTD qui réutilise le groupe de devis existant, ajoute une version et lie l'évaluation PCTD en une transaction.
+3. Ajouter l'écran admin pour composer et enregistrer un devis depuis une demande client ; garder la publication comme action séparée.
+4. Ajouter la lecture client de la version publiée, l'acceptation/refus et le parcours de facture/paiement déjà présent.
+5. Étendre le même niveau de tests aux abonnements, Organisation, réalisation et IDP.
+6. Faire une session de test fonctionnel avec le propriétaire sur l'environnement isolé avant toute décision de fusion/déploiement.
 
 ## Limite de continuité
 
