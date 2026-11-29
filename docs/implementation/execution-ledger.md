@@ -61,6 +61,8 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Compléter le guide d'utilisation client.
 - [ ] Compléter le guide d'utilisation administrateur.
 - [ ] Compléter les contrats de chaque module et leurs critères d'acceptation.
+- [x] Ajouter un premier guide client avec les parcours présents, la sauvegarde et les états des modules.
+- [x] Ajouter un guide administrateur avec l'OTP, le PCTD, les intégrations et les garde-fous.
 
 ## Lot 2A — Synchronisation DRT local-first
 
