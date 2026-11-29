@@ -23,6 +23,22 @@ Connexion à Supabase indisponible.</main>;
     ...row,
     payload: row.payload && typeof row.payload === "object" && !Array.isArray(row.payload) ? row.payload as Record<string, unknown> : {},
   }));
+  const { data: tariffRows, error: tariffError } = await supabase.from("pctd_tariff_rules")
+    .select("id,rule_key,label,capability_id,domain_ids,module_ids,billing_mode,unit_price_xof,unit_label,complexity_multipliers")
+    .eq("status", "active")
+    .order("label", { ascending: true });
+  const tariffs = (tariffRows ?? []).map((row) => ({
+    id: row.id,
+    ruleKey: row.rule_key,
+    label: row.label,
+    capabilityId: row.capability_id,
+    domainIds: row.domain_ids ?? [],
+    moduleIds: row.module_ids ?? [],
+    billingMode: row.billing_mode,
+    unitPriceXof: Number(row.unit_price_xof),
+    unitLabel: row.unit_label,
+    complexityMultipliers: row.complexity_multipliers ?? {},
+  }));
 
   return (
     <main style={{ minHeight: "100vh", background: "#f3f6f8", padding: "28px clamp(16px,4vw,48px)", color: "#17313b", fontFamily: "Arial,Helvetica,sans-serif" }}>
@@ -34,7 +50,7 @@ Connexion à Supabase indisponible.</main>;
           <p style={{ margin: 0, color: "#70848b", fontSize: 13 }}>Le moteur calcule les montants à partir des tarifs actifs. Les devis provisoires ne peuvent pas être publiés.</p>
         </header>
         {error && <p role="alert" style={{ padding: 12, borderRadius: 9, background: "#fff0ed", color: "#a33a2b", fontSize: 12 }}>Lecture des demandes impossible : {error.message}</p>}
-        <PctdQuoteComposer requests={requests} />
+        {tariffError && <p role="alert" style={{ padding: 12, borderRadius: 9, background: "#fff0ed", color: "#a33a2b", fontSize: 12 }}>Lecture du catalogue tarifaire impossible : {tariffError.message}</p>}\n        <PctdQuoteComposer requests={requests} tariffs={tariffs} />
       </div>
     </main>
   );
