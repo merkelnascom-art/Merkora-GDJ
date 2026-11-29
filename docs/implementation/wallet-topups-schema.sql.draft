@@ -134,14 +134,13 @@ begin
   end if;
 
   insert into public.gdj_wallet_topup_requests (
-    wallet_account_id, requested_by, payment_method, amount_xof, amount_gdj,
+    id, wallet_account_id, requested_by, payment_method, amount_xof, amount_gdj,
     external_reference, proof_object_path, idempotency_key
   )
   values (
-    v_account.id, v_user_id, p_payment_method, p_amount_xof, p_amount_xof * 4,
-    v_reference, v_proof, 'topup-request:' || gen_random_uuid()::text
-  )
-  returning id into v_id;
+    v_id, v_account.id, v_user_id, p_payment_method, p_amount_xof, p_amount_xof * 4,
+    v_reference, v_proof, 'wallet-topup:' || v_id::text
+  );
 
   return jsonb_build_object(
     'request_id', v_id,
