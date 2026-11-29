@@ -2,8 +2,10 @@
 
 import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-badge";
 
-import React, { useEffect, useState } from "react";
-import { browserDossierStorage, getLatestLocalDossier, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
+import React, { useEffect, useRef, useState } from "react";
+import { browserDossierStorage, getLatestLocalDossier, markDossierSyncedIfNotOlder, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
+import { syncDossierToCloud } from "../../src/lib/dossiers/cloud-sync";
+import { getSupabaseBrowserClient } from "../../src/lib/supabase/client";
 import { isDrtUnderstandingSessionPayload } from "../../src/lib/merkora-core/journey-boundaries";
 import {
   answerUnderstanding,
@@ -122,6 +124,8 @@ export default function ConversationPage() {
   const [orbActivity, setOrbActivity] = useState<OrbActivity>("idle");
   const [isProcessing, setIsProcessing] = useState(false);
   const [pendingMessage, setPendingMessage] = useState("");
+  const [cloudSyncNotice, setCloudSyncNotice] = useState("");
+  const cloudSyncInFlight = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     const restored = readStoredSession();
@@ -140,6 +144,88 @@ export default function ConversationPage() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    const timeoutId = window.setTimeout(() => {
+      void (async () => {
+        // Serialize sync attempts for this page so a second edit cannot POST
+        // while the first POST is still creating the cloud dossier.
+        if (cloudSyncInFlight.current) await cloudSyncInFlight.current;
+        if (cancelled) return;
+
+        const task = (async () => {
+          const supabase = getSupabaseBrowserClient();
+          if (!supabase) return;
+          const { data: { user }, error: authError } = await supabase.auth.getUser();
+          if (authError || !user) {
+            if (!cancelled) setCloudSyncNotice("Ton dossier reste sauvegardé sur cet appareil. Connecte-toi pour le retrouver sur tes autres appareils.");
+            return;
+          }
+
+          const storage = browserDossierStorage();
+          if (!storage) return;
+          let local = readLocalDossiers<UnderstandingSession>(storage).find((item) => item.id === session.id);
+          if (!local) {
+            local = {
+              id: session.id,
+              title: session.originalDescription.slice(0, 120) || "Nouveau projet",
+              journey: "drt",
+              payload: session,
+              version: session.version,
+              updatedAt: new Date().toISOString(),
+            };
+            try {
+              saveLocalDossier(storage, local);
+            } catch {
+              if (!cancelled) setCloudSyncNotice("Le stockage local est indisponible. Garde cet onglet ouvert pour conserver ton échange.");
+              return;
+            }
+          }
+
+          const result = await syncDossierToCloud(local);
+          if (result.status === "synced" || result.status === "unchanged") {
+            // Update only the sync marker on the latest local record. Never write
+            // an older payload back over a newer answer typed during the request.
+            const current = readLocalDossiers<UnderstandingSession>(storage).find((item) => item.id === session.id);
+            if (current) {
+              const marked = markDossierSyncedIfNotOlder(current, result.syncedVersion);
+              if (marked) {
+                try {
+                  saveLocalDossier(storage, marked);
+                } catch {
+                  // The cloud copy is confirmed; the in-memory session remains usable.
+                }
+              } else if (!cancelled) {
+                setCloudSyncNotice("Une version locale différente est apparue pendant la synchronisation. Elle est conservée ; vérifie le dossier avant toute restauration.");
+              }
+            }
+            if (!cancelled) setCloudSyncNotice("Dossier synchronisé sur ton compte.");
+          } else if (!cancelled && result.status === "conflict") {
+            setCloudSyncNotice("Une autre version existe sur le cloud. Ta copie locale est conservée ; consulte Mes projets avant de remplacer une version.");
+          } else if (!cancelled && (result.status === "unavailable" || result.status === "error")) {
+            setCloudSyncNotice("La synchronisation est momentanément indisponible. Ton dossier local est conservé.");
+          } else if (!cancelled && result.status === "unauthenticated") {
+            setCloudSyncNotice("Ton dossier reste sauvegardé sur cet appareil. Connecte-toi pour le retrouver sur tes autres appareils.");
+          }
+        })();
+
+        cloudSyncInFlight.current = task;
+        try {
+          await task;
+        } finally {
+          if (cloudSyncInFlight.current === task) cloudSyncInFlight.current = null;
+        }
+      })().catch(() => {
+        if (!cancelled) setCloudSyncNotice("La synchronisation est momentanément indisponible. Ton dossier local est conservé.");
+      });
+    }, 900);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [session]);
   function storeSession(next: UnderstandingSession) {
     setSession(next);
     const localStorage = browserDossierStorage();
@@ -441,6 +527,7 @@ export default function ConversationPage() {
             </div>
           )}
         </div>
+        {cloudSyncNotice && <p className="mk-privacy-note" role="status" aria-live="polite">{cloudSyncNotice}</p>}
       </section>
       <footer className="mk-footer">
         <span><b>MerKora GDJ</b> · L'intelligence pour comprendre. La technologie pour réaliser.</span>
