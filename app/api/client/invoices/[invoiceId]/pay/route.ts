@@ -65,6 +65,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   return NextResponse.json({
     ...result,
-    message: "Paiement GDJ confirmé. Le reçu est disponible et le traitement du lancement a été transmis au système MerKora.",
+    message: "Paiement GDJ confirmé et facture acquittée. Le suivi de transmission à la Fabrique est enregistré ; le lancement attend la vérification des prérequis du projet.",
   }, { headers: { "Cache-Control": "no-store" } });
 }
