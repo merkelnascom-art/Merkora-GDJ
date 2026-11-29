@@ -48,12 +48,14 @@ export async function syncDossierToCloud(
     ? {
         id: dossier.id,
         title: dossier.title,
+        journey: dossier.journey ?? "drt",
         payload: dossier.payload,
         version: dossier.version,
       }
     : {
         id: dossier.id,
         title: dossier.title,
+        journey: dossier.journey ?? "drt",
         payload: dossier.payload,
         expectedVersion: dossier.syncedVersion,
         version: dossier.version,
