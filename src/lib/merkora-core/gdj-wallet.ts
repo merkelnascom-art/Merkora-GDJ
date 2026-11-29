@@ -67,10 +67,11 @@ export function halfUnitsToGdj(amountHalfGdj: number): number {
 
 /** 1.5 GDJ is charged for every started 10-GDJ tranche. */
 export function calculateTransferFeeGdj(amountGdj: number): number {
-  if (!Number.isSafeInteger(amountGdj) || amountGdj < 10) {
+  const amountHalfGdj = gdjToHalfUnits(amountGdj);
+  if (amountHalfGdj < 20) {
     throw new Error("Le transfert minimum est de 10 GDJ.");
   }
-  return Math.ceil(amountGdj / 10) * 1.5;
+  return Math.floor(amountHalfGdj / 20) * 1.5;
 }
 
 /**
