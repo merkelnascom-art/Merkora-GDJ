@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import {
+  SUBSCRIPTION_PLANS,
+  canCreatePrototype,
+  canUseSubscriptionResource,
+  evaluateAnnualRenewalBonus,
+  evaluateMonthlyRenewal,
+  type SubscriptionUsage,
+} from "./entitlements";
+
+const usage: SubscriptionUsage = {
+  activeProjects: 2, users: 1, prototypesByProject: [1], workspaces: 1, invitedClients: 2,
+};
+
+describe("MerKora subscription entitlements", () => {
+  it("keeps the four approved subscription prices and capacities explicit", () => {
+    expect(SUBSCRIPTION_PLANS.essentiel.priceXof).toEqual({ monthly: 2500, yearly: 25000 });
+    expect(SUBSCRIPTION_PLANS.createur.priceXof).toEqual({ monthly: 7500, yearly: 75000 });
+    expect(SUBSCRIPTION_PLANS.organisation.priceXof).toEqual({ monthly: 20000, yearly: 200000 });
+    expect(SUBSCRIPTION_PLANS.decouverte.initialBonusGdj).toBe(2000);
+  });
+
+  it("enforces project, collaborator, invite and prototype limits", () => {
+    expect(canUseSubscriptionResource("essentiel", usage, "activeProjects")).toBe(true);
+    expect(canUseSubscriptionResource("essentiel", { ...usage, activeProjects: 3 }, "activeProjects")).toBe(false);
+    expect(canUseSubscriptionResource("createur", { ...usage, users: 3 }, "users")).toBe(true);
+    expect(canUseSubscriptionResource("createur", { ...usage, invitedClients: 5 }, "invitedClients")).toBe(false);
+    expect(canCreatePrototype("essentiel", 1)).toBe(true);
+    expect(canCreatePrototype("essentiel", 2)).toBe(false);
+  });
+
+  it("requires an explicit contract seat limit for Organisation", () => {
+    expect(canUseSubscriptionResource("organisation", { ...usage, users: 5 }, "users")).toBe(false);
+    expect(canUseSubscriptionResource("organisation", { ...usage, users: 5 }, "users", 10)).toBe(true);
+    expect(canUseSubscriptionResource("organisation", { ...usage, users: 10 }, "users", 10)).toBe(false);
+  });
+
+  it("does not renew automatically by default and never partially debits", () => {
+    expect(evaluateMonthlyRenewal({ planId: "essentiel", availableGdj: 50000, autoRenewEnabled: false }))
+      .toMatchObject({ eligible: false, debitGdj: 0, bonusGdj: 0, reason: "auto_renew_disabled" });
+    expect(evaluateMonthlyRenewal({ planId: "essentiel", availableGdj: 9999, autoRenewEnabled: true }))
+      .toMatchObject({ eligible: false, debitGdj: 10000, bonusGdj: 0, reason: "insufficient_balance" });
+  });
+
+  it("credits loyalty bonus only after a fully funded monthly renewal", () => {
+    expect(evaluateMonthlyRenewal({ planId: "essentiel", availableGdj: 10000, autoRenewEnabled: true }))
+      .toMatchObject({ eligible: true, debitGdj: 10000, bonusGdj: 7500 });
+    expect(evaluateMonthlyRenewal({ planId: "createur", availableGdj: 30000, autoRenewEnabled: true }))
+      .toMatchObject({ eligible: true, debitGdj: 30000, bonusGdj: 22500 });
+    expect(evaluateMonthlyRenewal({ planId: "organisation", availableGdj: 80000, autoRenewEnabled: true }))
+      .toMatchObject({ eligible: true, debitGdj: 80000, bonusGdj: 60000 });
+  });
+
+  it("does not invent an annual GDJ bonus before the annual commercial rule is confirmed", () => {
+    expect(evaluateAnnualRenewalBonus("organisation"))
+      .toMatchObject({ eligible: false, bonusGdj: 0, reason: "annual_bonus_unconfirmed" });
+  });
+});
