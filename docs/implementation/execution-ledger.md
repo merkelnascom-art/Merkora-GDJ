@@ -111,6 +111,26 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Revue de coûts et des fournisseurs.
 - [ ] Validation explicite de mise en production.
 
+## Lot 4B — Persistance et transferts GDJ (préparé, non appliqué)
+
+- [x] Ajouter une migration additive pour comptes de portefeuille, transferts et ledger append-only.
+- [x] Créer un portefeuille vide à l'inscription et prévoir le rattrapage des comptes existants lors de l'application de la migration.
+- [x] Ajouter les politiques RLS de lecture propriétaire et de visibilité des transferts aux deux participants.
+- [x] Interdire les écritures directes des rôles client ; réserver les mutations aux RPC contrôlées.
+- [x] Ajouter la recherche limitée du nom public du destinataire avant transfert.
+- [x] Ajouter le RPC de transfert atomique avec verrouillage déterministe, frais exacts et clé idempotente.
+- [x] Ajouter un smoke test SQL de schéma, privilèges, RLS, triggers et idempotence.
+- [x] Documenter les limites : aucune recharge, aucun bonus et aucun débit de devis n'est encore branché.
+- [ ] Exécuter le smoke test SQL sur une base locale ou une branche Supabase isolée.
+- [ ] Faire une revue SQL/RLS indépendante et corriger tout résultat.
+- [ ] Ajouter les RPC de crédit, recharge confirmée, réservation, débit et restauration.
+- [ ] Ajouter l'interface portefeuille et l'historique client.
+- [ ] Tester les transferts concurrents et les scénarios de rejeu sur PostgreSQL.
+- Migration préparée : `supabase/migrations/202611290002_gdj_wallet_core.sql`.
+- Test préparé : `supabase/tests/gdj_wallet_core.sql`.
+- Documentation : `docs/architecture/gdj-wallet-ledger.md`.
+- La migration n'a pas été appliquée ; aucune donnée réelle n'a été modifiée.
+
 ## Dernier point de reprise
 
 La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
