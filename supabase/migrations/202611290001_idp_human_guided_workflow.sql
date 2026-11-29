@@ -115,9 +115,47 @@ language sql
 stable
 security definer
 set search_path = ''
-as $$
+as $
   select public.is_merkora_staff_user(auth.uid());
-$$;
+$;
+
+create or replace function public.idp_list_staff()
+returns table(user_id uuid, display_name text, role text)
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if auth.uid() is null or not public.is_merkora_admin() then
+    raise exception 'Réservé à l’administrateur.' using errcode = '42501';
+  end if;
+
+  return query
+  select
+    u.id,
+    coalesce(p.display_name, 'Administrateur MerKora')::text,
+    'superadmin'::text
+  from auth.users u
+  left join public.user_profiles p on p.user_id = u.id
+  where lower(coalesce(u.email, '')) = 'merkoragdj@gmail.com'
+
+  union all
+
+  select
+    p.user_id,
+    coalesce(p.display_name, 'Membre MerKora')::text,
+    p.role::text
+  from public.user_profiles p
+  where p.role in ('designer','developer','admin','superadmin')
+    and not exists (
+      select 1
+      from auth.users u
+      where u.id = p.user_id
+        and lower(coalesce(u.email, '')) = 'merkoragdj@gmail.com'
+    )
+  order by 2, 3;
+end;
+$;
 
 alter table public.idp_requests enable row level security;
 alter table public.idp_messages enable row level security;
@@ -621,6 +659,7 @@ for each row execute function public.idp_reject_immutable_mutation();
 -- Restrict helper and RPC execution. Trigger-only function is not directly callable.
 revoke all on function public.is_merkora_staff_user(uuid) from public, anon, authenticated;
 revoke all on function public.is_merkora_staff() from public, anon;
+revoke all on function public.idp_list_staff() from public, anon;
 revoke all on function public.idp_reject_immutable_mutation() from public, anon, authenticated;
 revoke all on function public.idp_create_request(text,text) from public, anon;
 revoke all on function public.idp_send_message(uuid,text,text) from public, anon;
@@ -630,6 +669,7 @@ revoke all on function public.idp_create_dossier_version(uuid,jsonb,text) from p
 revoke all on function public.idp_validate_dossier(uuid,uuid,text,text) from public, anon;
 
 grant execute on function public.is_merkora_staff() to authenticated;
+grant execute on function public.idp_list_staff() to authenticated;
 grant execute on function public.idp_create_request(text,text) to authenticated;
 grant execute on function public.idp_send_message(uuid,text,text) to authenticated;
 grant execute on function public.idp_assign_request(uuid,uuid,text) to authenticated;
