@@ -1,0 +1,198 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { SUBSCRIPTION_PLANS, type SubscriptionPlanId } from "@/lib/subscriptions/entitlements";
+
+type BillingPeriod = "monthly" | "yearly";
+type SubscriptionRow = {
+  id: string;
+  organization_id: string | null;
+  plan_id: SubscriptionPlanId;
+  billing_period: BillingPeriod;
+  status: string;
+  price_xof: number;
+  price_gdj: number;
+  initial_bonus_gdj: number;
+  renewal_base_gdj: number;
+  renewal_loyalty_gdj: number;
+  grace_days: number;
+  auto_renew_enabled: boolean;
+  expires_at: string | null;
+  grace_until: string | null;
+};
+
+const money = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
+const planName: Record<SubscriptionPlanId, string> = {
+  decouverte: "Découverte",
+  essentiel: "Essentiel",
+  createur: "Créateur",
+  organisation: "Organisation",
+};
+
+export function ClientSubscriptionCheckout() {
+  const [subscription, setSubscription] = useState<SubscriptionRow | null>(null);
+  const [planId, setPlanId] = useState<Exclude<SubscriptionPlanId, "decouverte">>("essentiel");
+  const [period, setPeriod] = useState<BillingPeriod>("monthly");
+  const [organizationName, setOrganizationName] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [authenticated, setAuthenticated] = useState(true);
+
+  async function refresh() {
+    const response = await fetch("/api/client/subscriptions", { cache: "no-store" });
+    const body = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      setAuthenticated(false);
+      setSubscription(null);
+      return;
+    }
+    if (!response.ok) throw new Error(body.error ?? "État de l'abonnement indisponible.");
+    setAuthenticated(true);
+    setSubscription(body.subscription as SubscriptionRow | null);
+  }
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/client/subscriptions", { cache: "no-store" })
+      .then(async response => {
+        const body = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          if (active) setAuthenticated(false);
+          return;
+        }
+        if (!response.ok) throw new Error(body.error ?? "État de l'abonnement indisponible.");
+        if (active) {
+          setAuthenticated(true);
+          setSubscription(body.subscription as SubscriptionRow | null);
+        }
+      })
+      .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Erreur de chargement."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const plan = SUBSCRIPTION_PLANS[planId];
+  const priceXof = plan.priceXof[period];
+  const priceGdj = priceXof * 4;
+  const initialBonus = plan.initialBonusGdj;
+  const renewalBonus = period === "monthly" ? plan.renewalBaseGdj + plan.renewalLoyaltyGdj : 0;
+  const expiry = subscription?.expires_at ? new Date(subscription.expires_at) : null;
+  const isExpired = Boolean(expiry && expiry.getTime() <= Date.now());
+  const isPaidPlan = Boolean(subscription && subscription.plan_id !== "decouverte");
+  const canRenew = Boolean(isPaidPlan && isExpired && !["cancelled", "suspended"].includes(subscription?.status ?? ""));
+  const canPurchase = !isPaidPlan || (isExpired && !subscription?.organization_id);
+  const statusLabel = subscription?.status === "active" ? "Actif"
+    : subscription?.status === "grace_period" ? "Période de grâce"
+    : subscription?.status === "pending_admin_review" ? "En attente de décision administrative"
+    : subscription?.status === "suspended" ? "Suspendu par l’administration"
+    : subscription?.status === "cancelled" ? "Résilié" : "Non défini";
+
+  const summary = useMemo(() => [
+    ["Prix de la période", money(priceXof) + " FCFA"],
+    ["Débit portefeuille", money(priceGdj) + " GDJ"],
+    ["Bonus initial crédité après paiement", money(initialBonus) + " GDJ"],
+    ["Bonus au renouvellement", renewalBonus ? money(renewalBonus) + " GDJ" : "Non appliqué à l'annuel"],
+    ["Renouvellement automatique", "Désactivé"],
+  ], [priceXof, priceGdj, initialBonus, renewalBonus]);
+
+  async function submit(action: "purchase" | "renew") {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/client/subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          planId,
+          billingPeriod: period,
+          organizationName,
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Le paiement de l'abonnement a échoué.");
+      setMessage(String(body.message ?? "Abonnement traité."));
+      setConfirmed(false);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Le paiement de l'abonnement a échoué.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section style={{ maxWidth: 1100, margin: "26px auto", padding: "clamp(16px,3vw,24px)", border: "1px solid #dce8f0", borderRadius: 18, background: "#fff", color: "#14263a" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 12, alignItems: "start" }}>
+        <div>
+          <span style={{ color: "#667d92", fontSize: 10, fontWeight: 850, letterSpacing: 1.5 }}>GESTION DE TON ABONNEMENT</span>
+          <h2 style={{ margin: "7px 0", fontSize: 22 }}>Souscrire ou renouveler avec les GDJ</h2>
+          <p style={{ margin: 0, color: "#62768a", fontSize: 12, lineHeight: 1.65 }}>Le choix d'une offre ne débite rien. Le débit intervient uniquement après ta confirmation explicite du montant affiché.</p>
+        </div>
+        {subscription && <span style={{ padding: "7px 10px", borderRadius: 30, background: subscription.status === "active" ? "#e8f7ef" : "#fff3e1", color: subscription.status === "active" ? "#277451" : "#95611d", fontSize: 10, fontWeight: 850 }}>{statusLabel}</span>}
+      </div>
+
+      {loading && <p style={{ color: "#70859a", fontSize: 12 }}>Chargement de l'abonnement…</p>}
+      {!loading && !authenticated && <div style={{ marginTop: 16, padding: 14, borderRadius: 12, background: "#f1f6fa" }}>
+        <p style={{ marginTop: 0, fontSize: 12 }}>Connecte-toi pour souscrire, consulter ton abonnement ou renouveler depuis ton portefeuille GDJ.</p>
+        <a href="/auth" style={{ color: "#176b9b", fontWeight: 800, fontSize: 12 }}>Se connecter ou créer un compte</a>
+      </div>}
+
+      {subscription && <div style={{ marginTop: 16, padding: 14, border: "1px solid #e3ebf1", borderRadius: 12, background: "#f7fafc" }}>
+        <strong style={{ fontSize: 13 }}>Offre actuelle : {planName[subscription.plan_id]}</strong>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: 8, marginTop: 10 }}>
+          {[
+            ["Période", subscription.billing_period === "yearly" ? "Annuelle" : "Mensuelle"],
+            ["Prix", money(Number(subscription.price_xof)) + " FCFA"],
+            ["Équivalent", money(Number(subscription.price_gdj)) + " GDJ"],
+            ["Expiration", expiry ? expiry.toLocaleDateString("fr-FR") : "Sans échéance"],
+            ["Délai de grâce", subscription.grace_days + " jours"],
+            ["Renouvellement automatique", subscription.auto_renew_enabled ? "Activé" : "Désactivé"],
+          ].map(([label, value]) => <div key={label} style={{ padding: 9, borderRadius: 8, background: "#fff" }}><small style={{ display: "block", color: "#8394a4", fontSize: 9 }}>{label}</small><strong style={{ display: "block", marginTop: 4, fontSize: 11 }}>{value}</strong></div>)}
+        </div>
+        {subscription.status === "grace_period" && <p style={{ color: "#97601a", fontSize: 11 }}>Ton compte est dans sa période de grâce. Renouvelle pour rétablir le statut actif.</p>}
+        {subscription.status === "pending_admin_review" && <p style={{ color: "#97601a", fontSize: 11 }}>La période de grâce est terminée. Une décision administrative est requise avant toute suspension ; tes données ne sont pas supprimées automatiquement.</p>}
+        {canRenew && <button type="button" onClick={() => void submit("renew")} disabled={busy} style={{ marginTop: 8, border: 0, borderRadius: 9, padding: "11px 14px", background: "#172b46", color: "#fff", fontWeight: 850, fontSize: 11 }}>{busy ? "Traitement…" : "Renouveler pour " + money(Number(subscription.price_gdj)) + " GDJ"}</button>}
+      </div>}
+
+      {canPurchase && authenticated && !loading && <div style={{ marginTop: 18 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10 }}>
+          <label style={{ display: "grid", gap: 6, fontSize: 11, fontWeight: 800, color: "#526a80" }}>Offre
+            <select value={planId} onChange={event => { setPlanId(event.target.value as typeof planId); setConfirmed(false); }} style={{ border: "1px solid #dce5ec", borderRadius: 8, padding: 11, background: "#fff", color: "#172b46" }}>
+              <option value="essentiel">Essentiel</option>
+              <option value="createur">Créateur</option>
+              <option value="organisation">Organisation</option>
+            </select>
+          </label>
+          <label style={{ display: "grid", gap: 6, fontSize: 11, fontWeight: 800, color: "#526a80" }}>Période
+            <select value={period} onChange={event => { setPeriod(event.target.value as BillingPeriod); setConfirmed(false); }} style={{ border: "1px solid #dce5ec", borderRadius: 8, padding: 11, background: "#fff", color: "#172b46" }}>
+              <option value="monthly">Mensuelle</option>
+              <option value="yearly">Annuelle</option>
+            </select>
+          </label>
+        </div>
+        {planId === "organisation" && <label style={{ display: "grid", gap: 6, marginTop: 12, fontSize: 11, fontWeight: 800, color: "#526a80" }}>Nom de l'organisation
+          <input value={organizationName} onChange={event => setOrganizationName(event.target.value)} maxLength={160} placeholder="Ex. : Groupe / entreprise" style={{ border: "1px solid #dce5ec", borderRadius: 8, padding: 11, background: "#fff", color: "#172b46" }} />
+        </label>}
+        <div style={{ marginTop: 13, padding: 13, borderRadius: 10, background: "#f2f7fa" }}>
+          {summary.map(([label, value]) => <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "5px 0", fontSize: 11 }}>
+            <span style={{ color: "#6d8296" }}>{label}</span><strong style={{ textAlign: "right", color: "#1a3550" }}>{value}</strong>
+          </div>)}
+        </div>
+        <label style={{ display: "flex", alignItems: "start", gap: 9, marginTop: 13, color: "#526a80", fontSize: 11, lineHeight: 1.55 }}>
+          <input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} style={{ marginTop: 2 }} />
+          Je confirme l'achat de cette offre et j'autorise le débit immédiat de {money(priceGdj)} GDJ de mon portefeuille. Le bonus indiqué sera crédité séparément après le paiement.
+        </label>
+        <button type="button" onClick={() => void submit("purchase")} disabled={busy || !confirmed || (planId === "organisation" && organizationName.trim().length < 2)} style={{ marginTop: 12, width: "100%", border: 0, borderRadius: 9, padding: 13, background: confirmed ? "#7554b7" : "#aab6c2", color: "#fff", fontWeight: 900, fontSize: 12, cursor: confirmed ? "pointer" : "not-allowed" }}>
+          {busy ? "Paiement en cours…" : "Confirmer et payer " + money(priceGdj) + " GDJ"}
+        </button>
+      </div>}
+
+      <p style={{ margin: "14px 0 0", color: "#8191a1", fontSize: 10, lineHeight: 1.6 }}>Aucun renouvellement automatique. Les bonus de fidélité de 50 % s'appliquent aux renouvellements mensuels payés ; aucun bonus annuel n'est activé. Après expiration, une période de grâce est appliquée, puis le dossier passe en revue administrative sans suppression automatique des données.</p>
+      {error && <p role="alert" style={{ color: "#a43e35", fontSize: 11 }}>{error}</p>}
+      {message && <p role="status" style={{ color: "#23724d", fontSize: 11 }}>{message}</p>}
+    </section>
+  );
+}
