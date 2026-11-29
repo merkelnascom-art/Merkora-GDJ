@@ -100,6 +100,20 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 | DEL-009 | Hébergement | Light 3 000/mois ou 30 000/an ; Pro 6 000/mois ou 60 000/an ; Avancé 12 000/mois ou 120 000/an. | CONFIRMÉ | Extras soumis à analyse et consentement. |
 | DEL-010 | Sauvegardes | Sauvegardes quotidiennes, stockage indépendant, rétention de référence de 30 jours pour les services hébergés. | CONFIRMÉ | Conditions spécifiques au contrat de livraison. |
 
+## Décisions IDP — accompagnement humain
+
+| ID | Sujet | Décision courante | Statut | Notes |
+|---|---|---|---|---|
+| IDP-001 | Indépendance | IDP reste un parcours humain indépendant de Catalogue et DRT. | CONFIRMÉ | Aucun transfert automatique de réponses ou de dossier entre parcours. |
+| IDP-002 | Demande persistante | Le client connecté peut déposer une demande et retrouver son suivi dans son espace. | PROPOSÉ | Première implémentation dans la PR #81 ; validation fonctionnelle finale avant activation publique. |
+| IDP-003 | Affectation | L'administration affecte un conseiller et conserve le motif ainsi que l'historique des affectations. | PROPOSÉ | Le conseiller ne voit que les demandes qui lui sont affectées. |
+| IDP-004 | Conversation | Les messages destinés au client sont séparés des notes internes de l'équipe. | PROPOSÉ | Les notes internes ne doivent jamais être visibles dans l'espace client. |
+| IDP-005 | Versions du dossier | Chaque publication crée une nouvelle version immuable ; la validation du client porte sur une version précise. | PROPOSÉ | Une correction crée une nouvelle version, sans écraser l'ancienne. |
+| IDP-006 | Statuts et transitions | Le vocabulaire et la machine d'états présents dans la première implémentation restent soumis à validation produit. | À CONFIRMER | Aucun SLA ni délai de réponse ne doit être annoncé. |
+| IDP-007 | Facturation | IDP ne déclenche pas automatiquement une prestation payante ; tout travail facturable passe par une proposition PCTD et un accord explicite. | CONFIRMÉ | Pas de débit GDJ déclenché par le dépôt d'une demande ou un message. |
+| IDP-008 | Pièces jointes et notifications | Pièces jointes, notifications externes et promesses de délai restent désactivées. | BLOQUÉ | Définir formats, limites, rétention, consentement et canaux avant activation. |
+| IDP-009 | Suite après validation | Le déclenchement éventuel d'un devis PCTD après validation du dossier doit être décidé. | À CONFIRMER | Aucune création ou publication automatique de devis dans cette tranche. |
+
 ## Décisions techniques et sécurité
 
 | ID | Sujet | Décision courante | Statut | Notes |
@@ -128,4 +142,5 @@ Ce registre est le journal de référence des décisions produit, commerciales, 
 ## Historique de cette version
 
 - 2026-11-29 : première consolidation structurée dans le dépôt depuis les décisions connues, les documents de travail et les enregistrements consultés.
+- 2026-11-29 : ajout des décisions et points à confirmer relatifs au premier workflow IDP humain (PR #81).
 - Toute nouvelle décision doit être ajoutée ci-dessous avec son identifiant et son statut, sans réécrire silencieusement l'historique.
