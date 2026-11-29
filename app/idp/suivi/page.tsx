@@ -19,7 +19,7 @@ export default async function IdpTrackingPage() {
     : { data: null, error: null };
   const requestIds = (requests ?? []).map((item) => item.id);
   const { data: events } = supabase && requestIds.length
-    ? await supabase.from("idp_request_events").select("request_id,event_type,previous_status,new_status,created_at").in("request_id", requestIds).order("created_at", { ascending: true })
+    ? await supabase.from("idp_request_events").select("id,request_id,event_type,previous_status,new_status,created_at").in("request_id", requestIds).order("created_at", { ascending: true })
     : { data: [] };
 
   return (
@@ -49,7 +49,7 @@ export default async function IdpTrackingPage() {
                 <p style={{ color: "#71858b", fontSize: 12 }}>Référence : {request.id}</p>
                 <h3 style={{ fontSize: 14, marginTop: 20 }}>Historique</h3>
                 {history.length ? <ol style={{ paddingLeft: 20, display: "grid", gap: 8 }}>
-                  {history.map((event) => <li key={event.request_id + event.created_at} style={{ color: "#617981", fontSize: 12, lineHeight: 1.5 }}>
+                  {history.map((event) => <li key={event.id} style={{ color: "#617981", fontSize: 12, lineHeight: 1.5 }}>
                     {event.event_type === "submitted" ? "Demande reçue par MerKora" : event.event_type === "status_changed" ? `Statut : ${statusLabels[event.previous_status ?? ""] ?? event.previous_status} → ${statusLabels[event.new_status ?? ""] ?? event.new_status}` : event.event_type === "assigned" ? "Un responsable a été affecté" : "Mise à jour administrative"}
                     <span style={{ display: "block", color: "#8a9a9f" }}>{new Date(event.created_at).toLocaleString("fr-FR")}</span>
                   </li>)}
