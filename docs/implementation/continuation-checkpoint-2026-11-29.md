@@ -214,3 +214,11 @@ Les workflows GitHub Actions déjà déclenchés peuvent continuer côté GitHub
 - Le SQL demeure un `.draft` : il n'a pas été converti par `supabase migration new`, n'a pas été appliqué et les RPC de facture/paiement/outbox ne sont pas actifs sur le projet réel.
 - Raccordement restant à finaliser : l'outbox enregistre maintenant le lancement commercial attendu par le worker, mais aucun consommateur ne déclenche encore automatiquement le workflow GitHub. Le worker déployé exige un `project_factory_job` déjà créé, un plan versionné dont les empreintes correspondent, les approbations admin `admin_review` et `execution_authorization`, et le lancement commercial confirmé. Le workflow GitHub est déclenché par `workflow_dispatch` et exécute un Vercel Sandbox ; son déclenchement n'a pas été tenté pour éviter des frais. La fonction Edge déployée ne fait pas confiance à la branche wallet actuelle pour son identité GitHub OIDC.
 - Prochaine étape sûre : générer la migration avec la Supabase CLI dans un environnement gratuit disponible, l'exécuter sur PostgreSQL local, compléter les tests comportementaux réels, puis concevoir un dispatch explicite et autorisé de la Fabrique qui respecte les approbations et les coûts. Ne pas appliquer au projet Supabase réel sans validation séparée.
+
+
+### CI après correction du contrat SQL — 29 novembre 2026
+- Commit code contrôlé : `0b46f156e4c023bef980fe475c79ba8832029cbd`.
+- **Quality checks** run `46302244612` : succès, **83 fichiers de tests / 549 tests réussis**.
+- **Verify MerKora** run `46302244624` : succès, audit dépendances, TypeScript, tests unitaires et build de production réussis.
+- Les deux défauts de tests détectés au premier passage ont été corrigés : balise dollar-quote nommée pour le trigger d'historique, assertions alignées sur les comparaisons strictes `IS DISTINCT FROM`.
+- Cette CI valide le code TypeScript et les tests de contrat statique ; elle ne valide pas l'exécution PostgreSQL du brouillon SQL, qui reste non migré et non appliqué.
