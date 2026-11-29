@@ -41,8 +41,9 @@ export function evaluateGdjInvoicePayment(
   if (!Number.isSafeInteger(input.invoiceTotalXof) || input.invoiceTotalXof <= 0) {
     throw new Error("Le montant de la facture doit être un entier FCFA strictement positif.");
   }
-  if (!Number.isSafeInteger(input.availableGdj) || input.availableGdj < 0) {
-    throw new Error("Le solde GDJ disponible doit être un entier positif ou nul.");
+  if (!Number.isFinite(input.availableGdj) || input.availableGdj < 0 ||
+      !Number.isSafeInteger(input.availableGdj * 2)) {
+    throw new Error("Le solde GDJ disponible doit être positif ou nul, par pas de 0,5 GDJ.");
   }
 
   const invoiceTotalGdj = input.invoiceTotalXof * GDJ_PER_XOF;
