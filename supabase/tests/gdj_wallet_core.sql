@@ -79,6 +79,14 @@ begin
 
   if not exists (
     select 1 from pg_trigger
+    where tgname = 'on_auth_user_deleted_gdj_wallet'
+      and not tgisinternal
+  ) then
+    raise exception 'Wallet must be closed when its owner account is deleted.';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
     where tgname = 'gdj_wallet_ledger_immutable'
       and not tgisinternal
   ) then
