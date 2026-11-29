@@ -1,0 +1,107 @@
+-- Run only after 202611290001_idp_human_guided_workflow.sql on a disposable/local Supabase database.
+-- This is a read-only schema/security smoke test; it does not create or modify user data.
+
+do $$
+declare
+  v_table text;
+  v_rls boolean;
+  v_policy text;
+  v_definition text;
+begin
+  foreach v_table in array array[
+    'idp_requests',
+    'idp_messages',
+    'idp_assignments',
+    'idp_request_events',
+    'idp_dossier_versions',
+    'idp_validations'
+  ]
+  loop
+    if to_regclass(format('public.%I', v_table)) is null then
+      raise exception 'Missing IDP table: %', v_table;
+    end if;
+
+    select c.relrowsecurity into v_rls
+    from pg_class c
+    where c.oid = to_regclass(format('public.%I', v_table));
+
+    if v_rls is distinct from true then
+      raise exception 'RLS is not enabled on public.%', v_table;
+    end if;
+  end loop;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'idp_messages'
+      and policyname = 'idp_messages_select_visible'
+      and qual ilike '%visibility%'
+  ) then
+    raise exception 'Client/internal message visibility policy is missing.';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'idp_assignments'
+      and policyname = 'idp_assignments_select_staff'
+      and qual ilike '%assigned_to%'
+  ) then
+    raise exception 'Assignment history is not scoped to assigned staff.';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'idp_request_events'
+      and policyname = 'idp_request_events_select_staff'
+      and qual ilike '%assigned_to%'
+  ) then
+    raise exception 'Request events are not scoped to assigned staff.';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.idp_requests', 'INSERT')
+    or has_table_privilege('authenticated', 'public.idp_requests', 'UPDATE')
+    or has_table_privilege('authenticated', 'public.idp_requests', 'DELETE') then
+    raise exception 'Authenticated users must not write idp_requests directly.';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.idp_messages', 'INSERT')
+    or has_table_privilege('authenticated', 'public.idp_messages', 'UPDATE')
+    or has_table_privilege('authenticated', 'public.idp_messages', 'DELETE') then
+    raise exception 'Authenticated users must not write idp_messages directly.';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.idp_dossier_versions', 'INSERT')
+    or has_table_privilege('authenticated', 'public.idp_dossier_versions', 'UPDATE')
+    or has_table_privilege('authenticated', 'public.idp_dossier_versions', 'DELETE') then
+    raise exception 'Dossier versions must be immutable and RPC-created.';
+  end if;
+
+  if has_function_privilege('anon', 'public.idp_create_request(text,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.idp_create_request(text,text)', 'EXECUTE') then
+    raise exception 'IDP request RPC grants are incorrect.';
+  end if;
+
+  if has_function_privilege('authenticated', 'public.is_merkora_staff_user(uuid)', 'EXECUTE') then
+    raise exception 'Private staff lookup must not be directly callable by clients.';
+  end if;
+
+  select p.prosecdef into v_rls
+  from pg_proc p
+  where p.oid = 'public.idp_create_request(text,text)'::regprocedure;
+  if v_rls is distinct from true then
+    raise exception 'IDP write RPCs must use explicit SECURITY DEFINER authorization.';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname = 'idp_messages_immutable'
+      and not tgisinternal
+  ) then
+    raise exception 'Immutable message trigger is missing.';
+  end if;
+
+  raise notice 'IDP schema/security smoke test passed.';
+end;
+$$;
