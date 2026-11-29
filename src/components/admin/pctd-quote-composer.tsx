@@ -86,7 +86,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
         capabilityId: tariff.capabilityId,
         billingKey: tariff.capabilityId,
         ...(tariff.moduleIds?.[0] ? { moduleId: tariff.moduleIds[0] } : {}),
-        billingTreatment: tariff.billingMode === "included" ? "included"
+        billingTreatment: tariff.unitPriceXof === 0 || tariff.billingMode === "included" ? "included"
           : tariff.billingMode === "manual_review" ? "manual_review" : "billable",
         commercialRole: role,
         tariffRuleId: tariff.id,
@@ -193,7 +193,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
               <label style={labelStyle}>Ajouter une prestation du catalogue ({tariffs.length} tarifs actifs)
                 <select value={selectedTariffs[request.id] ?? ""} onChange={e => setSelectedTariffs(v => ({ ...v, [request.id]: e.target.value }))} style={inputStyle}>
                   <option value="">Choisir une prestation…</option>
-                  {tariffs.map(tariff => <option key={tariff.id} value={tariff.id}>{tariff.label} · {money(tariff.unitPriceXof)} FCFA / {tariff.unitLabel}</option>)}
+                  {tariffs.map(tariff => <option key={tariff.id} value={tariff.id}>{tariff.label} · {money(tariff.unitPriceXof)} FCFA / {money(tariff.unitPriceXof * 4)} GDJ / {tariff.unitLabel}</option>)}
                 </select>
               </label>
               <label style={labelStyle}>Niveau tarifaire
