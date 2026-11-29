@@ -25,8 +25,8 @@ Chaque tarif comporte un code stable, un domaine, une catégorie, une unité de 
 
 - 1 FCFA = 4 GDJ.
 - 1 000 GDJ = 250 FCFA.
-- Nouveau compte : 2 000 GDJ.
-- Parrainage : 1 000 GDJ pour le filleul et 1 000 GDJ pour le parrain, sans prélèvement.
+- Nouveau compte : 2 000 GDJ crédités automatiquement à la création du portefeuille.
+- Parrainage : 1 000 GDJ pour le filleul et 1 000 GDJ supplémentaires pour le parrain, sans prélèvement. Un seul parrain par filleul ; le crédit intervient après confirmation de l'adresse e-mail et disponibilité des deux portefeuilles. Les récompenses sont idempotentes.
 
 ## Abonnements
 
@@ -54,8 +54,8 @@ Pour Organisation, les places, entités, départements et espaces supplémentair
 2. Les prix sont stockés en FCFA et convertis automatiquement en GDJ.
 3. La sélection ou le calcul ne déclenche aucun débit.
 4. Le panier complet est présenté au client ; son acceptation explicite est obligatoire.
-5. Après acceptation, les lignes sont débitées individuellement selon les règles du portefeuille.
-6. Un devis publié conserve un instantané immuable des codes, libellés, versions, quantités, prix et montants.
+5. Après acceptation, le client règle la facture depuis son portefeuille ; chaque prestation tarifée génère alors une écriture GDJ distincte dans le même paiement atomique. Si une ligne échoue, toute la transaction est annulée.
+6. Le reçu client présente le détail des prestations débitées individuellement. Un devis publié conserve un instantané immuable des codes, libellés, versions, quantités, prix et montants.
 7. Une modification tarifaire ne change jamais un devis déjà accepté.
 8. Les corrections comprises dans le périmètre validé ne sont pas facturées comme de nouvelles prestations.
 9. Aucun frais fournisseur caché ne peut être ajouté au client. Une option exceptionnelle ne peut être facturée que si elle est explicitement intégrée au devis avant acceptation.
@@ -76,5 +76,6 @@ L'espace administrateur expose le référentiel de l'offre Organisation et ses r
 
 - Le catalogue applicatif, les tests, le sélecteur de tarifs PCTD, les pages d'abonnement et les espaces Organisation sont dans la branche de travail.
 - Le seed PCTD a été appliqué au projet Supabase de test MerKora GDJ uniquement : 200 règles actives, 10 anciennes lignes non confirmées archivées, 0 coût fournisseur interne exposé au client.
+- Les migrations d'abonnement Organisation, de paiement ligne par ligne, de bonus de bienvenue et de parrainage ont été appliquées et vérifiées sur le projet Supabase de test uniquement. Aucun utilisateur de test, crédit GDJ ou paiement n'a été créé pendant ces vérifications.
 - Aucune base de production n'a été modifiée.
 - Aucun déploiement, paiement ou lancement de fabrique n'a été déclenché.
