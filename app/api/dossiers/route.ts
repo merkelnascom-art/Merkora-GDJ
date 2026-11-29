@@ -12,6 +12,10 @@ function isDossierPayload(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
+function missingDossierSchema(code?: string) {
+  return code === "42703" || code === "42P01" || code === "PGRST204" || code === "PGRST205";
+}
+
 async function authenticatedClient() {
   const supabase = await getSupabaseServerClient();
   if (!supabase) return { response: NextResponse.json({ error: "Cloud sync is not configured." }, { status: 503 }) };
@@ -28,7 +32,7 @@ export async function GET() {
     .select("id,title,journey,payload,version,updated_at")
     .eq("user_id", auth.user.id)
     .order("updated_at", { ascending: false });
-  if (error) return NextResponse.json({ error: "Unable to load project dossiers." }, { status: 500 });
+  if (error) return NextResponse.json({ error: missingDossierSchema(error.code) ? "La synchronisation cloud attend la migration des dossiers sur cet environnement." : "Unable to load project dossiers." }, { status: missingDossierSchema(error.code) ? 503 : 500 });
   return NextResponse.json({ dossiers: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -60,7 +64,7 @@ export async function POST(request: NextRequest) {
     version,
   }).select("id,title,journey,payload,version,updated_at").single();
   if (error?.code === "23505") return NextResponse.json({ error: "This dossier already exists in the cloud. Reload it before updating." }, { status: 409 });
-  if (error || !data) return NextResponse.json({ error: "Unable to save this dossier." }, { status: 500 });
+  if (error || !data) return NextResponse.json({ error: missingDossierSchema(error?.code) ? "La synchronisation cloud attend la migration des dossiers sur cet environnement." : "Unable to save this dossier." }, { status: missingDossierSchema(error?.code) ? 503 : 500 });
   return NextResponse.json({ dossier: data }, { status: 201 });
 }
 
@@ -95,7 +99,7 @@ export async function PATCH(request: NextRequest) {
   if (body.journey !== undefined) query = query.eq("journey", body.journey);
   const { data, error } = await query
     .select("id,title,journey,payload,version,updated_at").maybeSingle();
-  if (error) return NextResponse.json({ error: "Unable to update this dossier." }, { status: 500 });
+  if (error) return NextResponse.json({ error: missingDossierSchema(error.code) ? "La synchronisation cloud attend la migration des dossiers sur cet environnement." : "Unable to update this dossier." }, { status: missingDossierSchema(error.code) ? 503 : 500 });
   if (!data) return NextResponse.json({ error: "This dossier changed elsewhere. Reload it before retrying." }, { status: 409 });
   return NextResponse.json({ dossier: data });
 }
