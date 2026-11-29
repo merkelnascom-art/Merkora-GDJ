@@ -43,6 +43,9 @@ create index if not exists idp_request_events_request_created_idx
 alter table public.idp_requests enable row level security;
 alter table public.idp_request_events enable row level security;
 
+grant select, insert, update on public.idp_requests to authenticated;
+grant select on public.idp_request_events to authenticated;
+
 drop policy if exists idp_requests_client_read on public.idp_requests;
 create policy idp_requests_client_read on public.idp_requests
   for select to authenticated
