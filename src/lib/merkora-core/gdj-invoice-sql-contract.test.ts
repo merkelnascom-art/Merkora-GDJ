@@ -22,7 +22,7 @@ describe("GDJ invoice checkout SQL contract", () => {
   it("ships the reviewed checkout SQL as the matching numbered migration", () => {
     const executableSql = (sql: string) => sql.split(/\r?\n/).filter(line => !line.trim().startsWith("--")).join("\n").trim();
     expect(executableSql(migrationSql)).toBe(executableSql(checkoutSql));
-    expect(migrationSql).toContain("has NOT been applied to the connected project");
+    expect(migrationSql).toContain("Applied only to the Supabase Test MerKora project");
   });
   it("keeps every PL/pgSQL function body correctly dollar-quoted", () => {
     const delimiters = checkoutSql.match(/\$\$/g) ?? [];
