@@ -62,6 +62,18 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Compléter le guide d'utilisation administrateur.
 - [ ] Compléter les contrats de chaque module et leurs critères d'acceptation.
 
+## Lot 2A — Synchronisation DRT local-first
+
+- [x] Auditer les tables et politiques existantes : `user_project_dossiers` est déjà protégée par RLS propriétaire.
+- [x] Réutiliser l'API existante `/api/dossiers`, sans créer une seconde table.
+- [x] Ajouter une synchronisation automatique après sauvegarde locale pour les utilisateurs authentifiés.
+- [x] Ajouter un PATCH avec version locale et contrôle optimiste `expectedVersion`.
+- [x] Éviter les requêtes lorsque la version locale est déjà synchronisée.
+- [x] Préserver la copie locale en cas de conflit, d'absence de connexion ou d'indisponibilité du cloud.
+- [x] Garder la synchronisation manuelle de la page Projets compatible avec la nouvelle règle de version.
+- [x] TDD : 8 échecs attendus sur le stub, puis tests, TypeScript et build réussis après implémentation.
+- [ ] Tester le flux avec deux sessions authentifiées sur un environnement de test Supabase avant activation production.
+
 ## Lot 3 — Fondations applicatives
 
 - [ ] Revue de la séparation Catalogue / IDP / DRT sur la prévisualisation.
