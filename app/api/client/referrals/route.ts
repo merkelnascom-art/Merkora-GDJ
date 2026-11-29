@@ -19,11 +19,33 @@ export async function GET() {
   if (error || typeof data !== "string") {
     return NextResponse.json({ error: "Impossible de récupérer le code de parrainage." }, { status: 503 });
   }
+  const { data: relationship } = await supabase.from("gdj_referral_relationships")
+    .select("referral_code,status")
+    .eq("referred_user_id", user.id)
+    .maybeSingle();
+  let referralStatus = relationship?.status ?? "not_applied";
+  let referralMessage = "";
+  if (relationship?.status === "pending") {
+    const { data: award, error: awardError } = await supabase.rpc("gdj_apply_referral_code", {
+      p_referral_code: relationship.referral_code,
+    });
+    if (!awardError && award && typeof award === "object") {
+      const result = award as Record<string, unknown>;
+      referralStatus = String(result.status ?? referralStatus);
+      referralMessage = referralStatus === "awarded"
+        ? "Parrainage confirmé : les deux bonus de 1 000 GDJ ont été crédités sans prélèvement."
+        : referralStatus === "pending_email_confirmation"
+          ? "Le bonus attend encore la confirmation de l'adresse e-mail."
+          : "Le parrainage est enregistré et attend la disponibilité des portefeuilles.";
+    }
+  }
   return NextResponse.json({
     referralCode: data,
     referredBonusGdj: 1000,
     referrerBonusGdj: 1000,
     debitGdj: 0,
+    referralStatus,
+    referralMessage,
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
