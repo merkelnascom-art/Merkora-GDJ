@@ -56,6 +56,10 @@ export default function ProjectsPage() {
       for (const dossier of local) {
         const exists = cloud.find(item => item.id === dossier.id);
         if (exists && dossier.syncedVersion === undefined) { conflicts++; continue; }
+        if (exists && dossier.syncedVersion !== undefined) {
+          if (exists.version !== dossier.syncedVersion || dossier.version < dossier.syncedVersion) { conflicts++; continue; }
+          if (dossier.version === dossier.syncedVersion) continue;
+        }
         const response = exists
           ? await fetch("/api/dossiers", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dossier.id, title: dossier.title, payload: dossier.payload, expectedVersion: dossier.syncedVersion, version: dossier.version }) })
           : await fetch("/api/dossiers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dossier) });
