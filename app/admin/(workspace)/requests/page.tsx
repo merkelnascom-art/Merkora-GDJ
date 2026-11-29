@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { updateIdpRequest } from "./actions";
@@ -88,8 +89,8 @@ function Info({ title, value }: { title: string; value: string }) {
   return <div><h3 style={{ margin: "0 0 6px", color: "#315762", fontSize: 12 }}>{title}</h3><p style={{ margin: 0, color: "#627980", fontSize: 13, lineHeight: 1.65, whiteSpace: "pre-wrap" }}>{value}</p></div>;
 }
 
-const panel: React.CSSProperties = { background: "#fff", border: "1px solid #dce6e8", borderRadius: 14, padding: 20, boxShadow: "0 5px 18px rgba(20,53,65,.035)" };
-const field: React.CSSProperties = { display: "grid", gap: 7, color: "#315762", fontSize: 12, fontWeight: 700 };
-const control: React.CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid #cddadd", borderRadius: 8, padding: 10, color: "#173b48", background: "#fff", font: "inherit" };
-const notice: React.CSSProperties = { background: "#eaf6f0", color: "#176b50", padding: 12, borderRadius: 9 };
-const warning: React.CSSProperties = { background: "#fff3e8", color: "#8a4b16", padding: 12, borderRadius: 9 };
+const panel: CSSProperties = { background: "#fff", border: "1px solid #dce6e8", borderRadius: 14, padding: 20, boxShadow: "0 5px 18px rgba(20,53,65,.035)" };
+const field: CSSProperties = { display: "grid", gap: 7, color: "#315762", fontSize: 12, fontWeight: 700 };
+const control: CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid #cddadd", borderRadius: 8, padding: 10, color: "#173b48", background: "#fff", font: "inherit" };
+const notice: CSSProperties = { background: "#eaf6f0", color: "#176b50", padding: 12, borderRadius: 9 };
+const warning: CSSProperties = { background: "#fff3e8", color: "#8a4b16", padding: 12, borderRadius: 9 };
