@@ -162,10 +162,11 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [x] Exiger une référence de paiement vérifié pour toute recharge achetée.
 - [x] Bloquer explicitement les crédits de parrainage tant que le montant officiel reste contradictoire.
 - [x] Exposer les totaux cumulés crédités par origine sans les confondre avec les soldes disponibles par origine.
-- [x] Ajouter un smoke test SQL de privilèges, RLS, immutabilité et garde de parrainage.
+- [x] Ajouter un smoke test SQL de privilèges, RLS, immutabilité, garde de parrainage et historique administrateur.
 - [ ] Exécuter les deux smoke tests SQL sur une base isolée.
-- [ ] Ajouter la procédure administrative de validation des paiements et d'attribution des recharges.
-- [ ] Définir et tester l'attribution unique du bonus de bienvenue et des bonus d'abonnement.
+- [x] Ajouter une page administrateur de crédit manuel contrôlé et d'historique des attributions.
+- [ ] Ajouter la procédure de vérification du paiement auprès des opérateurs avant l'attribution d'une recharge.
+- [ ] Définir et tester l'attribution unique du bonus de bienvenue et des bonus d'abonnement via le backend.
 - [ ] Concevoir l'allocation des dépenses entre origines de crédits avant d'afficher des soldes disponibles par catégorie.
 - Migration : `supabase/migrations/202611290003_gdj_wallet_credits.sql`.
 - Test : `supabase/tests/gdj_wallet_credits.sql`.
