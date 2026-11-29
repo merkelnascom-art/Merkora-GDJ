@@ -93,7 +93,7 @@ begin
   if not has_function_privilege('authenticated', 'public.idp_send_message(uuid,text,text,uuid)', 'EXECUTE')
     or not has_function_privilege('authenticated', 'public.idp_assign_request(uuid,uuid,text)', 'EXECUTE')
     or not has_function_privilege('authenticated', 'public.idp_set_request_status(uuid,text,text)', 'EXECUTE')
-    or not has_function_privilege('authenticated', 'public.idp_create_dossier_version(uuid,jsonb,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.idp_create_dossier_version(uuid,jsonb,text,uuid)', 'EXECUTE')
     or not has_function_privilege('authenticated', 'public.idp_validate_dossier(uuid,uuid,text,text)', 'EXECUTE') then
     raise exception 'One or more authenticated IDP RPC grants are missing.';
   end if;
@@ -125,6 +125,27 @@ begin
       and not tgisinternal
   ) then
     raise exception 'Immutable message trigger is missing.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_attribute
+    where attrelid = 'public.idp_dossier_versions'::regclass
+      and attname = 'version_key'
+      and attnotnull
+      and not attisdropped
+  ) then
+    raise exception 'Dossier publication idempotency key is missing or nullable.';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.idp_dossier_versions'::regclass
+      and contype = 'u'
+      and pg_get_constraintdef(oid) ilike '%(request_id, version_key)%'
+  ) then
+    raise exception 'Dossier publication key must be unique per request.';
   end if;
 
   if (
