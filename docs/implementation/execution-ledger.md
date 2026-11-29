@@ -123,3 +123,19 @@ Les documents ajoutés :
 - `docs/decisions/decision-register.md`
 
 Aucune migration Supabase n'a été appliquée. Aucune donnée n'a été modifiée. Aucune PR n'a été fusionnée. Aucun déploiement de production n'a été lancé.
+
+## Lot DRT — Synchronisation local-first
+
+- [x] Réutiliser `user_project_dossiers` et `/api/dossiers`, sans créer une seconde table.
+- [x] Synchronisation automatique après sauvegarde locale pour les utilisateurs authentifiés.
+- [x] Contrôle optimiste de version sur POST/PATCH et gestion des conflits.
+- [x] Conserver la copie locale en cas de conflit ou d'indisponibilité du cloud.
+- [x] Protéger les réponses récentes contre les retours réseau tardifs.
+- [x] Marqueur de synchronisation monotone ; une réponse ancienne ne peut pas le faire régresser.
+- [x] Bloquer la restauration cloud si la copie locale est non synchronisée, divergente ou si une session active n'est pas sauvegardée localement.
+- [x] Conserver le marqueur du parcours DRT après restauration.
+- [x] Guides client et administrateur mis à jour.
+- [ ] Vérifier le parcours avec deux comptes/appareils dans un environnement Supabase isolé.
+- CI complète réussie sur le code DRT ; la mise à jour documentaire sera revalidée par CI.
+- Aucun schéma ni donnée Supabase modifié ; aucun déploiement de production.
+

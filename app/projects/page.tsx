@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { browserDossierStorage, readLocalDossiers, saveLocalDossier, type LocalDossier } from "@/lib/dossiers/local-dossiers";
+import { browserDossierStorage, canRestoreCloudDossier, markDossierSyncedIfNotOlder, readLocalDossiers, saveLocalDossier, type LocalDossier } from "@/lib/dossiers/local-dossiers";
 
-type CloudDossier = { id: string; title: string; payload: unknown; version: number; updated_at: string };
+type CloudDossier = { id: string; title: string; journey: "catalogue" | "idp" | "drt"; payload: unknown; version: number; updated_at: string };
 
 export default function ProjectsPage() {
   const [local, setLocal] = useState<LocalDossier[]>([]);
@@ -38,13 +38,45 @@ export default function ProjectsPage() {
     const storage = browserDossierStorage();
     if (!storage) { setStatus("Le stockage local de ce navigateur est indisponible."); return; }
     try {
-      saveLocalDossier(storage, { id: dossier.id, title: dossier.title, payload: dossier.payload, version: dossier.version, syncedVersion: dossier.version, updatedAt: new Date().toISOString() });
-      if (dossier.payload && typeof dossier.payload === "object") window.sessionStorage.setItem("merkora-v2-understanding-session", JSON.stringify(dossier.payload));
-      window.sessionStorage.removeItem("merkora-v2-new-journey");
-      refreshLocal();
-      setStatus("Dossier restauré sur cet appareil. L'original cloud reste intact.");
+      const activeRaw = window.sessionStorage.getItem("merkora-v2-understanding-session");
+      if (activeRaw) {
+        const active = JSON.parse(activeRaw) as { id?: unknown; version?: unknown };
+        if (typeof active.id !== "string" || typeof active.version !== "number" || !Number.isSafeInteger(active.version)) {
+          setStatus("La session DRT ouverte ne peut pas être vérifiée. Aucune restauration n'a été effectuée.");
+          return;
+        }
+        const activeLocal = readLocalDossiers(storage).find(item => item.id === active.id);
+        if (!activeLocal || activeLocal.version < active.version) {
+          setStatus("Une conversation DRT contient des changements qui ne sont pas encore sauvegardés localement. Elle est protégée ; aucune restauration n'a été effectuée.");
+          return;
+        }
+      }
+    } catch {
+      setStatus("Impossible de vérifier la session DRT ouverte. Aucune restauration n'a été effectuée.");
+      return;
+    }
+    const localCopy = readLocalDossiers(storage).find(item => item.id === dossier.id);
+    if (!canRestoreCloudDossier(localCopy, dossier.version)) {
+      setStatus("Une copie locale non synchronisée ou une version différente existe. Elle est conservée ; aucune donnée locale n'a été remplacée.");
+      return;
+    }
+    try {
+      saveLocalDossier(storage, { id: dossier.id, title: dossier.title, journey: dossier.journey, payload: dossier.payload, version: dossier.version, syncedVersion: dossier.version, updatedAt: new Date().toISOString() });
     } catch {
       setStatus("Impossible d'enregistrer ce dossier sur cet appareil. Aucun dossier cloud n'a été supprimé.");
+      return;
+    }
+
+    refreshLocal();
+    try {
+      window.sessionStorage.setItem("merkora:active-dossier:v1", JSON.stringify({ id: dossier.id, journey: dossier.journey, payload: dossier.payload, version: dossier.version }));
+      if (dossier.journey === "drt") {
+        window.sessionStorage.setItem("merkora-v2-understanding-session", JSON.stringify(dossier.payload));
+        window.sessionStorage.removeItem("merkora-v2-new-journey");
+      }
+      setStatus("Dossier restauré sur cet appareil. L'original cloud reste intact.");
+    } catch {
+      setStatus("Dossier restauré dans le stockage local. La session de travail ne peut pas être réactivée dans cet onglet.");
     }
   }
 
@@ -52,27 +84,46 @@ export default function ProjectsPage() {
     setBusy(true);
     let saved = 0;
     let conflicts = 0;
+    let errors = 0;
     try {
       for (const dossier of local) {
         const exists = cloud.find(item => item.id === dossier.id);
+        if (exists && exists.journey !== (dossier.journey ?? "drt")) { conflicts++; continue; }
         if (exists && dossier.syncedVersion === undefined) { conflicts++; continue; }
+        if (exists && dossier.syncedVersion !== undefined) {
+          if (exists.version !== dossier.syncedVersion || dossier.version < dossier.syncedVersion) { conflicts++; continue; }
+          if (dossier.version === dossier.syncedVersion) continue;
+        }
         const response = exists
-          ? await fetch("/api/dossiers", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dossier.id, title: dossier.title, payload: dossier.payload, expectedVersion: dossier.syncedVersion }) })
+          ? await fetch("/api/dossiers", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: dossier.id, title: dossier.title, journey: dossier.journey ?? "drt", payload: dossier.payload, expectedVersion: dossier.syncedVersion, version: dossier.version }) })
           : await fetch("/api/dossiers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dossier) });
         const body = await response.json().catch(() => ({}));
         if (response.status === 409) conflicts++;
-        else if (response.ok && body.dossier) {
+        else if (response.ok && body.dossier?.version === dossier.version) {
           saved++;
           const storage = browserDossierStorage();
-          if (storage) saveLocalDossier(storage, { ...dossier, syncedVersion: body.dossier.version });
+          if (storage) {
+            const current = readLocalDossiers(storage).find(item => item.id === dossier.id);
+            if (current) {
+              const marked = markDossierSyncedIfNotOlder(current, body.dossier.version);
+              if (marked) saveLocalDossier(storage, marked);
+              else conflicts++;
+            }
+          }
+        } else if (response.ok) {
+          conflicts++;
         } else if (response.status === 401 || response.status === 503) {
           setStatus("Connexion ou configuration cloud nécessaire. Aucun dossier local n'a été supprimé.");
           return;
+        } else {
+          errors++;
         }
       }
       refreshLocal();
       await loadCloud();
-      setStatus(`Synchronisation terminée : ${saved} dossier(s) synchronisé(s), ${conflicts} conflit(s) à vérifier. Les originaux locaux sont conservés.`);
+      setStatus(`Synchronisation terminée : ${saved} dossier(s) synchronisé(s), ${conflicts} conflit(s), ${errors} erreur(s). Les originaux locaux sont conservés.`);
+    } catch {
+      setStatus("Le réseau ou le stockage local est indisponible. Les dossiers déjà enregistrés localement sont conservés.");
     } finally { setBusy(false); }
   }
 
@@ -88,9 +139,9 @@ export default function ProjectsPage() {
           <Link className="mk-secondary-button" href="/conversation">Créer un projet <span>→</span></Link>
         </div>
         <h2>Dossiers sur cet appareil ({local.length})</h2>
-        {local.length === 0 ? <p>Aucun dossier local enregistré pour le moment. Commence une conversation pour créer ton premier dossier.</p> : <div style={{ display: "grid", gap: 12 }}>{local.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>Mis à jour : {new Date(item.updatedAt).toLocaleString("fr-FR")} · Version locale {item.version}{item.syncedVersion !== undefined ? ` · Version cloud synchronisée ${item.syncedVersion}` : " · Non synchronisé"}</p></article>)}</div>}
+        {local.length === 0 ? <p>Aucun dossier local enregistré pour le moment. Commence une conversation pour créer ton premier dossier.</p> : <div style={{ display: "grid", gap: 12 }}>{local.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>Mis à jour : {new Date(item.updatedAt).toLocaleString("fr-FR")} · {(item.journey ?? "drt").toUpperCase()} · Version locale {item.version}{item.syncedVersion !== undefined ? ` · Version cloud synchronisée ${item.syncedVersion}` : " · Non synchronisé"}</p></article>)}</div>}
         <h2 style={{ marginTop: 32 }}>Dossiers synchronisés ({cloud.length})</h2>
-        {cloud.length === 0 ? <p>Aucun dossier cloud chargé. Connecte-toi et configure la synchronisation pour les retrouver sur d'autres appareils.</p> : <div style={{ display: "grid", gap: 12 }}>{cloud.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>Version cloud {item.version} · {new Date(item.updated_at).toLocaleString("fr-FR")}</p><button className="mk-secondary-button" onClick={() => restoreCloud(item)}>Restaurer sur cet appareil</button></article>)}</div>}
+        {cloud.length === 0 ? <p>Aucun dossier cloud chargé. Connecte-toi et configure la synchronisation pour les retrouver sur d'autres appareils.</p> : <div style={{ display: "grid", gap: 12 }}>{cloud.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>{item.journey.toUpperCase()} · Version cloud {item.version} · {new Date(item.updated_at).toLocaleString("fr-FR")}</p><button className="mk-secondary-button" onClick={() => restoreCloud(item)}>Restaurer sur cet appareil</button></article>)}</div>}
       </section>
     </main>
   );

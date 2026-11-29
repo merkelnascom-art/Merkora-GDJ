@@ -42,6 +42,34 @@ export function saveLocalDossier<T>(storage: StorageLike, dossier: LocalDossier<
   return next;
 }
 
+/** Adds a cloud sync marker without replacing the current local payload or version. */
+export function markDossierSyncedIfNotOlder<T>(
+  dossier: LocalDossier<T>,
+  syncedVersion: number,
+): LocalDossier<T> | null {
+  const previousSyncedVersion = dossier.syncedVersion ?? 0;
+  if (
+    !Number.isSafeInteger(dossier.version) || dossier.version < 1 ||
+    !Number.isSafeInteger(previousSyncedVersion) || previousSyncedVersion < 0 ||
+    !Number.isSafeInteger(syncedVersion) || syncedVersion < 1
+  ) {
+    return null;
+  }
+  const highestSyncedVersion = Math.max(previousSyncedVersion, syncedVersion);
+  if (dossier.version < highestSyncedVersion) return null;
+  return { ...dossier, syncedVersion: highestSyncedVersion };
+}
+
+/** A cloud restore is safe only when it cannot replace an unsynced or divergent local copy. */
+export function canRestoreCloudDossier<T>(
+  local: LocalDossier<T> | undefined,
+  cloudVersion: number,
+): boolean {
+  if (!Number.isSafeInteger(cloudVersion) || cloudVersion < 1) return false;
+  if (!local) return true;
+  return local.version === cloudVersion && local.syncedVersion === cloudVersion;
+}
+
 export function getLatestLocalDossier<T = unknown>(
   storage: StorageLike,
   matches?: (dossier: LocalDossier<T>) => boolean,

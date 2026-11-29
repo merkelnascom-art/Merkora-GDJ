@@ -740,3 +740,14 @@ Toute nouvelle décision doit être ajoutée au registre des décisions avec :
 - tests à ajouter ou mettre à jour.
 
 Les valeurs contradictoires restent marquées « à confirmer ». Elles ne doivent pas être activées dans le produit tant qu'elles ne sont pas résolues.
+
+
+## Synchronisation des dossiers DRT
+
+- Chaque réponse validée est sauvegardée immédiatement sur l'appareil.
+- Pour un compte authentifié, le dossier est synchronisé automatiquement vers le cloud.
+- La synchronisation réutilise `user_project_dossiers` et `/api/dossiers` ; aucun stockage parallèle n'est créé.
+- Si le compte ou le cloud est indisponible, le parcours local continue et le dossier reste conservé sur l'appareil.
+- Les versions concurrentes sont détectées. Une copie locale récente n'est jamais écrasée silencieusement.
+- Une restauration cloud est refusée lorsqu'une copie locale n'est pas synchronisée, lorsqu'une version diverge ou lorsqu'une session active n'est pas sauvegardée localement.
+
