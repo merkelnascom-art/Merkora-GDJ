@@ -8,23 +8,27 @@ create table if not exists public.idp_requests (
   client_user_id uuid not null references auth.users(id) on delete restrict,
   title text not null check (char_length(btrim(title)) between 1 and 160),
   initial_description text not null check (char_length(btrim(initial_description)) between 1 and 12000),
+  client_submission_key uuid not null,
   status text not null default 'submitted'
     check (status in ('submitted','triage','assigned','in_progress','waiting_client','ready_for_validation','changes_requested','validated','quoted','closed','cancelled')),
   assigned_to uuid references auth.users(id) on delete set null,
   current_dossier_version integer not null default 0 check (current_dossier_version >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  last_activity_at timestamptz not null default now()
+  last_activity_at timestamptz not null default now(),
+  unique (client_user_id, client_submission_key)
 );
 
 create table if not exists public.idp_messages (
   id uuid primary key default gen_random_uuid(),
   request_id uuid not null references public.idp_requests(id) on delete restrict,
-  sender_user_id uuid,
+  sender_user_id uuid not null,
+  client_message_key uuid not null,
   sender_role text not null check (sender_role in ('client','designer','developer','admin','superadmin')),
   visibility text not null default 'client' check (visibility in ('client','internal')),
   body text not null check (char_length(btrim(body)) between 1 and 10000),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (request_id, sender_user_id, client_message_key)
 );
 
 create table if not exists public.idp_assignments (
@@ -257,7 +261,7 @@ grant select on public.idp_requests, public.idp_messages, public.idp_assignments
   public.idp_request_events, public.idp_dossier_versions, public.idp_validations
 to authenticated;
 
-create or replace function public.idp_create_request(p_title text, p_initial_message text)
+create or replace function public.idp_create_request(p_title text, p_initial_message text, p_submission_key uuid)
 returns uuid
 language plpgsql
 security definer
@@ -275,13 +279,31 @@ begin
   if nullif(btrim(p_initial_message), '') is null or char_length(btrim(p_initial_message)) > 12000 then
     raise exception 'La description doit contenir entre 1 et 12 000 caractères.';
   end if;
+  if p_submission_key is null then
+    raise exception 'La clé de soumission est obligatoire.';
+  end if;
 
-  insert into public.idp_requests (client_user_id, title, initial_description)
-  values (auth.uid(), btrim(p_title), btrim(p_initial_message))
+  select id into v_request_id
+  from public.idp_requests
+  where client_user_id = auth.uid() and client_submission_key = p_submission_key;
+  if found then
+    return v_request_id;
+  end if;
+
+  insert into public.idp_requests (client_user_id, title, initial_description, client_submission_key)
+  values (auth.uid(), btrim(p_title), btrim(p_initial_message), p_submission_key)
+  on conflict (client_user_id, client_submission_key) do nothing
   returning id into v_request_id;
 
-  insert into public.idp_messages (request_id, sender_user_id, sender_role, visibility, body)
-  values (v_request_id, auth.uid(), 'client', 'client', btrim(p_initial_message));
+  if v_request_id is null then
+    select id into v_request_id
+    from public.idp_requests
+    where client_user_id = auth.uid() and client_submission_key = p_submission_key;
+    return v_request_id;
+  end if;
+
+  insert into public.idp_messages (request_id, sender_user_id, client_message_key, sender_role, visibility, body)
+  values (v_request_id, auth.uid(), p_submission_key, 'client', 'client', btrim(p_initial_message));
 
   insert into public.idp_request_events (request_id, actor_user_id, event_type, to_status, details)
   values (v_request_id, auth.uid(), 'request_created', 'submitted', jsonb_build_object('title', btrim(p_title)));
@@ -293,7 +315,8 @@ $$;
 create or replace function public.idp_send_message(
   p_request_id uuid,
   p_body text,
-  p_visibility text default 'client'
+  p_visibility text,
+  p_message_key uuid
 )
 returns uuid
 language plpgsql
@@ -311,6 +334,9 @@ begin
   if nullif(btrim(p_body), '') is null or char_length(btrim(p_body)) > 10000 then
     raise exception 'Le message doit contenir entre 1 et 10 000 caractères.';
   end if;
+  if p_message_key is null then
+    raise exception 'La clé de message est obligatoire.';
+  end if;
   if p_visibility not in ('client','internal') then
     raise exception 'Visibilité de message invalide.';
   end if;
@@ -322,10 +348,6 @@ begin
   if not found then
     raise exception 'Demande IDP introuvable.';
   end if;
-  if v_request.status in ('closed','cancelled') then
-    raise exception 'Cette demande est clôturée ou annulée ; aucun nouveau message ne peut être ajouté.';
-  end if;
-
   if v_request.client_user_id = auth.uid() then
     if p_visibility <> 'client' then
       raise exception 'Un client ne peut pas publier une note interne.' using errcode = '42501';
@@ -344,8 +366,21 @@ begin
     raise exception 'Accès à cette conversation refusé.' using errcode = '42501';
   end if;
 
-  insert into public.idp_messages (request_id, sender_user_id, sender_role, visibility, body)
-  values (p_request_id, auth.uid(), v_sender_role, p_visibility, btrim(p_body))
+  select id into v_message_id
+  from public.idp_messages
+  where request_id = p_request_id
+    and sender_user_id = auth.uid()
+    and client_message_key = p_message_key;
+  if found then
+    return v_message_id;
+  end if;
+
+  if v_request.status in ('closed','cancelled') then
+    raise exception 'Cette demande est clôturée ou annulée ; aucun nouveau message ne peut être ajouté.';
+  end if;
+
+  insert into public.idp_messages (request_id, sender_user_id, client_message_key, sender_role, visibility, body)
+  values (p_request_id, auth.uid(), p_message_key, v_sender_role, p_visibility, btrim(p_body))
   returning id into v_message_id;
 
   update public.idp_requests
@@ -679,8 +714,8 @@ revoke all on function public.is_merkora_staff_user(uuid) from public, anon, aut
 revoke all on function public.is_merkora_staff() from public, anon;
 revoke all on function public.idp_list_staff() from public, anon;
 revoke all on function public.idp_reject_immutable_mutation() from public, anon, authenticated;
-revoke all on function public.idp_create_request(text,text) from public, anon;
-revoke all on function public.idp_send_message(uuid,text,text) from public, anon;
+revoke all on function public.idp_create_request(text,text,uuid) from public, anon;
+revoke all on function public.idp_send_message(uuid,text,text,uuid) from public, anon;
 revoke all on function public.idp_assign_request(uuid,uuid,text) from public, anon;
 revoke all on function public.idp_set_request_status(uuid,text,text) from public, anon;
 revoke all on function public.idp_create_dossier_version(uuid,jsonb,text) from public, anon;
@@ -688,8 +723,8 @@ revoke all on function public.idp_validate_dossier(uuid,uuid,text,text) from pub
 
 grant execute on function public.is_merkora_staff() to authenticated;
 grant execute on function public.idp_list_staff() to authenticated;
-grant execute on function public.idp_create_request(text,text) to authenticated;
-grant execute on function public.idp_send_message(uuid,text,text) to authenticated;
+grant execute on function public.idp_create_request(text,text,uuid) to authenticated;
+grant execute on function public.idp_send_message(uuid,text,text,uuid) to authenticated;
 grant execute on function public.idp_assign_request(uuid,uuid,text) to authenticated;
 grant execute on function public.idp_set_request_status(uuid,text,text) to authenticated;
 grant execute on function public.idp_create_dossier_version(uuid,jsonb,text) to authenticated;
