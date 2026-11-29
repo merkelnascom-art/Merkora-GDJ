@@ -8,7 +8,7 @@
  */
 export type TariffStatus = "historical-recovered" | "reconstructed";
 export type BillingAudience = "client" | "internal";
-export type TariffTier = "essential" | "standard" | "advanced";
+export type TariffTier = "low" | "medium" | "high";
 
 export interface TierPrice {
   marketLowXof: number;
@@ -35,9 +35,9 @@ const p = (low: number, mid: number, high: number, price: number): TierPrice => 
   marketLowXof: low, marketMidXof: mid, marketHighXof: high, merkoraXof: price,
 });
 const tiers = (base: number): Record<TariffTier, TierPrice> => ({
-  essential: p(base * 2, base * 3, base * 5, base),
-  standard: p(base * 3, base * 5, base * 8, base * 2),
-  advanced: p(base * 5, base * 8, base * 12, base * 4),
+  low: p(base * 2, base * 3, base * 4, base),
+  medium: p(base * 2, base * 3, base * 4, Math.round(base * 1.35)),
+  high: p(base * 2, base * 3, base * 4, Math.round(base * 1.75)),
 });
 const item = (
   code: string, domain: string, category: string, name: string, base: number,
@@ -282,8 +282,29 @@ export const NEW_ACCOUNT_BONUS_GDJ = 2000;
 export const REFERRAL_BONUS_GDJ = 1000;
 export const SUBSCRIPTION_INVITEE_LIMITS = { essentiel: 3, createur: 5 } as const;
 export const SUBSCRIPTION_PLANS = {
-  essentiel: { priceXof: 2500, priceGdj: 10000, invitedActiveLimit: 3 },
-  createur: { priceXof: 7500, priceGdj: 30000, invitedActiveLimit: 5 },
+  decouverte: {
+    priceXof: 0, yearlyPriceXof: 0, monthlyGdj: 0, initialBonusGdj: 2000,
+    renewalBonusGdj: 0, activeProjects: 1, users: 1, prototypesPerProject: 1,
+    workspaces: 1, invitedActiveLimit: 0, graceDays: 0,
+  },
+  essentiel: {
+    priceXof: 2500, yearlyPriceXof: 25000, monthlyGdj: 10000, initialBonusGdj: 5000,
+    renewalBonusGdj: 7500, activeProjects: 3, users: 1, prototypesPerProject: 2,
+    workspaces: 1, invitedActiveLimit: 3, graceDays: 15,
+  },
+  createur: {
+    priceXof: 7500, yearlyPriceXof: 75000, monthlyGdj: 30000, initialBonusGdj: 15000,
+    renewalBonusGdj: 22500, activeProjects: 6, users: 4, prototypesPerProject: 5,
+    workspaces: 3, invitedActiveLimit: 5, graceDays: 15,
+  },
+  organisation: {
+    priceXof: 20000, yearlyPriceXof: 200000, monthlyGdj: 80000, initialBonusGdj: 40000,
+    renewalBonusGdj: 60000, activeProjects: 10, users: null, prototypesPerProject: 5,
+    workspaces: null, invitedActiveLimit: null, graceDays: 20,
+    departments: "extensible", seats: "contractual", multiEntity: true,
+    localAdministrators: true, groupGovernance: true, auditLog: true,
+    financialCompartmentalization: true, documentLibrary: true,
+  },
 } as const;
 
 export function xofToGdj(xof: number): number {
