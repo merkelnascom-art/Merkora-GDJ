@@ -256,6 +256,7 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.totalXof).toBe(0);
     expect(quote.externalCostsXof).toBe(12000);
     expect(quote.customerTotalXof).toBe(12000);
+    expect(quote.customerTotalGdj).toBe(48000);
   });
 
   it("does not sum multiple complete-product prices when the package mode is ambiguous", () => {
