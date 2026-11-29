@@ -109,7 +109,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
             <div style={{ display: "flex", flexWrap: "wrap", gap: 18, margin: "16px 0", color: "#536c75", fontSize: 12 }}>
               <span>Facture : <strong>{money(row.totalXof)} FCFA</strong></span>
               <span>Équivalent : <strong>{money(row.totalXof * 4)} GDJ</strong></span>
-              <span>Budget externe : <strong>{row.budgetApproved ? `autorisé jusqu'à ${money(row.budgetLimitXof ?? 0)} FCFA` : "non autorisé"}</strong></span>
+              <span>Budget externe : <strong>{row.budgetApproved ? `budget déclaré : ${money(row.budgetLimitXof ?? 0)} FCFA` : "non autorisé"}</strong></span>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, paddingTop: 14, borderTop: "1px solid #e5ebed" }}>
@@ -119,14 +119,14 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
                   <option value="staff_required">Personnel requis — déclenchement humain</option>
                 </select>
               </label>
-              <label style={field}>Plafond d'autorisation externe (FCFA)
+              <label style={field}>Budget d'exécution autorisé (FCFA)
                 <input inputMode="numeric" type="number" min="1" value={limits[row.requestId] ?? (row.budgetLimitXof ? String(row.budgetLimitXof) : "")} onChange={event => setLimits(current => ({ ...current, [row.requestId]: event.target.value }))} placeholder="Ex. 5000" style={control} />
               </label>
             </div>
 
             <label style={{ display: "flex", alignItems: "flex-start", gap: 9, marginTop: 14, color: "#7b4b1b", fontSize: 11, lineHeight: 1.55 }}>
               <input type="checkbox" checked={approved} onChange={event => setConfirmBudget(current => ({ ...current, [row.requestId]: event.target.checked }))} style={{ marginTop: 2 }} />
-              <span><strong>J'autorise explicitement l'exécution externe Vercel Sandbox</strong> dans la limite indiquée. Cette autorisation est enregistrée avec mon compte administrateur ; le montant indiqué est un plafond d'autorisation, pas un compteur de facturation fournisseur.</span>
+              <span><strong>J'autorise explicitement l'exécution externe Vercel Sandbox</strong> dans la limite indiquée. Cette autorisation est enregistrée avec mon compte administrateur. Le montant est un budget de référence interne : il ne constitue ni un plafond technique garanti ni un compteur de facturation Vercel. Le coût réel peut varier selon l'utilisation.</span>
             </label>
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 14 }}>
