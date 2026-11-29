@@ -1,3 +1,4 @@
+import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
@@ -148,6 +149,8 @@ export default function IdpWorkspace() {
         <Link className="mk2-brand" href="/"><span className="mk2-brand-mark">M</span><span><strong>MerKora GDJ</strong><small>IDP · ACCOMPAGNEMENT HUMAIN</small></span></Link>
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}><Link className="mk2-space-back" href="/idp/suivi">Suivre mes demandes</Link><Link className="mk2-space-back" href="/">← Accueil MerKora GDJ</Link></div>
       </header>
+      <section className="mk2-space-content"
+      <AccountWorkspaceNav active="/idp" />
       <section className="mk2-space-content" style={{ maxWidth: 900 }}>
         <span className="mk2-space-kicker">PARCOURS INDÉPENDANT · CONSEILLER HUMAIN</span>
         <h1>MerKora GDJ <em>IDP</em></h1>
