@@ -1,0 +1,210 @@
+-- MerKora GDJ controlled credits.
+-- Adds source-aware, idempotent credits. It does not integrate a payment provider
+-- or automatically grant welcome/referral/subscription bonuses.
+
+create table if not exists public.gdj_wallet_credits (
+  id uuid primary key default gen_random_uuid(),
+  wallet_account_id uuid not null references public.gdj_wallet_accounts(id) on delete restrict,
+  amount_half_gdj bigint not null check (amount_half_gdj > 0 and amount_half_gdj % 2 = 0),
+  credit_source text not null check (credit_source in (
+    'welcome', 'purchased', 'promotional', 'subscription', 'referral', 'admin_adjustment'
+  )),
+  idempotency_key text not null unique
+    check (char_length(btrim(idempotency_key)) between 8 and 160),
+  external_reference text check (external_reference is null or char_length(external_reference) <= 200),
+  reason text not null check (char_length(btrim(reason)) between 5 and 500),
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists gdj_wallet_credits_account_created_idx
+  on public.gdj_wallet_credits (wallet_account_id, created_at desc);
+
+alter table public.gdj_wallet_ledger
+  add column if not exists credit_id uuid references public.gdj_wallet_credits(id) on delete restrict,
+  add column if not exists credit_source text;
+
+create unique index if not exists gdj_wallet_ledger_credit_once_idx
+  on public.gdj_wallet_ledger (credit_id)
+  where credit_id is not null;
+
+alter table public.gdj_wallet_ledger
+  drop constraint if exists gdj_wallet_ledger_credit_shape;
+alter table public.gdj_wallet_ledger
+  add constraint gdj_wallet_ledger_credit_shape check (
+    (entry_kind = 'credit'
+      and credit_id is not null
+      and credit_source in ('welcome', 'purchased', 'promotional', 'subscription', 'referral', 'admin_adjustment'))
+    or
+    (entry_kind <> 'credit' and credit_id is null and credit_source is null)
+  );
+
+drop trigger if exists gdj_wallet_credits_immutable on public.gdj_wallet_credits;
+create trigger gdj_wallet_credits_immutable
+before update or delete on public.gdj_wallet_credits
+for each row execute function public.gdj_wallet_reject_immutable_mutation();
+
+alter table public.gdj_wallet_credits enable row level security;
+
+drop policy if exists gdj_wallet_credits_select_own on public.gdj_wallet_credits;
+create policy gdj_wallet_credits_select_own
+on public.gdj_wallet_credits for select to authenticated
+using (
+  exists (
+    select 1 from public.gdj_wallet_accounts a
+    where a.id = wallet_account_id and a.user_id = (select auth.uid())
+  )
+);
+
+revoke insert, update, delete on public.gdj_wallet_credits from authenticated;
+grant select on public.gdj_wallet_credits to authenticated;
+grant all on public.gdj_wallet_credits to service_role;
+
+create or replace function public.gdj_wallet_credit(
+  p_wallet_number text,
+  p_amount_gdj bigint,
+  p_credit_source text,
+  p_idempotency_key text,
+  p_reason text,
+  p_external_reference text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_role text := coalesce(auth.role(), '');
+  v_user_id uuid := auth.uid();
+  v_account public.gdj_wallet_accounts%rowtype;
+  v_existing public.gdj_wallet_credits%rowtype;
+  v_credit_id uuid;
+  v_amount_half bigint;
+  v_reason text := nullif(btrim(p_reason), '');
+  v_external_reference text := nullif(btrim(p_external_reference), '');
+begin
+  if v_role <> 'service_role'
+    and (v_user_id is null or not public.is_merkora_admin()) then
+    raise exception 'Accès administrateur requis.' using errcode = '42501';
+  end if;
+  if p_wallet_number is null or char_length(btrim(p_wallet_number)) < 8 then
+    raise exception 'Le numéro du portefeuille est invalide.';
+  end if;
+  if p_amount_gdj is null or p_amount_gdj < 1 or p_amount_gdj > 4500000000000000 then
+    raise exception 'Le montant du crédit GDJ est invalide.';
+  end if;
+  if p_credit_source not in ('welcome', 'purchased', 'promotional', 'subscription', 'referral', 'admin_adjustment') then
+    raise exception 'L’origine du crédit GDJ est invalide.';
+  end if;
+  if p_idempotency_key is null or char_length(btrim(p_idempotency_key)) not between 8 and 160 then
+    raise exception 'Une clé idempotente valide est obligatoire.';
+  end if;
+  if v_reason is null or char_length(v_reason) > 500 then
+    raise exception 'Un motif de crédit de 5 à 500 caractères est obligatoire.';
+  end if;
+  if v_external_reference is not null and char_length(v_external_reference) > 200 then
+    raise exception 'La référence externe est trop longue.';
+  end if;
+
+  select * into v_account
+  from public.gdj_wallet_accounts
+  where wallet_number = upper(btrim(p_wallet_number));
+  if not found then
+    raise exception 'Portefeuille GDJ introuvable.';
+  end if;
+
+  select * into v_existing
+  from public.gdj_wallet_credits
+  where idempotency_key = btrim(p_idempotency_key);
+  if found then
+    if v_existing.wallet_account_id <> v_account.id
+      or v_existing.amount_half_gdj <> p_amount_gdj * 2
+      or v_existing.credit_source <> p_credit_source
+      or v_existing.reason <> v_reason
+      or v_existing.external_reference is distinct from v_external_reference then
+      raise exception 'Cette clé idempotente est déjà liée à un autre crédit GDJ.';
+    end if;
+    return jsonb_build_object(
+      'credit_id', v_existing.id,
+      'wallet_number', v_account.wallet_number,
+      'amount_gdj', v_existing.amount_half_gdj / 2,
+      'credit_source', v_existing.credit_source,
+      'status', 'credited',
+      'replayed', true
+    );
+  end if;
+
+  perform 1
+  from public.gdj_wallet_accounts a
+  where a.id = v_account.id
+  for update;
+
+  select * into v_account
+  from public.gdj_wallet_accounts
+  where id = v_account.id;
+
+  if v_account.status <> 'active' then
+    raise exception 'Ce portefeuille est temporairement indisponible.';
+  end if;
+
+  v_amount_half := p_amount_gdj * 2;
+
+  insert into public.gdj_wallet_credits (
+    wallet_account_id, amount_half_gdj, credit_source, idempotency_key,
+    external_reference, reason, created_by
+  )
+  values (
+    v_account.id, v_amount_half, p_credit_source, btrim(p_idempotency_key),
+    v_external_reference, v_reason, v_user_id
+  )
+  on conflict (idempotency_key) do nothing
+  returning id into v_credit_id;
+
+  if v_credit_id is null then
+    select * into v_existing
+    from public.gdj_wallet_credits
+    where idempotency_key = btrim(p_idempotency_key);
+    if not found
+      or v_existing.wallet_account_id <> v_account.id
+      or v_existing.amount_half_gdj <> v_amount_half
+      or v_existing.credit_source <> p_credit_source
+      or v_existing.reason <> v_reason
+      or v_existing.external_reference is distinct from v_external_reference then
+      raise exception 'Cette clé idempotente est déjà liée à un autre crédit GDJ.';
+    end if;
+    return jsonb_build_object(
+      'credit_id', v_existing.id,
+      'wallet_number', v_account.wallet_number,
+      'amount_gdj', v_existing.amount_half_gdj / 2,
+      'credit_source', v_existing.credit_source,
+      'status', 'credited',
+      'replayed', true
+    );
+  end if;
+
+  insert into public.gdj_wallet_ledger (
+    wallet_account_id, operation_id, entry_kind, amount_half_gdj,
+    credit_id, credit_source, metadata
+  )
+  values (
+    v_account.id, v_credit_id, 'credit', v_amount_half,
+    v_credit_id, p_credit_source,
+    jsonb_build_object('reason', v_reason, 'external_reference', v_external_reference)
+  );
+
+  return jsonb_build_object(
+    'credit_id', v_credit_id,
+    'wallet_number', v_account.wallet_number,
+    'amount_gdj', p_amount_gdj,
+    'credit_source', p_credit_source,
+    'status', 'credited',
+    'replayed', false
+  );
+end;
+$$;
+
+revoke all on function public.gdj_wallet_credit(text, bigint, text, text, text, text) from public, anon;
+grant execute on function public.gdj_wallet_credit(text, bigint, text, text, text, text) to authenticated, service_role;
+
+comment on table public.gdj_wallet_credits is 'Crédits GDJ autorisés, idempotents et classés par origine.';
+comment on function public.gdj_wallet_credit(text, bigint, text, text, text, text) is 'Crée un crédit GDJ après autorisation administrateur ou service_role ; ne valide pas lui-même un paiement externe.';
