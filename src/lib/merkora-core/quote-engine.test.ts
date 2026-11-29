@@ -145,8 +145,8 @@ describe("PCTD automatic quote engine", () => {
       commercialMode: "packaged_product",
       tariffVersion: "2026-11",
       items: [
-        item({ id: "package", label: "Produit complet", commercialRole: "package", tariffRuleId: "complete-product", billingKey: "complete-product" }),
-        item({ id: "design", label: "Étape de conception", commercialRole: "stage", tariffRuleId: "design-stage", billingKey: "design-stage" }),
+        item({ id: "package", label: "Produit complet", commercialRole: "package", tariffRuleId: "complete-product", billingKey: "complete-product", quantity: 1 }),
+        item({ id: "design", label: "Étape de conception", commercialRole: "stage", tariffRuleId: "design-stage", billingKey: "design-stage", quantity: 1 }),
       ],
       tariffRules: [packageRule, stageRule],
     });
@@ -190,8 +190,8 @@ describe("PCTD automatic quote engine", () => {
       commercialMode: "packaged_product",
       tariffVersion: "2026-11",
       items: [
-        item({ id: "package", commercialRole: "package", tariffRuleId: "complete-product", billingKey: "complete-product" }),
-        item({ id: "domain", label: "Nom de domaine", commercialRole: "external_cost", tariffRuleId: "external-domain", billingKey: "domain" }),
+        item({ id: "package", commercialRole: "package", tariffRuleId: "complete-product", billingKey: "complete-product", quantity: 1 }),
+        item({ id: "domain", label: "Nom de domaine", commercialRole: "external_cost", tariffRuleId: "external-domain", billingKey: "domain", quantity: 1 }),
       ],
       tariffRules: [packageRule, domainRule],
     });
