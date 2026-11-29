@@ -322,6 +322,9 @@ begin
   if not found then
     raise exception 'Demande IDP introuvable.';
   end if;
+  if v_request.status in ('closed','cancelled') then
+    raise exception 'Cette demande est clôturée ou annulée ; aucun nouveau message ne peut être ajouté.';
+  end if;
 
   if v_request.client_user_id = auth.uid() then
     if p_visibility <> 'client' then
@@ -453,14 +456,14 @@ begin
     raise exception 'Seul le conseiller affecté ou un administrateur peut modifier le statut.' using errcode = '42501';
   end if;
 
-  if p_status not in ('triage','assigned','in_progress','waiting_client','ready_for_validation','changes_requested','quoted','closed','cancelled') then
+  if p_status not in ('triage','in_progress','waiting_client','changes_requested','quoted','closed','cancelled') then
     raise exception 'Statut IDP non autorisé.';
   end if;
 
   if v_is_admin then
     v_allowed := case v_request.status
-      when 'submitted' then p_status in ('triage','assigned','cancelled')
-      when 'triage' then p_status in ('assigned','in_progress','cancelled')
+      when 'submitted' then p_status in ('triage','cancelled')
+      when 'triage' then p_status in ('in_progress','cancelled')
       when 'assigned' then p_status in ('in_progress','waiting_client','cancelled')
       when 'in_progress' then p_status in ('waiting_client','cancelled')
       when 'waiting_client' then p_status in ('in_progress','cancelled')
@@ -477,6 +480,10 @@ begin
       when 'changes_requested' then p_status = 'in_progress'
       else false
     end;
+  end if;
+
+  if p_status in ('in_progress','waiting_client') and v_request.assigned_to is null then
+    raise exception 'Un conseiller doit être affecté avant de démarrer le traitement.';
   end if;
 
   if not v_allowed then
@@ -595,6 +602,9 @@ begin
   where id = p_version_id and request_id = p_request_id;
   if not found or v_version.status <> 'ready_for_validation' or not v_version.client_visible then
     raise exception 'Cette version n’est pas disponible pour validation.';
+  end if;
+  if v_version.version <> v_request.current_dossier_version then
+    raise exception 'Seule la version actuelle peut être validée.';
   end if;
   if v_request.status <> 'ready_for_validation' then
     raise exception 'La demande n’est pas en attente de validation.';
