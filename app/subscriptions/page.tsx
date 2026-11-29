@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SUBSCRIPTION_PLANS } from "@/src/lib/subscriptions/entitlements";
+import { SUBSCRIPTION_PLANS } from "../../src/lib/subscriptions/entitlements";
 
 const features: Record<keyof typeof SUBSCRIPTION_PLANS, string[]> = {
   decouverte: ["1 projet actif", "1 utilisateur", "1 prototype actif par projet", "Projets archivés conservés sans limite", "Diagnostic et dossier de base gratuits"],
