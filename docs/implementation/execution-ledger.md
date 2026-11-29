@@ -73,6 +73,13 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [x] Éviter les requêtes lorsque la version locale est déjà synchronisée.
 - [x] Préserver la copie locale en cas de conflit, d'absence de connexion ou d'indisponibilité du cloud.
 - [x] Garder la synchronisation manuelle de la page Projets compatible avec la nouvelle règle de version.
+- [x] Ne jamais réécrire une copie locale récente avec le snapshot plus ancien envoyé par une synchronisation manuelle.
+- [x] Ne modifier que le marqueur de synchronisation du dossier local courant ; garder ce marqueur monotone même si les réponses réseau arrivent dans le désordre.
+- [x] Bloquer une restauration cloud si la copie locale n'est pas synchronisée ou si les versions divergent.
+- [x] Protéger aussi la session DRT active avant de restaurer un autre dossier.
+- [x] Conserver le marqueur de parcours DRT lors d'une restauration cloud.
+- [x] Valider la version reçue à la création comme entier sûr positif.
+- [x] TDD : tests rouges observés pour les marqueurs et les restaurations, puis corrections implémentées.
 - [x] TDD : 8 échecs attendus sur le stub, puis tests, TypeScript et build réussis après implémentation.
 - [ ] Tester le flux avec deux sessions authentifiées sur un environnement de test Supabase avant activation production.
 
@@ -125,7 +132,24 @@ Ce fichier est le point de reprise durable du chantier. Mettre à jour ce journa
 - [ ] Revue de coûts et des fournisseurs.
 - [ ] Validation explicite de mise en production.
 
-## Dernier point de reprise
+## État actuel vérifié — 2026-11-29
+
+### Synchronisation DRT
+- PR #80 reste ouverte et en brouillon.
+- La synchronisation automatique et manuelle réutilise la table existante user_project_dossiers, protégée par RLS propriétaire.
+- Une réponse cloud tardive ne peut plus remplacer le payload local courant.
+- Un marqueur cloud ancien ne peut plus faire régresser la version synchronisée.
+- La restauration cloud est bloquée si une copie locale est non synchronisée, si les versions divergent ou si une session active n'est pas sauvegardée localement.
+- La restauration conserve le dossier cloud original et le marqueur de parcours DRT.
+- CI TypeScript, tests, audit des dépendances et build réussis sur le commit bc3b1f9d04685a028bf3301f574a5c0b0ac9d835.
+- La vérification avec deux comptes/appareils reste à effectuer sur un environnement Supabase de test.
+
+### Garde-fous
+- Aucun changement de schéma ni de donnée Supabase n'a été effectué.
+- Aucun déploiement de production n'a été lancé.
+- La PR reste en brouillon ; aucune fusion n'a été faite.
+
+## Historique du premier point de reprise
 
 La première tranche de code porte sur la traçabilité des modifications tarifaires PCTD. Les fichiers modifiés sont :
 - `supabase/migrations/202611280001_pctd_tariff_registry.sql`
