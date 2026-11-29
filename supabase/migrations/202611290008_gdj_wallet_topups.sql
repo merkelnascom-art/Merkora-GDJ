@@ -88,6 +88,7 @@ using (
 create or replace function public.gdj_submit_wallet_topup(
   p_payment_method text,
   p_amount_xof bigint,
+  p_idempotency_key text,
   p_external_reference text default null,
   p_proof_object_path text default null
 )
@@ -99,6 +100,7 @@ as $$
 declare
   v_user_id uuid := auth.uid();
   v_account public.gdj_wallet_accounts%rowtype;
+  v_existing public.gdj_wallet_topup_requests%rowtype;
   v_id uuid := gen_random_uuid();
   v_reference text := nullif(btrim(p_external_reference), '');
   v_proof text := nullif(btrim(p_proof_object_path), '');
@@ -111,6 +113,9 @@ begin
   end if;
   if p_amount_xof is null or p_amount_xof < 250 or p_amount_xof > 1125000000000000 then
     raise exception 'La recharge doit être d’au moins 250 FCFA et rester dans la limite autorisée.';
+  end if;
+  if p_idempotency_key is null or char_length(btrim(p_idempotency_key)) not between 8 and 160 then
+    raise exception 'Une clé de demande unique et valide est obligatoire.';
   end if;
   if v_reference is null and v_proof is null then
     raise exception 'Une référence de transaction ou une preuve de paiement est obligatoire.';
@@ -133,13 +138,37 @@ begin
     raise exception 'Votre portefeuille GDJ est introuvable ou indisponible.';
   end if;
 
+  -- A retry after a network timeout must return the original request, never create
+  -- a second pending request. The same key cannot be reused with changed payment data.
+  select * into v_existing
+  from public.gdj_wallet_topup_requests
+  where idempotency_key = btrim(p_idempotency_key)
+  for update;
+  if found then
+    if v_existing.requested_by <> v_user_id
+      or v_existing.payment_method <> p_payment_method
+      or v_existing.amount_xof <> p_amount_xof
+      or v_existing.external_reference is distinct from v_reference then
+      raise exception 'Cette clé de demande est déjà liée à une autre recharge.';
+    end if;
+    return jsonb_build_object(
+      'request_id', v_existing.id,
+      'payment_method', v_existing.payment_method,
+      'amount_xof', v_existing.amount_xof,
+      'amount_gdj', v_existing.amount_gdj,
+      'status', v_existing.status,
+      'proof_object_path', v_existing.proof_object_path,
+      'replayed', true
+    );
+  end if;
+
   insert into public.gdj_wallet_topup_requests (
     id, wallet_account_id, requested_by, payment_method, amount_xof, amount_gdj,
     external_reference, proof_object_path, idempotency_key
   )
   values (
     v_id, v_account.id, v_user_id, p_payment_method, p_amount_xof, p_amount_xof * 4,
-    v_reference, v_proof, 'wallet-topup:' || v_id::text
+    v_reference, v_proof, btrim(p_idempotency_key)
   );
 
   return jsonb_build_object(
@@ -147,13 +176,15 @@ begin
     'payment_method', p_payment_method,
     'amount_xof', p_amount_xof,
     'amount_gdj', p_amount_xof * 4,
-    'status', 'pending_review'
+    'status', 'pending_review',
+    'proof_object_path', v_proof,
+    'replayed', false
   );
 end;
 $$;
 
-revoke all on function public.gdj_submit_wallet_topup(text, bigint, text, text) from public, anon;
-grant execute on function public.gdj_submit_wallet_topup(text, bigint, text, text) to authenticated;
+revoke all on function public.gdj_submit_wallet_topup(text, bigint, text, text, text) from public, anon;
+grant execute on function public.gdj_submit_wallet_topup(text, bigint, text, text, text) to authenticated;
 
 create or replace function public.gdj_admin_pending_wallet_topups()
 returns jsonb
