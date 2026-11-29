@@ -7,7 +7,7 @@ const features: Record<keyof typeof SUBSCRIPTION_PLANS, string[]> = {
   createur: ["6 projets actifs", "4 personnes au total", "3 espaces de travail", "Jusqu'à 5 clients invités actifs", "Jusqu'à 5 prototypes par projet", "Bonus initial : 15 000 GDJ", "Renouvellement mensuel réussi : 22 500 GDJ de bonus"],
   organisation: [
     "10 projets actifs inclus et 5 prototypes par projet",
-    "80 000 GDJ de crédit commercial mensuel équivalent",
+    "80 000 GDJ correspondant au prix mensuel de l'abonnement",
     "40 000 GDJ de bonus initial",
     "60 000 GDJ crédités après chaque renouvellement mensuel payé (40 000 + 20 000 de fidélité)",
     "Départements et espaces de travail extensibles",
@@ -57,7 +57,7 @@ export default function SubscriptionPlansPage() {
         </div>
         <section style={{ maxWidth: 900, margin: "24px auto 0", padding: 20, border: "1px solid rgba(255,255,255,.13)", borderRadius: 14, color: "#c5c7d5", fontSize: 12, lineHeight: 1.8 }}>
           <strong style={{ color: "#f8f5ff" }}>À savoir sur les GDJ et les renouvellements</strong>
-          <p>Les GDJ sont des crédits commerciaux internes à MerKora, non retirables et non convertibles en espèces. Les crédits mensuels équivalents sont : Essentiel 10 000 GDJ, Créateur 30 000 GDJ et Organisation 80 000 GDJ. Les bonus de renouvellement mensuel (7 500, 22 500 et 60 000 GDJ) sont attribués uniquement après paiement réussi. Le renouvellement automatique est désactivé par défaut. Les crédits et bonus annuels ne sont pas activés par cette page.</p>
+          <p>Les GDJ sont des crédits commerciaux internes à MerKora, non retirables et non convertibles en espèces. Les équivalents GDJ du prix mensuel sont : Essentiel 10 000 GDJ, Créateur 30 000 GDJ et Organisation 80 000 GDJ. Les bonus de renouvellement mensuel (7 500, 22 500 et 60 000 GDJ) sont attribués uniquement après paiement réussi. Le renouvellement automatique est désactivé par défaut. Les crédits et bonus annuels ne sont pas activés par cette page.</p>
           <p>Pour Organisation, les places, entités, départements et espaces supplémentaires suivent les options contractuelles affichées dans le devis. Les services de réalisation, l'hébergement et les domaines sont tarifés dans le catalogue PCTD. Les coûts fournisseurs restent suivis en interne et ne sont pas ajoutés silencieusement à la facture. Aucun paiement ni renouvellement n'est déclenché par cette page.</p>
         </section>
         <footer style={{ marginTop: 28, textAlign: "center", color: "#858ba2", fontSize: 11 }}>Les capacités sont soumises aux règles de compte, de sécurité et aux contrats applicables.</footer>
