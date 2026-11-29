@@ -28,13 +28,11 @@ describe("MerKora GDJ wallet ledger", () => {
     expect(calculateTransferFeeGdj(15)).toBe(1.5);
     expect(calculateTransferFeeGdj(20)).toBe(3);
     expect(calculateTransferFeeGdj(25)).toBe(3);
-    expect(calculateTransferFeeGdj(29.5)).toBe(3);
+    expect(calculateTransferFeeGdj(29)).toBe(3);
     expect(calculateTransferFeeGdj(30)).toBe(4.5);
     expect(calculateTransferFeeGdj(35)).toBe(4.5);
     expect(calculateTransferFeeGdj(50)).toBe(7.5);
-    expect(calculateTransferFeeGdj(10.5)).toBe(1.5);
-    expect(calculateTransferFeeGdj(19.5)).toBe(1.5);
-    expect(calculateTransferFeeGdj(20.5)).toBe(3);
+    expect(() => calculateTransferFeeGdj(10.5)).toThrow("Les transferts doivent être exprimés en GDJ entiers.");
     expect(() => calculateTransferFeeGdj(9.5)).toThrow("Le transfert minimum est de 10 GDJ.");
   });
 
@@ -84,27 +82,17 @@ describe("MerKora GDJ wallet ledger", () => {
     });
   });
 
-  it("supports half-GDJ transfer amounts without rounding the recipient amount", () => {
+  it("rejects fractional transfer amounts until that rule is explicitly confirmed", () => {
     const ledger: WalletLedgerEntry[] = [
       entry({ id: "credit", operationId: "credit-1", accountId: "sender", kind: "credit", amountHalfGdj: 40 }),
     ];
-    const transfer = createTransferEntries(ledger, {
+    expect(() => createTransferEntries(ledger, {
       operationId: "transfer-half",
       senderAccountId: "sender",
       recipientAccountId: "recipient",
       amountGdj: 10.5,
       createdAt: timestamp,
-    });
-    const combined = [...ledger, ...transfer];
-
-    expect(calculateWalletBalance(combined, "sender")).toMatchObject({
-      availableGdj: 8,
-      transferFeesGdj: 1.5,
-    });
-    expect(calculateWalletBalance(combined, "recipient")).toMatchObject({
-      availableGdj: 10.5,
-      receivedGdj: 10.5,
-    });
+    })).toThrow("Les transferts doivent être exprimés en GDJ entiers.");
   });
 
   it("rejects a transfer when the sender cannot cover amount plus fee", () => {
