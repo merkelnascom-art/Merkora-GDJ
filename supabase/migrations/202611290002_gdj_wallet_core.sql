@@ -141,6 +141,103 @@ select u.id
 from auth.users u
 on conflict (user_id) do nothing;
 
+-- Return the authenticated user's current balance and a bounded ledger history.
+create or replace function public.gdj_get_wallet_summary()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user_id uuid := auth.uid();
+  v_account public.gdj_wallet_accounts%rowtype;
+  v_available_half bigint;
+  v_reserved_half bigint;
+  v_spent_half bigint;
+  v_credited_half bigint;
+  v_received_half bigint;
+  v_transferred_out_half bigint;
+  v_transfer_fees_half bigint;
+  v_recent_entries jsonb;
+begin
+  if v_user_id is null then
+    raise exception 'Authentification requise.' using errcode = '42501';
+  end if;
+
+  select * into v_account
+  from public.gdj_wallet_accounts
+  where user_id = v_user_id;
+  if not found then
+    raise exception 'Portefeuille GDJ introuvable.';
+  end if;
+
+  select
+    coalesce(sum(case
+      when entry_kind in ('credit', 'transfer_in', 'release', 'restore') then amount_half_gdj
+      when entry_kind in ('spend', 'reserve', 'transfer_out') then -amount_half_gdj
+      else 0
+    end), 0),
+    coalesce(sum(case
+      when entry_kind = 'reserve' then amount_half_gdj
+      when entry_kind in ('release', 'spend_reserved') then -amount_half_gdj
+      else 0
+    end), 0),
+    coalesce(sum(case
+      when entry_kind in ('spend', 'spend_reserved') then amount_half_gdj
+      when entry_kind = 'restore' then -amount_half_gdj
+      else 0
+    end), 0),
+    coalesce(sum(case when entry_kind = 'credit' then amount_half_gdj else 0 end), 0),
+    coalesce(sum(case when entry_kind = 'transfer_in' then amount_half_gdj else 0 end), 0),
+    coalesce(sum(case when entry_kind = 'transfer_out' then transfer_amount_half_gdj else 0 end), 0),
+    coalesce(sum(case when entry_kind = 'transfer_out' then fee_half_gdj else 0 end), 0)
+  into
+    v_available_half, v_reserved_half, v_spent_half, v_credited_half,
+    v_received_half, v_transferred_out_half, v_transfer_fees_half
+  from public.gdj_wallet_ledger
+  where wallet_account_id = v_account.id;
+
+  if v_available_half < 0 or v_reserved_half < 0 or v_spent_half < 0 then
+    raise exception 'Le registre GDJ contient un solde incohérent.';
+  end if;
+
+  select coalesce(jsonb_agg(to_jsonb(recent) order by recent.created_at desc, recent.id desc), '[]'::jsonb)
+  into v_recent_entries
+  from (
+    select
+      id, operation_id, entry_kind, amount_half_gdj, reservation_id,
+      transfer_id, transfer_amount_half_gdj, fee_half_gdj,
+      reverses_entry_id, metadata, created_at
+    from public.gdj_wallet_ledger
+    where wallet_account_id = v_account.id
+    order by created_at desc, id desc
+    limit 50
+  ) recent;
+
+  return jsonb_build_object(
+    'wallet', jsonb_build_object(
+      'id', v_account.id,
+      'wallet_number', v_account.wallet_number,
+      'status', v_account.status,
+      'created_at', v_account.created_at
+    ),
+    'balance', jsonb_build_object(
+      'available_gdj', v_available_half::numeric / 2,
+      'reserved_gdj', v_reserved_half::numeric / 2,
+      'spent_gdj', v_spent_half::numeric / 2,
+      'credited_gdj', v_credited_half::numeric / 2,
+      'received_gdj', v_received_half::numeric / 2,
+      'transferred_out_gdj', v_transferred_out_half::numeric / 2,
+      'transfer_fees_gdj', v_transfer_fees_half::numeric / 2
+    ),
+    'recent_entries', v_recent_entries
+  );
+end;
+$;
+
+revoke all on function public.gdj_get_wallet_summary() from public, anon;
+grant execute on function public.gdj_get_wallet_summary() to authenticated;
+
 -- A sender can verify only the recipient's public MerKora display name and wallet number.
 create or replace function public.gdj_lookup_wallet_recipient(
   p_wallet_number text
