@@ -76,6 +76,21 @@ describe("GDJ invoice payment", () => {
     })).toEqual({ status: "blocked", reason: "invoice_not_payable" });
   });
 
+  it("accepts half-GDJ wallet balances used by the append-only ledger", () => {
+    expect(evaluateGdjInvoicePayment({
+      invoiceTotalXof: 1,
+      availableGdj: 0.5,
+      quoteAccepted: true,
+      invoiceStatus: "unpaid",
+    })).toMatchObject({
+      status: "insufficient_balance",
+      invoiceTotalGdj: 4,
+      shortfallGdj: 3.5,
+      topUpXof: 1,
+      surplusAfterTopUpGdj: 0.5,
+    });
+  });
+
   it("rejects invalid amounts rather than creating a negative or unsafe balance", () => {
     expect(() => evaluateGdjInvoicePayment({
       invoiceTotalXof: -1,
