@@ -313,8 +313,9 @@ An `external_cost` line may also accompany a package, modular project or standal
 ### Amount semantics
 
 - `totalXof`: subtotal of MerKora services only.
-- `externalCostsXof`: separate amount for domain, hosting, licences or other external provider costs.
-- `customerTotalXof`: the customer-facing XOF total, equal to the two preceding amounts.
+- `totalGdj`: MerKora service subtotal converted at the approved rate of 4 GDJ per FCFA/XOF.
+- `externalCostsXof`: separate amount for domain, hosting, licences or other external provider costs; these costs are not converted into GDJ.
+- `customerTotalXof`: the customer-facing XOF total, equal to `totalXof + externalCostsXof`.
 - External provider costs are not represented as MerKora GDJ consumption. Their payment channel and supplier terms must be stated separately.
 - A shared capability is deduplicated by its role and stable billing key.
 
@@ -330,4 +331,4 @@ A fully included modular scope may remain a valid zero-charge scope when at leas
 
 Each billable scope line also carries a stable capability identifier. The registry evaluator resolves exactly one active tariff for the capability, domain, module and calculation date, then passes only resolved rules to the quote engine. Included lines do not require a tariff lookup; missing, ambiguous or invalid-date results are kept in the resolution report and force a provisional quote.
 
-This is a pure calculation-layer safeguard. It does not publish or persist a quote, change an official tariff, create an invoice, debit GDJ or alter the Supabase schema. Customer-facing conversion from XOF to GDJ remains a separate presentation/payment responsibility using the approved conversion rule.
+This is a pure calculation-layer safeguard. It does not publish or persist a quote, change an official tariff, create an invoice, debit GDJ or alter the Supabase schema. The engine now returns `totalGdj` and `amountGdj` for MerKora service lines using the approved 4:1 conversion. The interface/payment layer remains responsible for displaying those values and applying the actual wallet debit; external provider costs remain separately expressed in XOF.
