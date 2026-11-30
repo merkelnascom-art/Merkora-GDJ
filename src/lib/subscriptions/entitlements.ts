@@ -46,6 +46,19 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlan> = 
   },
 };
 
+
+export const ADMIN_SUBSCRIPTION_STATUSES = [
+  "active",
+  "pending_admin_review",
+  "suspended",
+  "cancelled",
+] as const;
+export type AdminSubscriptionStatus = (typeof ADMIN_SUBSCRIPTION_STATUSES)[number];
+
+export function isAdminSubscriptionStatus(value: string): value is AdminSubscriptionStatus {
+  return ADMIN_SUBSCRIPTION_STATUSES.includes(value as AdminSubscriptionStatus);
+}
+
 export type SubscriptionUsage = {
   activeProjects: number;
   users: number;
