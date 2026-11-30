@@ -40,6 +40,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Une clé de transaction unique est obligatoire." }, { status: 400 });
   }
 
+  const walletPin = (body as Record<string, unknown>).walletPin;
+  if (typeof walletPin !== "string" || !/^[0-9]{6}$/.test(walletPin)) {
+    return NextResponse.json({ error: "Le code confidentiel du portefeuille doit contenir six chiffres." }, { status: 400 });
+  }
+
   const { data: invoice, error: invoiceReadError } = await supabase.from("client_invoices")
     .select("id,total_amount,quote_version_id,payment_status")
     .eq("id", invoiceId)
@@ -92,6 +97,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const { data, error } = await supabase.rpc("gdj_pay_client_invoice", {
     p_invoice_id: invoiceId,
     p_operation_id: (body as Record<string, unknown>).idempotencyKey,
+    p_pin: walletPin,
   });
 
   if (error || !data || typeof data !== "object") {
@@ -105,6 +111,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
   }
 
   const result = data as Record<string, unknown>;
+  if (result.status === "pin_invalid") {
+    return NextResponse.json({ error: "Code portefeuille incorrect ou temporairement verrouillé." }, { status: 403 });
+  }
   if (result.status === "insufficient_balance") {
     return NextResponse.json({
       ...result,
