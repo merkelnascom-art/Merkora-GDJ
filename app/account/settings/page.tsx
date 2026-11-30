@@ -16,7 +16,7 @@ const settingGroups: SettingGroup[] = [
     description: "Protège l'accès à ton compte et aux opérations sensibles.",
     items: [
       { label: "Mot de passe de connexion", detail: "Modifier ou réinitialiser le mot de passe du compte.", href: "/auth", action: "Gérer la connexion" },
-      { label: "Code confidentiel du portefeuille", detail: "Code distinct du mot de passe, demandé avant une opération financière.", status: "Préparation sécurisée" },
+      { label: "Code confidentiel du portefeuille", detail: "Créer ou modifier le code à six chiffres qui protège les opérations financières.", href: "/account/wallet/pin", action: "Configurer le code" },
       { label: "Double authentification", detail: "Ajouter une vérification supplémentaire à la connexion.", status: "À connecter" },
       { label: "Appareils et sessions", detail: "Consulter les appareils connectés et fermer les sessions inutilisées.", status: "À connecter" },
       { label: "Historique de sécurité", detail: "Retrouver les connexions et événements importants du compte.", status: "À connecter" },
