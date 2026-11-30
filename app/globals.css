@@ -1210,3 +1210,77 @@ main[style*="#f3f6f8"] header p,main[style*="#f3f6f8"] article p{color:#6c8292}
   .mk-stage-page *,
   .mk-configurator-page *{scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* Accès discret aux abonnements depuis l'accueil */
+.mk2-subscription-nudge{
+  width:min(1240px,calc(100% - 64px));
+  margin:14px auto 0;
+  padding:11px 15px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  border:1px solid #dce9ef;
+  border-radius:12px;
+  background:linear-gradient(100deg,#f5fbff,#f8fcfa);
+  color:#31566e;
+}
+.mk2-subscription-nudge-copy{
+  min-width:0;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+}
+.mk2-subscription-nudge-label{
+  color:#6c8798;
+  font-size:8px;
+  font-weight:850;
+  letter-spacing:1.25px;
+}
+.mk2-subscription-nudge-plans{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  color:#31566e;
+  font-size:10px;
+  font-weight:700;
+}
+.mk2-subscription-nudge-plans i{
+  width:3px;
+  height:3px;
+  border-radius:50%;
+  background:#9bb5c4;
+}
+.mk2-subscription-nudge-link{
+  flex:0 0 auto;
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  color:#176f9a;
+  font-size:10px;
+  font-weight:850;
+  text-decoration:none;
+}
+.mk2-subscription-nudge-link:hover{text-decoration:underline;text-underline-offset:3px}
+.mk2-subscription-nudge-link:focus-visible{
+  outline:3px solid #72c8ef;
+  outline-offset:4px;
+  border-radius:4px;
+}
+@media(max-width:680px){
+  .mk2-subscription-nudge{
+    width:calc(100% - 32px);
+    margin-top:10px;
+    padding:11px 12px;
+    align-items:flex-start;
+    flex-direction:column;
+    gap:8px;
+  }
+  .mk2-subscription-nudge-copy{gap:6px 10px}
+  .mk2-subscription-nudge-label{font-size:7px}
+  .mk2-subscription-nudge-plans{font-size:9px;gap:6px}
+  .mk2-subscription-nudge-link{font-size:9px}
+}
