@@ -41,6 +41,7 @@ export function ClientSubscriptionCheckout() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [authenticated, setAuthenticated] = useState(true);
+  const [walletPin, setWalletPin] = useState("");
 
   async function refresh() {
     const response = await fetch("/api/client/subscriptions", { cache: "no-store" });
@@ -100,6 +101,7 @@ export function ClientSubscriptionCheckout() {
   ], [priceXof, priceGdj, initialBonus, renewalBonus]);
 
   async function submit(action: "purchase" | "renew") {
+    if (walletPin.length !== 6) { setError("Saisis le code portefeuille à six chiffres."); return; }
     setBusy(true); setError(""); setMessage("");
     try {
       const response = await fetch("/api/client/subscriptions", {
@@ -110,6 +112,7 @@ export function ClientSubscriptionCheckout() {
           planId,
           billingPeriod: period,
           organizationName,
+          walletPin,
         }),
       });
       const body = await response.json().catch(() => ({}));
@@ -117,6 +120,7 @@ export function ClientSubscriptionCheckout() {
       setMessage(String(body.message ?? "Abonnement traité."));
       setConfirmed(false);
       setRenewConfirmed(false);
+      setWalletPin("");
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Le paiement de l'abonnement a échoué.");
@@ -199,6 +203,10 @@ export function ClientSubscriptionCheckout() {
       </div>}
 
       <p style={{ margin: "14px 0 0", color: "#8191a1", fontSize: 10, lineHeight: 1.6 }}>Aucun renouvellement automatique. Les bonus de fidélité de 50 % s'appliquent aux renouvellements mensuels payés ; aucun bonus annuel n'est activé. Après expiration, une période de grâce est appliquée, puis le dossier passe en revue administrative sans suppression automatique des données.</p>
+      <label style={{ display: "grid", gap: 6, marginTop: 14, maxWidth: 340, color: "#526a80", fontSize: 11, fontWeight: 800 }}>Code confidentiel du portefeuille (6 chiffres)
+        <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={walletPin} onChange={event => setWalletPin(event.target.value.replace(/\D/g, "").slice(0, 6))} style={{ border: "1px solid #dce5ec", borderRadius: 8, padding: 11, background: "#fff", color: "#172b46", letterSpacing: 5 }} />
+      </label>
+      <p style={{ margin: "5px 0", color: "#718196", fontSize: 10 }}>Code à configurer dans <a href="/account/wallet/pin" style={{ color: "#176b9b", fontWeight: 800 }}>les paramètres du portefeuille</a>.</p>
       {error && <p role="alert" style={{ color: "#a43e35", fontSize: 11 }}>{error}</p>}
       {message && <p role="status" style={{ color: "#23724d", fontSize: 11 }}>{message}</p>}
     </section>
