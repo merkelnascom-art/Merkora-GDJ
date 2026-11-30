@@ -23,6 +23,7 @@ const navigation = [
   { label: "Portefeuille GDJ", href: "/account/wallet", icon: "◉" },
   { label: "Mon organisation", href: "/account/organization", icon: "▥" },
   { label: "Abonnement", href: "/subscriptions", icon: "◇" },
+  { label: "Paramètres", href: "/account/settings", icon: "⚙" },
 ];
 
 const workspaces = [
