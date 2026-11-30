@@ -6,7 +6,10 @@ import "./../workspace.css";
 
 export const dynamic = "force-dynamic";
 
-const settingGroups = [
+type SettingItem = { label: string; detail: string; href?: string; action?: string; status?: string };
+type SettingGroup = { id: string; title: string; description: string; items: SettingItem[] };
+
+const settingGroups: SettingGroup[] = [
   {
     id: "security",
     title: "Connexion et sécurité",
