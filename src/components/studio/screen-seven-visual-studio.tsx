@@ -1,0 +1,99 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  buildScreenSevenVisualModel,
+  type ScreenSevenPalette,
+} from "@/lib/merkora-core/screen-seven-visual";
+import type { WorkspacePlan } from "@/lib/merkora-core/screen-seven";
+import type { SolutionProposal } from "@/lib/merkora-core/solution-proposal";
+
+type PreviewDevice = "desktop" | "tablet" | "mobile";
+
+type Props = {
+  proposal: SolutionProposal;
+  plan: WorkspacePlan;
+  selectedRoleId: string;
+  onSelectRole: (roleId: string) => void;
+  palette: ScreenSevenPalette;
+  onPaletteChange: (palette: ScreenSevenPalette) => void;
+  device: PreviewDevice;
+  onDeviceChange: (device: PreviewDevice) => void;
+};
+
+const palettes: Array<{ id: ScreenSevenPalette; label: string; color: string }> = [
+  { id: "blue", label: "Bleu", color: "#3278ce" },
+  { id: "violet", label: "Violet", color: "#7865dc" },
+  { id: "emerald", label: "Émeraude", color: "#159477" },
+  { id: "amber", label: "Ambre", color: "#c88322" },
+  { id: "rose", label: "Rose", color: "#d94f91" },
+  { id: "teal", label: "Turquoise", color: "#0e9aa7" },
+  { id: "slate", label: "Ardoise", color: "#52657d" },
+];
+
+export function ScreenSevenVisualStudio({
+  proposal, plan, selectedRoleId, onSelectRole, palette, onPaletteChange, device, onDeviceChange,
+}: Props) {
+  const model = useMemo(() => buildScreenSevenVisualModel(proposal, plan, palette), [proposal, plan, palette]);
+  const [activeSectionId, setActiveSectionId] = useState("");
+  const [demoMessage, setDemoMessage] = useState("");
+  const activeSection = model.sections.find((item) => item.id === activeSectionId) ?? model.sections[0];
+  const activeRole = model.roles.find((item) => item.id === selectedRoleId) ?? model.roles[0];
+  const hasSidebar = model.navigationStyle === "sidebar";
+  const isGame = model.family === "gaming";
+
+  function simulate(action: string) {
+    setDemoMessage(`Simulation visuelle : « ${action} ». Aucune donnée réelle, aucun paiement et aucune opération externe ne sont déclenchés.`);
+  }
+
+  return (
+    <section className={`mk7-visual-studio mk7-palette-${palette}`} aria-labelledby="mk7-visual-title">
+      <div className="mk7-studio-intro">
+        <div><span className="mk-summary-kicker">MAQUETTE VISUELLE · STUDIO INTERACTIF</span><h2 id="mk7-visual-title">Voici à quoi ton produit pourrait ressembler.</h2><p>Cette proposition utilise le type de produit, les domaines, les fonctions retenues et les espaces définis dans ton dossier. Tu peux changer son apparence et l'explorer.</p></div>
+        <span className="mk7-live-indicator"><i /> Aperçu personnalisé</span>
+      </div>
+
+      <div className="mk7-studio-toolbar">
+        <div className="mk7-toolbar-group"><strong>Appareil</strong><div className="mk7-choice-row">
+          {([{ id: "desktop", label: "Ordinateur", icon: "▣" }, { id: "tablet", label: "Tablette", icon: "▤" }, { id: "mobile", label: "Téléphone", icon: "▯" }] as const).map((item) => <button type="button" key={item.id} className={device === item.id ? "is-active" : ""} aria-pressed={device === item.id} onClick={() => onDeviceChange(item.id)}><span>{item.icon}</span>{item.label}</button>)}
+        </div></div>
+        <div className="mk7-toolbar-group"><strong>Palette de couleurs</strong><div className="mk7-palette-row">
+          {palettes.map((item) => <button type="button" key={item.id} className={palette === item.id ? "is-active" : ""} aria-label={item.label} aria-pressed={palette === item.id} onClick={() => onPaletteChange(item.id)}><i style={{ background: item.color }} /><span>{item.label}</span></button>)}
+        </div></div>
+      </div>
+
+      <div className={`mk7-device-frame mk7-device-${device}`}>
+        <div className="mk7-browser-bar"><span /><span /><span /><strong>{model.projectName.toLocaleLowerCase("fr").replace(/[^a-z0-9]+/g, "-")}.preview</strong><small>{model.productTypeLabel}</small></div>
+        <div className="mk7-product-preview">
+          <header className="mk7-product-header">
+            <div className="mk7-product-brand"><span className="mk7-brand-logo">{model.projectName.split(/\\s+/).slice(0, 2).map((part) => Array.from(part)[0] ?? "").join("").toLocaleUpperCase("fr") || "M"}</span><strong>{model.projectName}</strong></div>
+            {!hasSidebar && <nav className="mk7-top-navigation" aria-label="Navigation de la maquette">{model.sections.slice(0, 4).map((section) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "is-active" : ""} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}>{section.title}</button>)}</nav>}
+            <span className="mk7-user-chip">{activeRole?.label ?? "Profil de démonstration"}</span>
+          </header>
+
+          <div className={hasSidebar ? "mk7-product-body has-sidebar" : "mk7-product-body"}>
+            {hasSidebar && <aside className="mk7-product-sidebar"><span className="mk7-sidebar-heading">NAVIGATION</span>{model.sections.slice(0, 10).map((section, index) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "is-active" : ""} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}><span>{String(index + 1).padStart(2, "0")}</span>{section.title}</button>)}<div className="mk7-sidebar-foot">{model.projectName}</div></aside>}
+
+            <main className="mk7-product-main">
+              <section className={isGame ? "mk7-hero is-game" : "mk7-hero"}>
+                <div className="mk7-hero-copy"><span className="mk7-product-type">{model.productTypeLabel}{model.domainLabels.length ? " · " + model.domainLabels.join(" + ") : ""}</span><h3>{activeSection?.title ?? model.heroTitle}</h3><p>{activeSection?.description ?? model.heroDescription}</p><button type="button" onClick={() => simulate(model.heroAction)}>{model.heroAction}<span>→</span></button></div>
+                <div className="mk7-hero-art" role="img" aria-label={model.visualMood}><span className="mk7-art-shape shape-a" /><span className="mk7-art-shape shape-b" /><b>{isGame ? "✦" : model.family === "education" ? "◎" : model.family === "commerce" ? "✿" : model.family === "health" ? "✚" : model.family === "finance" ? "↗" : "✧"}</b><small>{model.family === "hybrid" ? "EXPÉRIENCE HYBRIDE" : model.productTypeLabel.toLocaleUpperCase("fr")}</small></div>
+              </section>
+
+              <div className="mk7-section-heading"><div><span>ESPACES ET FONCTIONNALITÉS</span><h4>Explorer le produit</h4></div><small>{model.sections.length} éléments dans la proposition</small></div>
+              <div className="mk7-feature-grid">{model.sections.map((section, index) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "mk7-feature-card is-active" : "mk7-feature-card"} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}><span className="mk7-feature-number">{String(index + 1).padStart(2, "0")}</span><strong>{section.title}</strong><p>{section.description}</p><span className={section.status === "accepted" ? "mk7-feature-status is-accepted" : "mk7-feature-status"}>{section.status === "accepted" ? "Retenu dans la définition" : "Proposition à confirmer"}</span></button>)}</div>
+
+              <section className="mk7-role-preview"><div><span>ESPACE SÉLECTIONNÉ</span><h4>{activeRole?.label ?? "Espace utilisateur"}</h4><p>{activeRole?.description ?? "Espace de démonstration."}</p></div><div className="mk7-role-permissions"><strong>Accès proposés</strong>{(activeRole?.permissions ?? []).slice(0, 4).map((permission) => <span key={permission}>{permission.replace(/_/g, " ")}</span>)}</div></section>
+              {demoMessage && <p className="mk7-demo-feedback" role="status">{demoMessage}</p>}
+              <footer className="mk7-product-footer"><span>{model.projectName} · Proposition MerKora</span><span>Prévisualisation interactive · données fictives</span></footer>
+            </main>
+          </div>
+        </div>
+      </div>
+
+      <div className="mk7-visual-guidance"><div><strong>Direction artistique</strong><p>{model.visualMood}</p><p>{model.brandingLabel}</p></div><div><strong>Ressources visuelles à préparer</strong>{model.assetBriefs.map((brief) => <p key={brief}>{brief}</p>)}</div></div>
+      <div className="mk7-role-switcher"><strong>Explorer les espaces selon le profil</strong><div>{model.roles.map((role) => <button type="button" key={role.id} className={selectedRoleId === role.id ? "is-active" : ""} onClick={() => onSelectRole(role.id)}>{role.label}</button>)}</div></div>
+      <p className="mk7-truth-note">{model.dataNotice} La navigation et les actions de cet aperçu sont simulées ; elles ne constituent pas encore l'application développée.</p>
+    </section>
+  );
+}
