@@ -86,6 +86,14 @@ export default function HomePage() {
         </div>
       </header>
 
+      <aside className="mk2-subscription-nudge" aria-label="Offres d'abonnement MerKora GDJ">
+        <div className="mk2-subscription-nudge-copy">
+          <span className="mk2-subscription-nudge-label">LES OFFRES MERKORA GDJ</span>
+          <span className="mk2-subscription-nudge-plans">Découverte <i /> Essentiel <i /> Créateur <i /> Organisation</span>
+        </div>
+        <Link href="/subscriptions" className="mk2-subscription-nudge-link">Découvrir les abonnements <span aria-hidden="true">→</span></Link>
+      </aside>
+
       <section className="mk2-hero" aria-labelledby="mk2-hero-title">
         <div className="mk2-hero-copy">
           <div className="mk2-eyebrow"><span /> CONCEVOIR · PERSONNALISER · RÉALISER</div>
