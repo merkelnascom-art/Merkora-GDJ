@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   SUBSCRIPTION_PLANS,
+  isAdminSubscriptionStatus,
   canCreatePrototype,
   canUseSubscriptionResource,
   evaluateAnnualRenewalBonus,
@@ -14,6 +15,14 @@ const usage: SubscriptionUsage = {
 };
 
 describe("MerKora subscription entitlements", () => {
+  it("accepts every status exposed by the administrator subscription controls", () => {
+    expect(isAdminSubscriptionStatus("active")).toBe(true);
+    expect(isAdminSubscriptionStatus("pending_admin_review")).toBe(true);
+    expect(isAdminSubscriptionStatus("suspended")).toBe(true);
+    expect(isAdminSubscriptionStatus("cancelled")).toBe(true);
+    expect(isAdminSubscriptionStatus("unknown")).toBe(false);
+  });
+
   it("keeps the four approved subscription prices and capacities explicit", () => {
     expect(SUBSCRIPTION_PLANS.essentiel.priceXof).toEqual({ monthly: 2500, yearly: 25000 });
     expect(SUBSCRIPTION_PLANS.createur.priceXof).toEqual({ monthly: 7500, yearly: 75000 });
