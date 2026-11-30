@@ -52,6 +52,17 @@ describe("MerKora public welcome screen", () => {
     expect(html).toContain("Vidéo de présentation bientôt disponible");
   });
 
+  it("shows a discreet subscription reminder with all four plans and a direct route to offers", () => {
+    const html = renderToStaticMarkup(<HomePage />).replace(/&#x27;/g, "'");
+    expect(html).toContain('aria-label="Offres d\'abonnement MerKora GDJ"');
+    expect(html).toContain("Découverte");
+    expect(html).toContain("Essentiel");
+    expect(html).toContain("Créateur");
+    expect(html).toContain("Organisation");
+    expect(html).toContain('href="/subscriptions"');
+    expect(html).toContain("Découvrir les abonnements");
+  });
+
   it("keeps the customer account entry available", () => {
     const html = renderToStaticMarkup(<HomePage />).replace(/&#x27;/g, "'");
     expect(html).toContain('href="/auth"');
