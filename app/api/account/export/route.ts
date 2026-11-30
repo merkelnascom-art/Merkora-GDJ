@@ -33,7 +33,10 @@ export async function GET() {
   const walletCredits = walletIds.length ? await rows("gdj_wallet_credits", supabase.from("gdj_wallet_credits").select("*").in("wallet_account_id", walletIds)) : [];
   const walletLedger = walletIds.length ? await rows("gdj_wallet_ledger", supabase.from("gdj_wallet_ledger").select("*").in("wallet_account_id", walletIds)) : [];
   const topups = await rows("gdj_wallet_topup_requests", supabase.from("gdj_wallet_topup_requests").select("*").eq("requested_by", user.id));
-  const transfers = await rows("gdj_wallet_transfers", supabase.from("gdj_wallet_transfers").select("*"));
+  const transfers = walletIds.length
+    ? await rows("gdj_wallet_transfers", supabase.from("gdj_wallet_transfers").select("*")
+        .or(`sender_account_id.in.(${walletIds.join(",")}),recipient_account_id.in.(${walletIds.join(",")})`))
+    : [];
   const referralCodes = await rows("gdj_referral_codes", supabase.from("gdj_referral_codes").select("*").eq("user_id", user.id));
   const referralRelationships = await rows("gdj_referral_relationships", supabase.from("gdj_referral_relationships").select("*").or(`referrer_user_id.eq.${user.id},referred_user_id.eq.${user.id}`));
   const referralRewards = await rows("gdj_referral_rewards", supabase.from("gdj_referral_rewards").select("*").eq("recipient_user_id", user.id));
