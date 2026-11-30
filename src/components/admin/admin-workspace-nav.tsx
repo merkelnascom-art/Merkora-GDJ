@@ -10,6 +10,7 @@ const items = [
   ["Portefeuilles GDJ", "/admin/wallet"],
   ["Recharges", "/admin/wallet/recharges"],
   ["Lancement", "/admin/factory-launch"],
+  ["Intégrations", "/admin/integrations"],
 ];
 
 export function AdminWorkspaceNav({ active }: { active: string }) {
