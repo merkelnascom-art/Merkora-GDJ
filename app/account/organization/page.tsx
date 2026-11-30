@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 import { redirect } from "next/navigation";
 import { getAuthenticatedContext } from "@/lib/supabase/auth-context";
 import { createOrganizationDepartment, createOrganizationWorkspace, updateOrganizationMember } from "./actions";
@@ -86,6 +87,7 @@ export default async function ClientOrganizationPage({ searchParams }: { searchP
   return (
     <main style={{ minHeight: "100vh", background: "#f5faff", color: "#173b53", padding: "28px clamp(16px,4vw,42px)", fontFamily: "Arial,Helvetica,sans-serif" }}>
       <div style={{ maxWidth: 1180, margin: "0 auto" }}>
+        <AccountWorkspaceNav active="/account/organization" />
         <nav style={{ display: "flex", flexWrap: "wrap", gap: 9, marginBottom: 24 }}>
           <Link href="/account" style={{ color: "#168bc5", textDecoration: "none", fontSize: 12, fontWeight: 800 }}>← Espace client</Link>
           <Link href="/subscriptions" style={{ color: "#168bc5", textDecoration: "none", fontSize: 12, fontWeight: 800 }}>Voir les abonnements</Link>
