@@ -79,7 +79,7 @@ export function SecurityControls() {
 
   async function verifyEnrollment() {
     const supabase = getSupabaseBrowserClient();
-    if (!supabase || !pendingFactorId || !/^\\d{6}$/.test(code)) return;
+    if (!supabase || !pendingFactorId || !/^\d{6}$/.test(code)) return;
     setBusy(true);
     setMfaStatus("Vérification du code…");
     try {
@@ -101,7 +101,7 @@ export function SecurityControls() {
 
   async function removeFactor() {
     const supabase = getSupabaseBrowserClient();
-    if (!supabase || !factorId || !/^\\d{6}$/.test(code)) return;
+    if (!supabase || !factorId || !/^\d{6}$/.test(code)) return;
     if (!window.confirm("Désactiver la double authentification ? Tes prochaines connexions n'auront plus ce second contrôle.")) return;
     setBusy(true);
     setMfaStatus("Vérification avant désactivation…");
@@ -135,7 +135,7 @@ export function SecurityControls() {
         <p style={{ margin: 0, color: "#58788b", fontSize: 12 }}>Si le scan ne fonctionne pas, saisis cette clé dans ton application : <strong style={{ overflowWrap: "anywhere" }}>{secret}</strong></p>
         <label style={{ display: "grid", gap: 6 }}>Code à six chiffres
           <input inputMode="numeric" autoComplete="one-time-code" value={code} maxLength={6} placeholder="000000"
-            onChange={event => setCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} />
+            onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
         </label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <button type="button" className="mk-continue-button" disabled={busy || code.length !== 6} onClick={() => void verifyEnrollment()}>Vérifier et activer</button>
@@ -146,7 +146,7 @@ export function SecurityControls() {
       {mode === "remove" && <div style={{ display: "grid", gap: 8 }}>
         <label style={{ display: "grid", gap: 6 }}>Confirme avec ton code TOTP
           <input inputMode="numeric" autoComplete="one-time-code" value={code} maxLength={6} placeholder="000000"
-            onChange={event => setCode(event.target.value.replace(/\\D/g, "").slice(0, 6))} />
+            onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
         </label>
         <div style={{ display: "flex", gap: 8 }}>
           <button type="button" className="mk-secondary-button" disabled={busy || code.length !== 6} onClick={() => void removeFactor()}>Confirmer la désactivation</button>
