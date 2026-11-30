@@ -58,12 +58,14 @@ export default function AdminLoginPage() {
         <div style={{ marginTop: 38 }}>
           <span className="mk-eyebrow"><span /> ACCÈS ADMINISTRATEUR UNIQUE</span>
           <h1 style={{ fontSize: "clamp(2rem,5vw,3rem)", marginBottom: 10 }}>
-            {step === "email" ? "Bienvenue, administrateur." : "Vérifie ta boîte e-mail."}
+            {step === "email" ? "Bienvenue, administrateur." : step === "code" ? "Vérifie ta boîte e-mail." : "Confirme ton identité."}
           </h1>
           <p style={{ opacity: .75, lineHeight: 1.7 }}>
             {step === "email"
               ? "Saisis ton adresse e-mail administrateur. Un code temporaire sera envoyé si l'adresse est autorisée."
-              : "Saisis le code à six chiffres reçu à l'adresse que tu viens de renseigner."}
+              : step === "code"
+                ? "Saisis le code à six chiffres reçu à l'adresse que tu viens de renseigner."
+                : "Saisis le code à six chiffres de ton application d'authentification."}
           </p>
         </div>
         {step === "email" ? (
@@ -120,7 +122,7 @@ export default function AdminLoginPage() {
               Code de l'application d'authentification
               <input required autoFocus inputMode="numeric" autoComplete="one-time-code" type="text"
                 maxLength={6} pattern="[0-9]{6}" value={mfaCode}
-                onChange={event => setMfaCode(event.target.value.replace(/\\D/g, "").slice(0, 6))}
+                onChange={event => setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="000000" style={{ letterSpacing: ".35em", fontSize: "1.4rem", textAlign: "center" }} />
             </label>
             <button className="mk-continue-button" type="submit" disabled={isPending || mfaCode.length !== 6}>
