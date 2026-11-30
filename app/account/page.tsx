@@ -22,7 +22,7 @@ const navigation = [
   { label: "Mes factures", href: "/account/invoices", icon: "▤" },
   { label: "Portefeuille GDJ", href: "/account/wallet", icon: "◉" },
   { label: "Mon organisation", href: "/account/organization", icon: "▥" },
-  { label: "Abonnement", href: "/subscriptions", icon: "◇" },
+  { label: "Offres & abonnement", href: "/subscriptions", icon: "◇" },
 ];
 
 const workspaces = [
@@ -37,7 +37,7 @@ const finances = [
   { title: "Devis", description: "Consulte les propositions tarifaires publiées et prends ta décision.", href: "/account/quotes", icon: "▧" },
   { title: "Factures", description: "Retrouve tes factures, leur état et les possibilités de règlement.", href: "/account/invoices", icon: "▤" },
   { title: "Portefeuille GDJ", description: "Consulte ton solde, tes opérations et tes demandes de recharge.", href: "/account/wallet", icon: "◉" },
-  { title: "Abonnement", description: "Consulte ton offre, ses avantages et ses limites.", href: "/subscriptions", icon: "◇" },
+  { title: "Offres & abonnement", description: "Découvre les forfaits, leurs avantages et consulte ton offre actuelle.", href: "/subscriptions", icon: "◇" },
 ];
 
 export const dynamic = "force-dynamic";
