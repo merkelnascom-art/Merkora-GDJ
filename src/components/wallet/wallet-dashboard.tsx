@@ -134,6 +134,14 @@ export function WalletDashboard() {
   }
 
   async function lookupRecipient() {
+    let normalizedReference = "";
+    const pendingLegacyReference = pendingTransfer?.submitted
+      && pendingTransfer.recipientWalletNumber === walletNumber.trim().toUpperCase();
+    if (pendingLegacyReference) normalizedReference = pendingTransfer.recipientWalletNumber;
+    else {
+      try { normalizedReference = normalizeGdjWalletReference(walletNumber); }
+      catch (cause) { setError(cause instanceof Error ? cause.message : "Référence de portefeuille invalide."); return; }
+    }
     const storage = getTransferStorage();
     if (!storage) {
       setError("Le stockage sécurisé de cette opération est indisponible sur cet appareil. Le transfert est bloqué pour éviter un double débit en cas de coupure.");
