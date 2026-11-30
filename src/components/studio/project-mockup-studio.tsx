@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Project } from "@/lib/project-types";
 import { createConceptVersionId, createConceptValidationState, recordConceptDecision, type ConceptValidationState } from "@/lib/concept-validation";
 import { submitClientRequest } from "@/lib/client-request-submission";
+import { UniversalVisualStudioPreview } from "./universal-visual-studio-preview";
 import {
   buildMockupModel,
   suggestPalette,
@@ -334,11 +335,11 @@ export function ProjectMockupStudio({ project, readOnlySnapshot, showValidation,
     <section className="mockup-studio" aria-labelledby="mockup-studio-title">
       <div className="mockup-studio-heading">
         <div>
-          <div className="eyebrow">ÉTAPE 02 · CONCEPTION VISUELLE</div>
-          <h3 id="mockup-studio-title">{readOnlySnapshot ? "Maquette transmise par le client" : "Studio de conception du projet"}</h3>
+          <div className="eyebrow">STUDIO VISUEL UNIVERSEL · ÉCRAN 07</div>
+          <h3 id="mockup-studio-title">{readOnlySnapshot ? "Maquette transmise par le client" : "Explorez, testez et personnalisez votre futur produit"}</h3>
           <p>{readOnlySnapshot ? "Aperçu en lecture seule de la version enregistrée dans le dossier client." : "MerKora assemble un premier aperçu à partir du dossier. Le client pourra comparer les directions, demander des changements et valider le concept avant le devis."}</p>
         </div>
-        <span className="mockup-concept-badge">Concept · non fonctionnel</span>
+        <span className="mockup-concept-badge">Prototype visuel · simulation</span>
       </div>
 
       <div className={readOnlySnapshot ? "mockup-studio-layout is-readonly" : "mockup-studio-layout"}>
@@ -455,45 +456,11 @@ export function ProjectMockupStudio({ project, readOnlySnapshot, showValidation,
           <p className="mockup-local-note">Les préférences de présentation sont enregistrées localement jusqu’à leur transmission explicite.</p>
         </aside>}
 
-        <div className={`mockup-preview-wrap palette-${model.palette} format-${model.format}`}>
-          <div className="mockup-preview-toolbar"><span><i /> Aperçu généré par MerKora</span><span>{model.formatLabel}</span></div>
-          {model.format === "mobile" ? (
-            <div className="mockup-phone">
-              <div className="mockup-phone-top"><span /> <span>•••</span></div>
-              <div className="mockup-preview-brand"><span className="mockup-brand-mark">{brandInitials}</span><strong>{model.title}</strong><button type="button" aria-label="Menu conceptuel">☰</button></div>
-              <div className="mockup-hero mockup-hero-mobile"><span className="mockup-kicker">{model.domainLabel}</span><h4>{model.headline}</h4><p>{model.supportingCopy}</p><button type="button" className="mockup-preview-cta">{model.domain === "bakery" ? "Voir le catalogue" : "Découvrir les pistes"} <span>→</span></button></div>
-              <div className="mockup-module-stack">{model.visibleModules.map((item, index) => <article className="mockup-content-card" key={item.id}><span className="mockup-card-index">0{index + 1}</span><div><h5>{item.title}</h5><p>{item.description}</p></div><span className="mockup-card-arrow">↗</span></article>)}</div>
-              {model.visibleRecommendations.length > 0 && <section className="mockup-solution-tracks" aria-label="Pistes de solution retenues"><h5>Pistes retenues</h5>{model.visibleRecommendations.map((item) => <article className="mockup-content-card" key={item.id}><div><h5>{item.title}</h5><p>{item.description}</p><small>Pourquoi : {item.reason}</small></div></article>)}</section>}
-              <div className="mockup-phone-footer">Concept d’interface · aperçu</div>
-            </div>
-          ) : (
-            <div className={`mockup-browser ${model.format === "dashboard" ? "is-dashboard" : ""}`}>
-              <div className="mockup-browser-chrome"><span /><span /><span /><div>aperçu.merkora / {model.title.toLocaleLowerCase("fr").replace(/[^a-z0-9]+/g, "-")}</div></div>
-              <div className="mockup-browser-body">
-                {model.format === "dashboard" && <aside className="mockup-demo-sidebar"><div className="mockup-demo-logo"><b className="mockup-brand-mark">{brandInitials}</b> <span>{model.title}</span></div><span className="is-active">Vue d’ensemble</span><span>Mes espaces</span><span>Ressources</span><span>Paramètres</span><div className="mockup-demo-user">Profil de démonstration</div></aside>}
-                <div className="mockup-demo-main">
-                  {model.format === "website" && <nav className="mockup-demo-nav"><div className="mockup-demo-logo">M <span>{model.title}</span></div><div><span>Découvrir</span><span>Parcours</span><span>À propos</span></div><button type="button">Commencer ↗</button></nav>}
-                  <div className="mockup-hero"><span className="mockup-kicker">{model.domainLabel}</span><h4>{model.headline}</h4><p>{model.supportingCopy}</p><button type="button" className="mockup-preview-cta">{model.domain === "bakery" ? "Voir le catalogue" : model.format === "dashboard" ? "Continuer le parcours" : "Découvrir les pistes"} <span>→</span></button><div className="mockup-hero-orbit" aria-hidden="true"><span>✳</span></div></div>
-                  <div className="mockup-preview-section-title"><div><span>VOTRE ESPACE</span><h5>Ce que vous pourrez explorer</h5></div><span className="mockup-section-counter">{model.visibleModules.length} bloc(s) conceptuels</span></div>
-                  <div className="mockup-module-grid">{model.visibleModules.map((item, index) => <article className="mockup-content-card" key={item.id}><span className="mockup-card-index">0{index + 1}</span><h5>{item.title}</h5><p>{item.description}</p><span className="mockup-card-arrow">↗</span></article>)}</div>
-                  {model.visibleRecommendations.length > 0 && <section className="mockup-solution-tracks" aria-label="Pistes de solution retenues"><div className="mockup-preview-section-title"><div><span>PISTES CHOISIES</span><h5>Les solutions à explorer</h5></div><span className="mockup-section-counter">{model.visibleRecommendations.length} piste(s)</span></div>{model.visibleRecommendations.map((item) => <article className="mockup-content-card" key={item.id}><h5>{item.title}</h5><p>{item.description}</p><small>Pourquoi : {item.reason}</small></article>)}</section>}
-                  <div className="mockup-demo-footer">Contenu de démonstration · à confirmer avec le client</div>
-                </div>
-              </div>
-            </div>
-          )}
-          <div className="mockup-preview-disclaimer"><span>ⓘ</span>{model.conceptNotice}</div>
-          <section className="mockup-image-studio" aria-labelledby="mockup-image-title">
-            <div className="mockup-image-studio-heading">
-              <div>
-                <span className="mockup-kicker">MODE ZÉRO DÉPENSE</span>
-                <h4 id="mockup-image-title">Visualiser votre idée</h4>
-                <p>La maquette interactive ci-dessus est générée directement par MerKora. Les appels à un fournisseur d’images IA externe restent désactivés pour garantir qu’aucun crédit ou paiement ne soit consommé.</p>
-              </div>
-            </div>
-            <p className="mockup-local-note">Alternative gratuite disponible : personnalise le format, les couleurs, les blocs et les pistes retenues, puis copie le résumé du concept. Cette maquette est un aperçu, pas encore une application fonctionnelle.</p>
-          </section>
-        </div>
+        <UniversalVisualStudioPreview
+          project={project}
+          model={model}
+          config={config}
+        />
       </div>
     </section>
   );
