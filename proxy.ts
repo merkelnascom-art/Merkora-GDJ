@@ -19,7 +19,38 @@ export async function proxy(request: NextRequest) {
   });
 
   // Refresh the auth token before protected server routes read the user.
-  await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user) {
+    const pathname = request.nextUrl.pathname;
+    const isAdminLogin = pathname === "/admin/login";
+    const isAuthRoute = pathname === "/auth" || pathname.startsWith("/auth/callback") || pathname.startsWith("/auth/reset-password");
+    const isProtectedRoute = pathname.startsWith("/account") || pathname.startsWith("/admin") || pathname.startsWith("/api/");
+    if (isProtectedRoute && !isAdminLogin && !isAuthRoute) {
+      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) {
+        if (pathname.startsWith("/api/")) {
+          return NextResponse.json({ error: "security_check_unavailable" }, { status: 503 });
+        }
+        const retryUrl = request.nextUrl.clone();
+        retryUrl.pathname = pathname.startsWith("/admin") ? "/admin/login" : "/auth";
+        retryUrl.search = "";
+        retryUrl.searchParams.set("mfa", "required");
+        retryUrl.searchParams.set("next", pathname + request.nextUrl.search);
+        return NextResponse.redirect(retryUrl);
+      }
+      if (assurance?.nextLevel === "aal2" && assurance.currentLevel !== "aal2") {
+        if (pathname.startsWith("/api/")) {
+          return NextResponse.json({ error: "mfa_required" }, { status: 401 });
+        }
+        const challengeUrl = request.nextUrl.clone();
+        challengeUrl.pathname = pathname.startsWith("/admin") ? "/admin/login" : "/auth";
+        challengeUrl.search = "";
+        challengeUrl.searchParams.set("mfa", "required");
+        challengeUrl.searchParams.set("next", pathname + request.nextUrl.search);
+        return NextResponse.redirect(challengeUrl);
+      }
+    }
+  }
   return response;
 }
 
