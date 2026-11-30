@@ -29,6 +29,7 @@ export function NotificationPreferencesPanel() {
   }, []);
 
   async function save(next: NotificationPreferences) {
+    const previous = preferences;
     setPreferences(next);
     setBusy(true);
     setStatus("Enregistrement…");
@@ -42,6 +43,7 @@ export function NotificationPreferencesPanel() {
       setPreferences(result.preferences);
       setStatus("Préférences enregistrées sur ton compte.");
     } catch (error) {
+      setPreferences(previous);
       setStatus(error instanceof Error ? error.message : "Enregistrement impossible.");
     } finally { setBusy(false); }
   }
