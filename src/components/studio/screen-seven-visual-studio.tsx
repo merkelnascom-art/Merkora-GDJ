@@ -72,7 +72,7 @@ export function ScreenSevenVisualStudio({
             <span className="mk7-user-chip">{activeRole?.label ?? "Profil de démonstration"}</span>
           </header>
 
-          <div className={hasSidebar ? "mk7-product-body has-sidebar" : "mk7-product-body"}>
+          <div className={hasSidebar ? "mk7-product-body has-sidebar" : hasBottomTabs ? "mk7-product-body has-bottom-tabs" : "mk7-product-body"}>
             {hasSidebar && <aside className="mk7-product-sidebar"><span className="mk7-sidebar-heading">NAVIGATION</span>{model.sections.slice(0, 10).map((section, index) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "is-active" : ""} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}><span>{String(index + 1).padStart(2, "0")}</span>{section.title}</button>)}<div className="mk7-sidebar-foot">{model.projectName}</div></aside>}
 
             <main className="mk7-product-main">
