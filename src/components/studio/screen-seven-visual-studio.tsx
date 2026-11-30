@@ -39,7 +39,8 @@ export function ScreenSevenVisualStudio({
   const [demoMessage, setDemoMessage] = useState("");
   const activeSection = model.sections.find((item) => item.id === activeSectionId) ?? model.sections[0];
   const activeRole = model.roles.find((item) => item.id === selectedRoleId) ?? model.roles[0];
-  const hasSidebar = model.navigationStyle === "sidebar";
+  const hasSidebar = model.navigationStyle === "sidebar" && device !== "mobile";
+  const hasBottomTabs = model.navigationStyle === "bottom_tabs" || device === "mobile";
   const isGame = model.family === "gaming";
 
   function simulate(action: string) {
@@ -67,7 +68,7 @@ export function ScreenSevenVisualStudio({
         <div className="mk7-product-preview">
           <header className="mk7-product-header">
             <div className="mk7-product-brand"><span className="mk7-brand-logo">{model.projectName.split(/\\s+/).slice(0, 2).map((part) => Array.from(part)[0] ?? "").join("").toLocaleUpperCase("fr") || "M"}</span><strong>{model.projectName}</strong></div>
-            {!hasSidebar && <nav className="mk7-top-navigation" aria-label="Navigation de la maquette">{model.sections.slice(0, 4).map((section) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "is-active" : ""} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}>{section.title}</button>)}</nav>}
+            {!hasSidebar && !hasBottomTabs && <nav className="mk7-top-navigation" aria-label="Navigation de la maquette">{model.sections.slice(0, 4).map((section) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "is-active" : ""} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}>{section.title}</button>)}</nav>}
             <span className="mk7-user-chip">{activeRole?.label ?? "Profil de démonstration"}</span>
           </header>
 
@@ -87,6 +88,7 @@ export function ScreenSevenVisualStudio({
               {demoMessage && <p className="mk7-demo-feedback" role="status">{demoMessage}</p>}
               <footer className="mk7-product-footer"><span>{model.projectName} · Proposition MerKora</span><span>Prévisualisation interactive · données fictives</span></footer>
             </main>
+            {hasBottomTabs && <nav className="mk7-bottom-tabs" aria-label="Navigation mobile">{model.sections.slice(0, 4).map((section, index) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "is-active" : ""} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}><span>{["⌂", "◇", "▦", "○"][index]}</span>{section.title}</button>)}</nav>}
           </div>
         </div>
       </div>
