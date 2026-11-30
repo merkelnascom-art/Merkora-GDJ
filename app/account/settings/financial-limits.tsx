@@ -45,7 +45,7 @@ export function FinancialLimitsPanel() {
 
   return <div className="mk-account-setting-list" style={{ padding: 16, display: "grid", gap: 14 }}>
     <p style={{ margin: 0, color: "#58788b", fontSize: 13 }}>
-      Les montants sont exprimés en GDJ. Le cumul quotidien est calculé sur la journée UTC. Laisse un champ vide si tu ne souhaites pas fixer ce plafond. Les contrôles s'appliquent aux dépenses, transferts sortants et réservations.
+      Les montants sont exprimés en GDJ. Le cumul quotidien est calculé en UTC. Les dépenses, transferts sortants et réservations actives sont pris en compte ; une réservation libérée ne consomme plus le plafond. Laisse un champ vide si tu ne souhaites pas fixer ce plafond.
     </p>
     <label style={{ display: "grid", gap: 6 }}>
       <strong>Plafond par opération (GDJ)</strong>
