@@ -187,7 +187,7 @@ export function WalletDashboard() {
   async function sendTransfer() {
     if (!/^[0-9]{6}$/.test(walletPin)) { setError("Saisis ton code portefeuille de six chiffres."); return; }
     const storage = getTransferStorage();
-    const recipientWalletNumber = recipient?.wallet_number ?? pendingTransfer?.recipientWalletNumber;
+    const recipientWalletNumber = pendingTransfer?.recipientWalletNumber ?? recipient?.wallet_number;
     if (!storage || !recipientWalletNumber || !idempotencyKey || (!canAfford && !pendingTransfer?.submitted)) return;
     if (pendingTransfer && (
       pendingTransfer.idempotencyKey !== idempotencyKey
