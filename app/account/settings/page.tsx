@@ -21,7 +21,7 @@ const settingGroups: SettingGroup[] = [
     items: [
       { label: "Mot de passe de connexion", detail: "Modifier ou réinitialiser le mot de passe du compte.", href: "/auth", action: "Gérer la connexion" },
       { label: "Code confidentiel du portefeuille", detail: "Créer ou modifier le code à six chiffres qui protège les opérations financières.", href: "/account/wallet/pin", action: "Configurer le code" },
-      { label: "Double authentification", detail: "Ajouter une vérification supplémentaire à la connexion.", status: "À connecter" },
+      { label: "Double authentification", detail: "Activer une application TOTP et vérifier le code à chaque nouvelle connexion.", href: "#security-controls", action: "Configurer la double authentification" },
       { label: "Appareils et sessions", detail: "Révoquer les autres sessions ou fermer toutes les sessions du compte.", href: "#security-controls", action: "Gérer les sessions" },
     ],
   },
