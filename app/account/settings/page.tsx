@@ -111,7 +111,7 @@ export default async function AccountSettingsPage() {
         </div>
 
         <section className="mk-account-setting-card" id="notifications" style={{ marginTop: 18 }}>
-          <div className="mk-account-setting-heading"><h2>Notifications et préférences</h2><p>Choisis les catégories d'informations que tu souhaites recevoir. Tes préférences sont liées à ton compte.</p></div>
+          <div className="mk-account-setting-heading"><h2>Notifications et préférences</h2><p>Enregistre tes préférences par catégorie. Elles sont conservées sur ton compte ; la distribution des alertes par canal sera raccordée séparément.</p></div>
           <NotificationPreferencesPanel />
         </section>
 
