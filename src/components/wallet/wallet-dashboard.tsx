@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { clearPendingWalletTransfer, confirmPendingWalletTransfer, readPendingWalletTransfer, savePendingWalletTransfer, type PendingWalletTransfer, type WalletTransferStorage } from "../../lib/merkora-core/pending-wallet-transfer";
+import { clearPendingWalletTransfer, confirmPendingWalletTransfer, readPendingWalletTransfer, savePendingWalletTransfer, type PendingWalletTransfer, type WalletTransferStorage } from "../../lib/merkora-core/pending-wallet-transfer";\nimport { isGdjWalletReference, normalizeGdjWalletReference } from "../../lib/merkora-core/gdj-wallet-reference";
 
 type WalletEntry = {
   id: string;
@@ -68,7 +68,7 @@ export function WalletDashboard() {
   const [recipient, setRecipient] = useState<Recipient | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [pendingTransfer, setPendingTransfer] = useState<PendingWalletTransfer | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [walletNumberCopied, setWalletNumberCopied] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -141,7 +141,7 @@ export function WalletDashboard() {
     }
     const existing = readPendingWalletTransfer(storage);
     const sameOperation = existing
-      && existing.recipientWalletNumber === walletNumber.trim().toUpperCase()
+      && existing.recipientWalletNumber === normalizedReference
       && existing.amountGdj === amountValue;
     if (existing?.submitted && !sameOperation) {
       setError("Un transfert précédent n'est pas encore résolu. Réessaie d'abord exactement cette opération ; ses coordonnées ne peuvent pas être modifiées.");
@@ -156,7 +156,7 @@ export function WalletDashboard() {
       const response = await fetch("/api/wallet/recipient", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ walletNumber }),
+        body: JSON.stringify({ walletNumber: normalizedReference }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Destinataire introuvable.");
@@ -292,7 +292,7 @@ export function WalletDashboard() {
             <span>Dépensés : <strong>{showBalance ? gdj(summary.balance.spent_gdj) : "•••"} GDJ</strong></span>
             <span>Reçus : <strong>{showBalance ? gdj(summary.balance.received_gdj) : "•••"} GDJ</strong></span>
           </div>
-          <p style={{ margin: "18px 0 0", color: "#c5cddd", fontSize: 11 }}>Numéro du portefeuille : <strong style={{ color: "#fff", letterSpacing: 1 }}>{summary.wallet.wallet_number}</strong></p>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, margin: "18px 0 0", paddingTop: 14, borderTop: "1px solid rgba(255,255,255,.12)" }}><div style={{ minWidth: 0, flex: "1 1 190px" }}><span style={{ display: "block", color: "#c5cddd", fontSize: 10 }}>TON NUMÉRO DE PORTEFEUILLE GDJ</span><strong style={{ display: "block", marginTop: 5, color: "#fff", letterSpacing: 1.5, fontSize: 16, overflowWrap: "anywhere" }}>{summary.wallet.wallet_number}</strong></div><button type="button" onClick={() => void navigator.clipboard.writeText(summary.wallet.wallet_number).then(() => setWalletNumberCopied(true)).catch(() => setError("Copie indisponible sur cet appareil."))} style={{ border: "1px solid rgba(255,255,255,.25)", borderRadius: 9, padding: "9px 12px", background: "rgba(255,255,255,.08)", color: "#fff", fontSize: 11, fontWeight: 800 }}>{walletNumberCopied ? "Copié" : "Copier le numéro"}</button></div>
           {summary.credited_by_source && Object.keys(summary.credited_by_source).length > 0 && <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,.15)" }}>
             <p style={{ margin: "0 0 8px", color: "#dfc58f", fontSize: 10, fontWeight: 800, letterSpacing: 1 }}>TOTAL DES CRÉDITS REÇUS PAR ORIGINE</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "7px 18px", color: "#d4dbea", fontSize: 11 }}>
@@ -308,13 +308,13 @@ export function WalletDashboard() {
         <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.6 }}>Le destinataire doit être identifié avant confirmation. Il reçoit le montant annoncé ; les frais sont ajoutés au débit de ton portefeuille.</p>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(120px,.45fr)", gap: 12 }}>
           <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 700 }}>Numéro du portefeuille destinataire
-            <input value={walletNumber} disabled={Boolean(pendingTransfer?.submitted)} onChange={event => { setWalletNumber(event.target.value); resetRecipient(); }} placeholder="GDJ-…" autoComplete="off" style={{ minWidth: 0, padding: 12, border: "1px solid #cbd9e0", borderRadius: 9, font: "inherit" }} />
+            <input value={walletNumber} disabled={Boolean(pendingTransfer?.submitted)} onChange={event => { setWalletNumber(event.target.value.toUpperCase()); resetRecipient(); }} placeholder="GABCDE D1234J" autoComplete="off" maxLength={14} autoCapitalize="characters" style={{ minWidth: 0, padding: 12, border: "1px solid #cbd9e0", borderRadius: 9, font: "inherit" }} />
           </label>
           <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 700 }}>Montant envoyé (GDJ)
             <input type="number" min="10" step="1" value={amount} disabled={Boolean(pendingTransfer?.submitted)} onChange={event => { setAmount(event.target.value); resetRecipient(); }} style={{ minWidth: 0, padding: 12, border: "1px solid #cbd9e0", borderRadius: 9, font: "inherit" }} />
           </label>
         </div>
-        <button type="button" onClick={() => void lookupRecipient()} disabled={busy || walletNumber.trim().length < 8 || !validAmount || !summary || summary.wallet.status !== "active"} style={{ marginTop: 14, border: 0, borderRadius: 9, padding: "12px 17px", background: "#173e57", color: "#fff", fontWeight: 800, cursor: "pointer", opacity: busy ? .6 : 1 }}>Vérifier le destinataire</button>
+        <button type="button" onClick={() => void lookupRecipient()} disabled={busy || !isGdjWalletReference(walletNumber) || !validAmount || !summary || summary.wallet.status !== "active"} style={{ marginTop: 14, border: 0, borderRadius: 9, padding: "12px 17px", background: "#173e57", color: "#fff", fontWeight: 800, cursor: "pointer", opacity: busy ? .6 : 1 }}>Vérifier le destinataire</button>
         {(recipient || pendingTransfer?.submitted) && <div style={{ marginTop: 18, padding: 16, borderRadius: 13, background: "#f3f8f6", border: "1px solid #cce2d6" }}>
           <p style={{ margin: 0, color: "#17634f", fontSize: 11, fontWeight: 800, letterSpacing: .6 }}>DESTINATAIRE IDENTIFIÉ</p>
           <strong style={{ display: "block", marginTop: 6, color: "#173b4b", fontSize: 18 }}>{recipient?.display_name ?? "Destinataire en cours de vérification"}</strong>
