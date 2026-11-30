@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
   if (openRequest) return NextResponse.json({ error: "Une demande de fermeture est déjà en cours de traitement." }, { status: 409 });
 
   const { data, error } = await supabase.from("merkora_account_closure_requests")
-    .insert({ user_id: user.id, reason, status: "requested" })
+    .insert({ user_id: user.id, user_email: user.email ?? null, reason, status: "requested" })
     .select("id,status,reason,requested_at").single();
   if (error) return NextResponse.json({ error: "La demande n'a pas pu être enregistrée." }, { status: 502 });
   return NextResponse.json({ request: data, message: "Demande transmise. Aucun compte ni historique financier n'a été supprimé." }, { status: 201 });
