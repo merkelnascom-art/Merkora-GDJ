@@ -50,7 +50,7 @@ type FamilyProfile = {
 const FAMILY_PROFILES: FamilyProfile[] = [
   {
     id: "commerce", label: "Commerce et vente",
-    patterns: [/boutique|magasin|commerce|vente en ligne|e-?commerce|catalogue produit|panier|commande|grossiste|pâtisserie|patisserie|gâteau|gateau|restaurant|artisanat|livraison de produit/i],
+    patterns: [/boutique|magasin|commerce|vente en ligne|e-?commerce|catalogue produit|panier|commande|grossiste|pâtisserie|patisserie|gâteau|gateau|restaurant|pharmacie|artisanat|livraison de produit/i],
     mood: "Identité de marque expressive, photographie produit généreuse et parcours d'achat rassurant.",
     navigation: "topbar", action: "Découvrir le catalogue",
     assets: ["Photographies authentiques des produits, prises de vue gourmandes ou packshots selon l'activité.", "Visuels de livraison, de boutique ou de fabrication uniquement si ces services sont confirmés."],
@@ -193,13 +193,16 @@ function uniqueSections(project: Project, profiles: FamilyProfile[]): VisualSect
     description: item.description,
     source: "client_recommendation" as const,
   }));
-  const sections = recommendations.length > 0
-    ? recommendations
-    : profiles.flatMap((profile) => profile.sections.map((item) => ({
-        id: item.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
-        ...item,
-        source: "merKora_structure" as const,
-      })));
+  const generatedSections = profiles.flatMap((profile) => profile.sections.map((item) => ({
+    id: item.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+    ...item,
+    source: "merKora_structure" as const,
+  })));
+  // Hybrid projects combine client recommendations with the structures needed
+  // by each detected family instead of being forced into one template.
+  const sections = profiles.length > 1
+    ? [...recommendations, ...generatedSections]
+    : recommendations.length > 0 ? recommendations : generatedSections;
   const unique = new Map<string, VisualSection>();
   for (const section of sections) if (section.id && !unique.has(section.id)) unique.set(section.id, section);
   return [...unique.values()].slice(0, 12);
