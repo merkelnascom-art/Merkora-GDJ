@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   buildScreenSevenVisualModel,
   type ScreenSevenPalette,
@@ -37,6 +37,16 @@ export function ScreenSevenVisualStudio({
   const model = useMemo(() => buildScreenSevenVisualModel(proposal, plan, palette), [proposal, plan, palette]);
   const [activeSectionId, setActiveSectionId] = useState("");
   const [demoMessage, setDemoMessage] = useState("");
+  const [logoImage, setLogoImage] = useState("");
+  const [heroImage, setHeroImage] = useState("");
+  const [assetNotice, setAssetNotice] = useState("");
+
+  useEffect(() => {
+    try {
+      setLogoImage(window.sessionStorage.getItem("merkora-v2-screen-seven-logo") ?? "");
+      setHeroImage(window.sessionStorage.getItem("merkora-v2-screen-seven-hero-image") ?? "");
+    } catch { /* Les imports restent utilisables sans stockage de session. */ }
+  }, []);
   const activeSection = model.sections.find((item) => item.id === activeSectionId) ?? model.sections[0];
   const activeRole = model.roles.find((item) => item.id === selectedRoleId) ?? model.roles[0];
   const hasSidebar = model.navigationStyle === "sidebar" && device !== "mobile";
@@ -45,6 +55,33 @@ export function ScreenSevenVisualStudio({
 
   function simulate(action: string) {
     setDemoMessage(`Simulation visuelle : « ${action} ». Aucune donnée réelle, aucun paiement et aucune opération externe ne sont déclenchés.`);
+  }
+
+  function importVisualAsset(kind: "logo" | "hero", file?: File) {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setAssetNotice("Format non accepté. Choisis une image PNG, JPG ou WebP.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setAssetNotice("Cette image dépasse 2 Mo. Choisis une version plus légère.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = typeof reader.result === "string" ? reader.result : "";
+      if (!value) return;
+      if (kind === "logo") setLogoImage(value);
+      else setHeroImage(value);
+      try {
+        window.sessionStorage.setItem(kind === "logo" ? "merkora-v2-screen-seven-logo" : "merkora-v2-screen-seven-hero-image", value);
+        setAssetNotice(kind === "logo" ? "Logo importé et conservé dans cette session." : "Visuel principal importé et conservé dans cette session.");
+      } catch {
+        setAssetNotice("Image appliquée à l'aperçu, mais le navigateur n'a pas pu la conserver dans cette session.");
+      }
+    };
+    reader.onerror = () => setAssetNotice("Impossible de lire cette image. Essaie un autre fichier.");
+    reader.readAsDataURL(file);
   }
 
   return (
@@ -62,12 +99,18 @@ export function ScreenSevenVisualStudio({
           {palettes.map((item) => <button type="button" key={item.id} className={palette === item.id ? "is-active" : ""} aria-label={item.label} aria-pressed={palette === item.id} onClick={() => onPaletteChange(item.id)}><i style={{ background: item.color }} /><span>{item.label}</span></button>)}
         </div></div>
       </div>
+      <div className="mk7-asset-toolbar">
+        <strong>Images et identité</strong>
+        <label className="mk7-upload-button">Importer un logo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => importVisualAsset("logo", event.target.files?.[0])} /></label>
+        <label className="mk7-upload-button">Importer un visuel principal<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => importVisualAsset("hero", event.target.files?.[0])} /></label>
+        {assetNotice && <span role="status">{assetNotice}</span>}
+      </div>
 
       <div className={`mk7-device-frame mk7-device-${device}`}>
         <div className="mk7-browser-bar"><span /><span /><span /><strong>{model.projectName.toLocaleLowerCase("fr").replace(/[^a-z0-9]+/g, "-")}.preview</strong><small>{model.productTypeLabel}</small></div>
         <div className="mk7-product-preview">
           <header className="mk7-product-header">
-            <div className="mk7-product-brand"><span className="mk7-brand-logo">{model.projectName.split(/\\s+/).slice(0, 2).map((part) => Array.from(part)[0] ?? "").join("").toLocaleUpperCase("fr") || "M"}</span><strong>{model.projectName}</strong></div>
+            <div className="mk7-product-brand"><span className="mk7-brand-logo">{logoImage ? <img src={logoImage} alt="" /> : model.projectName.split(/\\s+/).slice(0, 2).map((part) => Array.from(part)[0] ?? "").join("").toLocaleUpperCase("fr") || "M"}</span><strong>{model.projectName}</strong></div>
             {!hasSidebar && !hasBottomTabs && <nav className="mk7-top-navigation" aria-label="Navigation de la maquette">{model.sections.slice(0, 4).map((section) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "is-active" : ""} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}>{section.title}</button>)}</nav>}
             <span className="mk7-user-chip">{activeRole?.label ?? "Profil de démonstration"}</span>
           </header>
@@ -78,7 +121,7 @@ export function ScreenSevenVisualStudio({
             <main className="mk7-product-main">
               <section className={isGame ? "mk7-hero is-game" : "mk7-hero"}>
                 <div className="mk7-hero-copy"><span className="mk7-product-type">{model.productTypeLabel}{model.domainLabels.length ? " · " + model.domainLabels.join(" + ") : ""}</span><h3>{activeSection?.title ?? model.heroTitle}</h3><p>{activeSection?.description ?? model.heroDescription}</p><button type="button" onClick={() => simulate(model.heroAction)}>{model.heroAction}<span>→</span></button></div>
-                <div className="mk7-hero-art" role="img" aria-label={model.visualMood}><span className="mk7-art-shape shape-a" /><span className="mk7-art-shape shape-b" /><b>{isGame ? "✦" : model.family === "education" ? "◎" : model.family === "commerce" ? "✿" : model.family === "health" ? "✚" : model.family === "finance" ? "↗" : "✧"}</b><small>{model.family === "hybrid" ? "EXPÉRIENCE HYBRIDE" : model.productTypeLabel.toLocaleUpperCase("fr")}</small></div>
+                <div className="mk7-hero-art" role="img" aria-label={model.visualMood}>{heroImage ? <img className="mk7-hero-photo" src={heroImage} alt="Visuel importé pour le projet" /> : <><span className="mk7-art-shape shape-a" /><span className="mk7-art-shape shape-b" /><b>{isGame ? "✦" : model.family === "education" ? "◎" : model.family === "commerce" ? "✿" : model.family === "health" ? "✚" : model.family === "finance" ? "↗" : "✧"}</b><small>{model.family === "hybrid" ? "EXPÉRIENCE HYBRIDE" : model.productTypeLabel.toLocaleUpperCase("fr")}</small></>}</div>
               </section>
 
               <div className="mk7-section-heading"><div><span>ESPACES ET FONCTIONNALITÉS</span><h4>Explorer le produit</h4></div><small>{model.sections.length} éléments dans la proposition</small></div>
@@ -95,7 +138,7 @@ export function ScreenSevenVisualStudio({
 
       <div className="mk7-visual-guidance"><div><strong>Direction artistique</strong><p>{model.visualMood}</p><p>{model.brandingLabel}</p></div><div><strong>Ressources visuelles à préparer</strong>{model.assetBriefs.map((brief) => <p key={brief}>{brief}</p>)}</div></div>
       <div className="mk7-role-switcher"><strong>Explorer les espaces selon le profil</strong><div>{model.roles.map((role) => <button type="button" key={role.id} className={selectedRoleId === role.id ? "is-active" : ""} onClick={() => onSelectRole(role.id)}>{role.label}</button>)}</div></div>
-      <p className="mk7-truth-note">{model.dataNotice} La navigation et les actions de cet aperçu sont simulées ; elles ne constituent pas encore l'application développée.</p>
+      <p className="mk7-truth-note">{model.dataNotice} La navigation et les actions de cet aperçu sont simulées ; elles ne constituent pas encore l'application développée. Les images importées restent dans la session de ce navigateur et ne sont pas envoyées sur un serveur.</p>
     </section>
   );
 }
