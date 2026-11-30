@@ -8,6 +8,7 @@ const groups = [
   { title: "PILOTAGE & CLIENTS", items: [
     { label: "Tableau de bord", href: "/admin", icon: "⌂", active: true },
     { label: "Demandes clients", href: "/admin/requests", icon: "▤", note: "IDP" },
+    { label: "Fermetures de compte", href: "/admin/account-closures", icon: "⌑" },
     { label: "Organisations", href: "/admin/organizations", icon: "▥" },
     { label: "Abonnements", href: "/admin/subscriptions", icon: "◷" },
   ]},
