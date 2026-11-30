@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getMfaProtectedServerUser } from "@/lib/supabase/mfa-protected-user";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +17,9 @@ function toHalfGdj(value: unknown): number | null | undefined {
 }
 
 export async function GET() {
-  const supabase = await getSupabaseServerClient();
-  if (!supabase) return NextResponse.json({ error: "Service de compte indisponible." }, { status: 503 });
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+  const auth = await getMfaProtectedServerUser();
+  if (!auth.ok) return NextResponse.json({ error: auth.error, code: "code" in auth ? auth.code : undefined }, { status: auth.status });
+  const { supabase, user } = auth;
 
   const { data, error } = await supabase.from("merkora_wallet_limits")
     .select("max_single_outflow_half_gdj,daily_outflow_limit_half_gdj,updated_at")
@@ -35,10 +34,9 @@ export async function GET() {
 
 export async function PUT(request: NextRequest) {
   if (!allowedOrigin(request)) return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 });
-  const supabase = await getSupabaseServerClient();
-  if (!supabase) return NextResponse.json({ error: "Service de compte indisponible." }, { status: 503 });
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+  const auth = await getMfaProtectedServerUser();
+  if (!auth.ok) return NextResponse.json({ error: auth.error, code: "code" in auth ? auth.code : undefined }, { status: auth.status });
+  const { supabase, user } = auth;
 
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Données invalides." }, { status: 400 }); }
