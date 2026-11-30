@@ -12,7 +12,7 @@ const items = [
   ["Factures", "/account/invoices"],
   ["Portefeuille GDJ", "/account/wallet"],
   ["Mon organisation", "/account/organization"],
-  ["Abonnement", "/subscriptions"],
+  ["Offres & abonnement", "/subscriptions"],
 ];
 
 export function AccountWorkspaceNav({ active }: { active: string }) {
