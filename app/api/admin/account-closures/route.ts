@@ -40,10 +40,11 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Mise à jour invalide." }, { status: 400 });
   }
 
-  const finalStatus = status === "approved" || status === "rejected";
+  const nextStatus = status as "reviewing" | "approved" | "rejected";
+  const finalStatus = nextStatus === "approved" || nextStatus === "rejected";
   const { data, error } = await supabase.from("merkora_account_closure_requests")
     .update({
-      status,
+      status: nextStatus,
       admin_note: adminNote,
       resolved_at: finalStatus ? new Date().toISOString() : null,
       resolved_by: finalStatus ? admin.id : null,
