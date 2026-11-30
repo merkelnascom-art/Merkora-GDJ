@@ -27,7 +27,7 @@ const settingGroups: SettingGroup[] = [
     title: "Portefeuille et finances",
     description: "Retrouve tes crédits, tes opérations et tes documents financiers.",
     items: [
-      { label: "Solde et numéro GDJ", detail: "Consulter le solde, le numéro de portefeuille et les mouvements.", href: "/account/wallet", action: "Ouvrir le portefeuille" },
+      { label: "Solde et référence GDJ", detail: "Consulter le solde, le numéro de portefeuille et les mouvements.", href: "/account/wallet", action: "Ouvrir le portefeuille" },
       { label: "Historique des transactions", detail: "Consulter les transferts, paiements, crédits et frais.", href: "/account/wallet", action: "Voir l'historique" },
       { label: "Demandes de recharge", detail: "Suivre les demandes et leurs justificatifs.", href: "/account/wallet", action: "Gérer les recharges" },
       { label: "Factures et reçus", detail: "Retrouver les factures, reçus et états de règlement.", href: "/account/invoices", action: "Voir les factures" },
