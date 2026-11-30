@@ -74,6 +74,7 @@ export function ClientGdjInvoicesPanel() {
   const [notice, setNotice] = useState("");
   const [shortfalls, setShortfalls] = useState<Record<string, { amountGdj: number; amountXof: number; surplusGdj: number }>>({});
   const [idempotencyKeys, setIdempotencyKeys] = useState<Record<string, string>>({});
+  const [walletPin, setWalletPin] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,6 +94,7 @@ export function ClientGdjInvoicesPanel() {
   useEffect(() => { void load(); }, [load]);
 
   async function pay(invoice: Invoice) {
+    if (walletPin.length !== 6) { setError("Saisis le code portefeuille à six chiffres."); return; }
     const key = idempotencyKeys[invoice.id] ?? crypto.randomUUID();
     setIdempotencyKeys(current => ({ ...current, [invoice.id]: key }));
     setBusy(invoice.id);
@@ -102,7 +104,7 @@ export function ClientGdjInvoicesPanel() {
       const response = await fetch(`/api/client/invoices/${invoice.id}/pay`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idempotencyKey: key }),
+        body: JSON.stringify({ idempotencyKey: key, walletPin }),
       });
       const body = await response.json().catch(() => ({}));
       if (response.status === 409 && body.status === "insufficient_balance") {
@@ -128,6 +130,7 @@ export function ClientGdjInvoicesPanel() {
         delete next[invoice.id];
         return next;
       });
+      setWalletPin("");
       setNotice(body.message ?? "Facture acquittée.");
       await load();
     } catch (cause) {
@@ -148,6 +151,7 @@ export function ClientGdjInvoicesPanel() {
         <div style={{ fontSize: 25, fontWeight: 800, marginTop: 4 }}>{loading ? "Chargement…" : data ? formatGdj(data.wallet.availableGdj) : "—"}</div>
         {data && <div style={{ color: "#aaa5ba", fontSize: 12, marginTop: 4 }}>Équivalent : {formatXof(data.wallet.equivalentXof)}</div>}
         <Link href="/account/wallet" style={{ display: "inline-block", marginTop: 12, color: "#e4c78f", fontSize: 12, fontWeight: 800 }}>Alimenter mon portefeuille →</Link>
+        <label style={{ display: "grid", gap: 6, marginTop: 14, maxWidth: 320, color: "#e5e1ef", fontSize: 11, fontWeight: 800 }}>Code portefeuille (6 chiffres)<input type="password" inputMode="numeric" maxLength={6} value={walletPin} onChange={event => setWalletPin(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
       </div>
 
       {error && <p role="alert" style={{ padding: 12, borderRadius: 10, background: "rgba(180,50,50,.14)", color: "#ffb8b0", fontSize: 12 }}>{error}</p>}
