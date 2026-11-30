@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
+import { NotificationPreferencesPanel } from "./notification-preferences";
 import { getAuthenticatedContext } from "@/lib/supabase/auth-context";
 import "./../workspace.css";
 
@@ -44,18 +45,6 @@ const settingGroups: SettingGroup[] = [
       { label: "Changer de formule", detail: "Comparer Découverte, Essentiel, Créateur et Organisation.", href: "/subscriptions", action: "Comparer les offres" },
       { label: "Renouvellement", detail: "Consulter les options et l'état du renouvellement.", href: "/subscriptions", action: "Gérer l'abonnement" },
       { label: "Espace Organisation", detail: "Gérer les équipes, départements, espaces et permissions.", href: "/account/organization", action: "Ouvrir l'organisation" },
-    ],
-  },
-  {
-    id: "notifications",
-    title: "Notifications et préférences",
-    description: "Choisis les informations que MerKora pourra t'envoyer.",
-    items: [
-      { label: "Alertes financières", detail: "Paiements, transferts, recharges, reçus et mouvements GDJ.", status: "Prévu" },
-      { label: "Alertes de sécurité", detail: "Nouvelle connexion, changement de mot de passe et activité sensible.", status: "Prévu" },
-      { label: "Suivi des projets", detail: "Évolution des dossiers, validations et demandes de précisions.", status: "Prévu" },
-      { label: "Abonnement et échéances", detail: "Rappels d'expiration, renouvellement et changement d'offre.", status: "Prévu" },
-      { label: "Canaux de réception", detail: "Notifications dans MerKora, e-mail et autres canaux disponibles.", status: "Prévu" },
     ],
   },
   {
@@ -118,6 +107,11 @@ export default async function AccountSettingsPage() {
             </section>
           ))}
         </div>
+
+        <section className="mk-account-setting-card" id="notifications" style={{ marginTop: 18 }}>
+          <div className="mk-account-setting-heading"><h2>Notifications et préférences</h2><p>Choisis les catégories d'informations que tu souhaites recevoir. Tes préférences sont liées à ton compte.</p></div>
+          <NotificationPreferencesPanel />
+        </section>
 
         <section className="mk-account-settings-help">
           <div><strong>Besoin d'un réglage particulier ?</strong><p>Tu peux demander de l'aide à l'équipe MerKora pour les options qui nécessitent une vérification ou une intervention.</p></div>
