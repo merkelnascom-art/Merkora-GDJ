@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { clearPendingWalletTransfer, confirmPendingWalletTransfer, readPendingWalletTransfer, savePendingWalletTransfer, type PendingWalletTransfer, type WalletTransferStorage } from "../../lib/merkora-core/pending-wallet-transfer";\nimport { isGdjWalletReference, normalizeGdjWalletReference } from "../../lib/merkora-core/gdj-wallet-reference";
+import { clearPendingWalletTransfer, confirmPendingWalletTransfer, readPendingWalletTransfer, savePendingWalletTransfer, type PendingWalletTransfer, type WalletTransferStorage } from "../../lib/merkora-core/pending-wallet-transfer";
+import { isGdjWalletReference, normalizeGdjWalletReference } from "../../lib/merkora-core/gdj-wallet-reference";
 
 type WalletEntry = {
   id: string;
@@ -68,7 +69,8 @@ export function WalletDashboard() {
   const [recipient, setRecipient] = useState<Recipient | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [pendingTransfer, setPendingTransfer] = useState<PendingWalletTransfer | null>(null);
-  const [busy, setBusy] = useState(false);\n  const [walletNumberCopied, setWalletNumberCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [walletNumberCopied, setWalletNumberCopied] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
