@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { requestPasswordReset, signInWithPassword, signUpWithPassword, verifyMfaSignIn } from "@/lib/supabase/auth-actions";
 
@@ -13,6 +13,14 @@ export default function AuthPage() {
   const [mfaCode, setMfaCode] = useState("");
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mfa") === "required") {
+      setMfaStep(true);
+      setMessage("Cette session doit être confirmée avec ton application d’authentification.");
+    }
+  }, []);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,7 +56,11 @@ export default function AuthPage() {
         </form>}
         {mfaStep && <form onSubmit={event => { event.preventDefault(); startTransition(async () => {
           const result = await verifyMfaSignIn(mfaCode);
-          if (result.ok) window.location.assign("/account");
+          if (result.ok) {
+            const params = new URLSearchParams(window.location.search);
+            const next = params.get("next");
+            window.location.assign(next && next.startsWith("/") && !next.startsWith("//") ? next : "/account");
+          }
           else setMessage(result.error);
         }); }} style={{ display: "grid", gap: 14 }}>
           <label style={{ display: "grid", gap: 6 }}>Code de ton application d'authentification
