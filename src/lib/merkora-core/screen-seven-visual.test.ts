@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "./screen-seven-visual";
+import { buildWorkspacePlan } from "./screen-seven";
+import type { SolutionProposal } from "./solution-proposal";
+import type { SolutionProductProfile } from "./solution-catalog";
+
+function makeProposal(profile: SolutionProductProfile, components: SolutionProposal["components"] = []): SolutionProposal {
+  return {
+    id: "solution-test",
+    projectId: "project-test",
+    title: profile.projectName,
+    description: "Une proposition adaptée au besoin exprimé.",
+    problem: "Un problème décrit par le client.",
+    objective: "Un résultat attendu par le client.",
+    operatingPrinciple: "Fonctionnement à confirmer.",
+    architectures: [],
+    components,
+    coherenceNotes: [],
+    unresolvedPoints: [],
+    productProfile: profile,
+    version: 1,
+    updatedAt: "2026-12-01T00:00:00.000Z",
+  };
+}
+
+const ecommerceProfile: SolutionProductProfile = {
+  projectName: "Asho Sweet",
+  productTypeId: "ecommerce",
+  domainIds: ["commerce"],
+  navigationStyle: "topbar",
+  brandingMode: "create_logo",
+};
+
+describe("buildScreenSevenVisualModel", () => {
+  it("creates a store-specific visual direction and product navigation for an ecommerce project", () => {
+    const proposal = makeProposal(ecommerceProfile, [
+      { id: "catalogue", title: "Catalogue de gâteaux", description: "Photos et détails des créations.", status: "accepted", source: "validated_definition", sourceIds: [] },
+      { id: "delivery", title: "Suivi des livraisons", description: "Suivre les commandes.", status: "suggested", source: "catalog_suggestion", sourceIds: [] },
+    ]);
+    const model = buildScreenSevenVisualModel(proposal, buildWorkspacePlan(ecommerceProfile), "rose");
+    expect(model.productTypeLabel).toMatch(/boutique/i);
+    expect(model.navigationStyle).toBe("topbar");
+    expect(model.sections.find((item) => item.id === "catalogue")?.status).toBe("accepted");
+    expect(model.sections.find((item) => item.id === "delivery")?.status).toBe("proposed");
+    expect(model.assetBriefs.join(" ")).toMatch(/produit|pâtisserie|gâteau/i);
+  });
+
+  it("creates an orientation-focused design for an education platform", () => {
+    const profile: SolutionProductProfile = { ...ecommerceProfile, projectName: "Student Vision", productTypeId: "web_platform", domainIds: ["education"], navigationStyle: "sidebar", brandingMode: "to_define" };
+    const proposal = makeProposal(profile, [
+      { id: "tests", title: "Tests d'orientation", description: "Quiz et résultats.", status: "accepted", source: "validated_definition", sourceIds: [] },
+    ]);
+    const model = buildScreenSevenVisualModel(proposal, buildWorkspacePlan(profile), "blue");
+    expect(model.domainLabels).toContain("Éducation et formation");
+    expect(model.heroAction).toMatch(/parcours|découvrir/i);
+    expect(model.visualMood).toMatch(/pédagogique|apprentissage/i);
+  });
+
+  it("creates an immersive direction for a game rather than a generic admin panel", () => {
+    const profile: SolutionProductProfile = { ...ecommerceProfile, projectName: "Jeu Aventure", productTypeId: "game", domainIds: ["game"], navigationStyle: "contextual", brandingMode: "create_logo" };
+    const model = buildScreenSevenVisualModel(makeProposal(profile), buildWorkspacePlan(profile), "violet");
+    expect(model.family).toBe("gaming");
+    expect(model.navigationStyle).toBe("contextual");
+    expect(model.heroAction).toMatch(/jouer|aventure/i);
+    expect(model.visualMood).toMatch(/immersif|univers/i);
+  });
+
+  it("combines hybrid domains and their modules without losing the chosen product type", () => {
+    const profile: SolutionProductProfile = { ...ecommerceProfile, projectName: "Clinique connectée", productTypeId: "web_platform", domainIds: ["health", "finance", "reservation"], navigationStyle: "sidebar", brandingMode: "existing_logo" };
+    const proposal = makeProposal(profile);
+    const model = buildScreenSevenVisualModel(proposal, buildWorkspacePlan(profile), "blue");
+    expect(model.family).toBe("hybrid");
+    expect(model.domainLabels).toHaveLength(3);
+    expect(model.sections.map((item) => item.id)).toEqual(expect.arrayContaining(["care_appointments", "care_records", "cashflow_tracking", "reservation_slots"]));
+  });
+
+  it("does not invent commercial figures, reviews or client-confirmed roles", () => {
+    const model = buildScreenSevenVisualModel(makeProposal(ecommerceProfile), buildWorkspacePlan(ecommerceProfile), "blue");
+    expect(JSON.stringify(model)).not.toMatch(/4\.9|85%|12 500 FCFA|avis clients fictifs/i);
+    expect(model.roles.every((role) => role.status === "proposed")).toBe(true);
+  });
+
+  it("accepts every supported visual palette", () => {
+    const palettes: ScreenSevenPalette[] = ["blue", "violet", "emerald", "amber", "rose", "teal", "slate"];
+    for (const palette of palettes) {
+      expect(buildScreenSevenVisualModel(makeProposal(ecommerceProfile), buildWorkspacePlan(ecommerceProfile), palette).palette).toBe(palette);
+    }
+  });
+});
