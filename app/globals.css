@@ -975,3 +975,43 @@ main[style*="#f3f6f8"] header p,main[style*="#f3f6f8"] article p{color:#6c8292}
 .mk-shared-subnav a:hover,.mk-shared-subnav a.active{background:#e5f5fd;color:#1379aa}
 .mk-shared-subnav a.active{box-shadow:inset 0 -2px #48a9d7}
 .mk-admin-subnav{margin:0 auto 18px;max-width:1240px}
+
+
+/* MerKora GDJ — lisibilité transversale et contrastes accessibles */
+html { text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+body { line-height: 1.55; text-rendering: optimizeLegibility; }
+h1, h2, h3, h4 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #55a8d2;
+  outline-offset: 3px;
+}
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  color: #173b53;
+  background-color: #fff;
+  border-color: #bdced8;
+}
+:where(input::placeholder, textarea::placeholder) { color: #687f8e; opacity: 1; }
+.mk-v2-page :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  min-height: 43px;
+  color: #173b53 !important;
+  background: #fff !important;
+  border: 1px solid #b7c8d5 !important;
+  border-radius: 9px;
+}
+.mk-v2-page :where(input::placeholder, textarea::placeholder) { color: #687f8e !important; opacity: 1; }
+.mk-v2-page :where(label) { line-height: 1.55; }
+.mk-v2-page :where(p, li) { line-height: 1.7; }
+.mk-v2-page :where(section, article, div)[style*="background: #fff"],
+.mk-v2-page :where(section, article, div)[style*="background:#fff"],
+.mk-v2-page :where(section, article, div)[style*="background: white"] {
+  color: #173b53;
+}
+.mk-shared-subnav a { color: #35596e; }
+.mk-shared-subnav a:hover, .mk-shared-subnav a.active { color: #126b96; }
+.mk2-home .mk2-nav a, .mk2-home .mk2-login { color: #36586e; }
+.mk2-home .mk2-nav a:hover, .mk2-home .mk2-login:hover { color: #126f9d; }
+@media (max-width: 760px) {
+  .mk-v2-page { padding-left: 16px; padding-right: 16px; }
+  .mk-v2-page .mk-header { min-height: 68px; height: auto; gap: 12px; flex-wrap: wrap; padding: 12px 0; }
+}
