@@ -11,6 +11,8 @@ export async function getAuthenticatedContext(): Promise<AuthenticatedContext | 
   if (!supabase) return null;
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return null;
+  const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assuranceError || (assurance.nextLevel === "aal2" && assurance.currentLevel !== "aal2")) return null;
   const { data: profile } = await supabase.from("user_profiles").select("display_name,role").eq("user_id", user.id).maybeSingle();
   const allowed: MerKoraRole[] = ["client", "collaborator", "designer", "developer", "admin", "superadmin"];
   const role = isMerkoraAdminEmail(user.email) ? "superadmin" : (allowed.includes(profile?.role as MerKoraRole) ? profile!.role as MerKoraRole : "client");
