@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { requestAdminOtp, verifyAdminOtp, verifyAdminMfa } from "@/lib/supabase/admin-auth-actions";
 
@@ -10,6 +10,14 @@ export default function AdminLoginPage() {
   const [mfaCode, setMfaCode] = useState("");
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mfa") === "required") {
+      setStep("mfa");
+      setMessage("Cette session administrateur doit être confirmée avec ton application d’authentification.");
+    }
+  }, []);
 
   function submitEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,7 +41,11 @@ export default function AdminLoginPage() {
       if (result.ok && result.requiresMfa) {
         setStep("mfa");
         setMessage(result.message ?? "Saisis le code de ton application d'authentification.");
-      } else if (result.ok) window.location.assign("/admin");
+      } else if (result.ok) {
+        const params = new URLSearchParams(window.location.search);
+        const next = params.get("next");
+        window.location.assign(next && next.startsWith("/") && !next.startsWith("//") ? next : "/admin");
+      }
       else setMessage(result.error);
     });
   }
