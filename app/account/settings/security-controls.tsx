@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type MfaFactor = { id: string; status: string; friendly_name?: string | null };
+type SecurityEvent = { id: number; event_type: string; details: Record<string, unknown>; created_at: string };
 
 export function SecurityControls() {
   const [busy, setBusy] = useState(false);
@@ -15,6 +16,8 @@ export function SecurityControls() {
   const [secret, setSecret] = useState("");
   const [code, setCode] = useState("");
   const [mode, setMode] = useState<"idle" | "enroll" | "remove">("idle");
+  const [events, setEvents] = useState<SecurityEvent[]>([]);
+  const [historyStatus, setHistoryStatus] = useState("Chargement de l'historique…");
 
   async function refreshFactors() {
     const supabase = getSupabaseBrowserClient();
@@ -27,6 +30,17 @@ export function SecurityControls() {
   }
 
   useEffect(() => { void refreshFactors(); }, []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/account/security-events", { cache: "no-store" })
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Historique indisponible.");
+        if (active) { setEvents(result.events ?? []); setHistoryStatus("Historique chargé."); }
+      })
+      .catch(() => { if (active) setHistoryStatus("Historique indisponible."); });
+    return () => { active = false; };
+  }, []);
 
   async function revokeOtherSessions() {
     const supabase = getSupabaseBrowserClient();
@@ -164,6 +178,23 @@ export function SecurityControls() {
         <button type="button" className="mk-secondary-button" disabled={busy} onClick={() => void signOutEverywhere()}>Fermer toutes les sessions</button>
       </div>
       <p role="status" aria-live="polite" style={{ margin: 0, color: "#58788b", fontSize: 12 }}>{sessionStatus}</p>
+    </div>
+    <div style={{ borderTop: "1px solid rgba(60,90,110,.16)", paddingTop: 14, display: "grid", gap: 8 }}>
+      <strong>Historique récent des changements du compte</strong>
+      <p style={{ margin: 0, color: "#58788b", fontSize: 12 }}>Cet historique couvre les changements de préférences, de plafonds financiers et les demandes de fermeture enregistrés par la base. Il ne constitue pas une liste complète des connexions ou des appareils.</p>
+      {events.length ? <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
+        {events.map(event => <li key={event.id} style={{ fontSize: 13 }}>
+          <strong>{({
+            account_closure_requested: "Demande de fermeture envoyée",
+            account_closure_reviewed: "Demande de fermeture examinée",
+            financial_limits_updated: "Plafonds financiers modifiés",
+            notification_preferences_updated: "Préférences de notification modifiées",
+          } as Record<string, string>)[event.event_type] ?? event.event_type}</strong>
+          <span style={{ color: "#58788b" }}> · {new Date(event.created_at).toLocaleString()}</span>
+          {event.event_type === "account_closure_reviewed" && typeof event.details.status === "string" ? <span> · {event.details.status}</span> : null}
+        </li>)}
+      </ul> : <p style={{ margin: 0, color: "#58788b", fontSize: 13 }}>Aucun changement enregistré pour le moment.</p>}
+      <p role="status" aria-live="polite" style={{ margin: 0, color: "#58788b", fontSize: 12 }}>{historyStatus}</p>
     </div>
   </div>;
 }
