@@ -278,7 +278,7 @@ export default function WorkspaceDesignPage() {
                   </label>
                   <button type="button" style={styles.button} onClick={addRole} disabled={!newRoleLabel.trim()}>+ Ajouter cet espace</button>
                 </div>
-                <div style={{ marginTop: 24, borderTop: "1px solid rgba(255,255,255,.12)", paddingTop: 16 }}>
+                <div style={{ marginTop: 24, borderTop: "1px solid #e3e8f0", paddingTop: 16 }}>
                   <span className="mk-summary-kicker">SIMULER LES INTERACTIONS</span>
                   <p style={styles.muted}>Ces actions sont fictives et restent dans la prévisualisation. Elles montrent quels espaces reçoivent chaque événement.</p>
                   <div style={{ display: "grid", gap: 9 }}>
@@ -298,7 +298,7 @@ export default function WorkspaceDesignPage() {
               {plan.events.length === 0 ? <p style={styles.muted}>Lance une simulation pour observer la circulation des informations entre les profils.</p> : (
                 <div style={{ display: "grid", gap: 12 }}>
                   {plan.events.map((event) => (
-                    <article key={event.id} style={{ borderTop: "1px solid rgba(255,255,255,.12)", paddingTop: 12 }}>
+                    <article key={event.id} style={{ borderTop: "1px solid #e3e8f0", paddingTop: 12 }}>
                       <strong>{event.title}</strong><p style={styles.muted}>{event.description}</p>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
                         {event.visibleToRoleIds.map((id) => <span className="mk-solution-count" key={id}>{plan.roles.find((role) => role.id === id)?.label ?? id}</span>)}
