@@ -975,3 +975,238 @@ main[style*="#f3f6f8"] header p,main[style*="#f3f6f8"] article p{color:#6c8292}
 .mk-shared-subnav a:hover,.mk-shared-subnav a.active{background:#e5f5fd;color:#1379aa}
 .mk-shared-subnav a.active{box-shadow:inset 0 -2px #48a9d7}
 .mk-admin-subnav{margin:0 auto 18px;max-width:1240px}
+
+
+/* ------------------------------------------------------------------
+   MERKORA GDJ — CONTRASTE ET LISIBILITÉ DES PARCOURS
+   Harmonise les écrans de compréhension, diagnostic et configurateurs
+   avec le thème clair V2. Aucun composant métier ni donnée n'est modifié.
+------------------------------------------------------------------- */
+.mk-stage-page,
+.mk-configurator-page{
+  color:#173b53!important;
+  background:
+    radial-gradient(ellipse at 86% 8%,#e0f3ff 0%,transparent 36%),
+    radial-gradient(ellipse at 8% 92%,#e8f8ef 0%,transparent 34%),
+    #f5faff!important;
+}
+.mk-stage-page .mk-stage-steps span{
+  border-color:#d8e6ee!important;
+  background:#fff!important;
+  color:#58778b!important;
+}
+.mk-stage-page .mk-stage-steps span.done{
+  border-color:#b9e4ce!important;
+  background:#effaf4!important;
+  color:#26734f!important;
+}
+.mk-stage-page .mk-stage-steps span.active{
+  border-color:#b9dff2!important;
+  background:#eaf7fd!important;
+  color:#176b91!important;
+}
+.mk-stage-page .mk-stage-heading>p,
+.mk-stage-page .mk-stage-heading .mk-eyebrow{
+  color:#58778b!important;
+}
+.mk-stage-page .mk-stage-heading h1,
+.mk-stage-page .mk-stage-heading h2{
+  color:#173f5b!important;
+}
+.mk-stage-page .mk-stage-empty,
+.mk-stage-page .mk-original-narrative,
+.mk-stage-page .mk-stage-next,
+.mk-stage-page .mk-diagnostic-complete,
+.mk-stage-page .mk-understanding-section,
+.mk-stage-page .mk-diagnostic-card,
+.mk-stage-page .mk-diagnostic-history,
+.mk-stage-page .mk-missing-sections,
+.mk-stage-page .mk-contradictions{
+  color:#173b53!important;
+  background:#fff!important;
+  border:1px solid #dce8ef!important;
+  box-shadow:0 12px 32px rgba(18,59,89,.07)!important;
+}
+.mk-stage-page .mk-stage-empty h2,
+.mk-stage-page .mk-stage-next h2,
+.mk-stage-page .mk-diagnostic-complete h2,
+.mk-stage-page .mk-understanding-section-heading h2,
+.mk-stage-page .mk-history-heading h2,
+.mk-stage-page .mk-diagnostic-card h2{
+  color:#173f5b!important;
+}
+.mk-stage-page .mk-stage-empty p,
+.mk-stage-page .mk-stage-next p,
+.mk-stage-page .mk-diagnostic-complete p,
+.mk-stage-page .mk-understanding-section-heading p,
+.mk-stage-page .mk-diagnostic-history>p,
+.mk-stage-page .mk-question-purpose{
+  color:#607b8d!important;
+}
+.mk-stage-page .mk-original-narrative p,
+.mk-stage-page .mk-understanding-item>p,
+.mk-stage-page .mk-history-item strong,
+.mk-stage-page .mk-history-item p,
+.mk-stage-page .mk-contradiction-item p,
+.mk-stage-page .mk-relation-list p{
+  color:#31566e!important;
+}
+.mk-stage-page .mk-stage-overview>div,
+.mk-stage-page .mk-understanding-item,
+.mk-stage-page .mk-diagnostic-option,
+.mk-stage-page .mk-contradiction-item,
+.mk-stage-page .mk-relation-list p{
+  background:#f6fafc!important;
+  border-color:#dce8ef!important;
+  color:#31566e!important;
+}
+.mk-stage-page .mk-stage-overview strong{color:#176f9a!important}
+.mk-stage-page .mk-stage-overview span,
+.mk-stage-page .mk-item-meta,
+.mk-stage-page .mk-question-number,
+.mk-stage-page .mk-section-empty,
+.mk-stage-page .mk-missing-sections>p,
+.mk-stage-page .mk-missing-sections li span{
+  color:#647f91!important;
+}
+.mk-stage-page .mk-understanding-section-heading>span,
+.mk-stage-page .mk-history-heading>span{
+  border-color:#c9dfeb!important;
+  color:#176f9a!important;
+  background:#f0f8fc!important;
+}
+.mk-stage-page .mk-status{background:#edf4f8!important;color:#47677c!important}
+.mk-stage-page .mk-status-validated{background:#e7f7ed!important;color:#236c4b!important}
+.mk-stage-page .mk-status-hypothesis,
+.mk-stage-page .mk-status-inferred{background:#f2effc!important;color:#5d4b91!important}
+.mk-stage-page .mk-status-unknown{background:#eef2f5!important;color:#5b7180!important}
+.mk-stage-page .mk-edit-item label,
+.mk-stage-page .mk-diagnostic-answer-label{color:#315b73!important}
+.mk-stage-page .mk-edit-item textarea,
+.mk-stage-page .mk-diagnostic-answer-label textarea,
+.mk-stage-page input,
+.mk-stage-page select,
+.mk-stage-page textarea{
+  background:#fff!important;
+  color:#173b53!important;
+  border-color:#c9dce8!important;
+}
+.mk-stage-page input::placeholder,
+.mk-stage-page textarea::placeholder{color:#8499a7!important}
+.mk-stage-page .mk-diagnostic-option.selected{
+  border-color:#5ca8cf!important;
+  background:#eaf7fd!important;
+  color:#174f70!important;
+}
+.mk-stage-page .mk-small-action{
+  border-color:#c9dce8!important;
+  background:#f3f9fc!important;
+  color:#245c7a!important;
+}
+.mk-stage-page .mk-small-action-gold{
+  border-color:#e3d4ad!important;
+  background:#fffaf0!important;
+  color:#755b24!important;
+}
+.mk-stage-page .mk-stage-notice{
+  border-color:#b9e4ce!important;
+  background:#effaf4!important;
+  color:#236b4c!important;
+}
+.mk-stage-page .mk-unresolved-list{color:#526f82!important}
+.mk-stage-page .mk-contradiction-item small{color:#795c25!important}
+.mk-stage-page .mk-diagnostic-complete-stats strong{
+  border-color:#cfe2ed!important;
+  background:#f5fafc!important;
+  color:#176f9a!important;
+}
+.mk-configurator-page .mk-configurator-heading>p,
+.mk-configurator-page .mk-configurator-intro-note,
+.mk-configurator-page .mk-configurator-privacy{
+  color:#607b8d!important;
+}
+.mk-configurator-page .mk-configurator-heading h1,
+.mk-configurator-page .mk-configurator-card h2,
+.mk-configurator-page .mk-configurator-card h3{
+  color:#173f5b!important;
+}
+.mk-configurator-page .mk-configurator-card{
+  border-color:#d5e5ee!important;
+  background:#fff!important;
+  box-shadow:0 18px 48px rgba(18,59,89,.09)!important;
+}
+.mk-configurator-page .mk-configurator-step-meta,
+.mk-configurator-page .mk-configurator-progress>div:first-child{
+  color:#5f7b8e!important;
+}
+.mk-configurator-page .mk-configurator-progress strong{color:#176f9a!important}
+.mk-configurator-page .mk-configurator-progress-track{background:#e8f0f5!important}
+.mk-configurator-page .mk-config-option{
+  border-color:#d7e5ed!important;
+  background:#f7fafc!important;
+  color:#31566e!important;
+}
+.mk-configurator-page .mk-config-option:hover,
+.mk-configurator-page .mk-config-option.is-selected{
+  border-color:#70b6d7!important;
+  background:#eaf7fd!important;
+  color:#174f70!important;
+}
+.mk-configurator-page .mk-config-option-check{
+  border-color:#91aab9!important;
+  color:#173b53!important;
+}
+.mk-configurator-page .mk-config-option.is-selected .mk-config-option-check{
+  border-color:#168bc5!important;
+  background:#168bc5!important;
+  color:#fff!important;
+}
+.mk-configurator-page .mk-configurator-note>span{color:#31566e!important}
+.mk-configurator-page .mk-configurator-note small,
+.mk-configurator-page .mk-configurator-saved{color:#607b8d!important}
+.mk-configurator-page .mk-config-text-input,
+.mk-configurator-page .mk-configurator-note textarea{
+  border-color:#c9dce8!important;
+  background:#fff!important;
+  color:#173b53!important;
+}
+.mk-configurator-page .mk-config-text-input::placeholder,
+.mk-configurator-page .mk-configurator-note textarea::placeholder{color:#8499a7!important}
+.mk-configurator-page .mk-config-button-quiet{
+  border-color:#c9dce8!important;
+  background:#f5f9fc!important;
+  color:#315b73!important;
+}
+.mk-configurator-page .mk-config-button-save{
+  border-color:#c8ddec!important;
+  background:#edf7fc!important;
+  color:#245c7a!important;
+}
+.mk-configurator-page .mk-configurator-feedback{
+  border-color:#e7d5aa!important;
+  background:#fff9ec!important;
+  color:#765b25!important;
+}
+.mk-configurator-page .mk-configurator-review-row{
+  border-color:#e3edf2!important;
+}
+.mk-configurator-page .mk-configurator-review-row>div>span,
+.mk-configurator-page .mk-configurator-review-row button{color:#347da2!important}
+.mk-configurator-page .mk-configurator-review-row>p,
+.mk-configurator-page .mk-configurator-review-row blockquote,
+.mk-configurator-page .mk-configurator-review-footer>p{color:#526f82!important}
+.mk-configurator-page .mk-configurator-review-row blockquote{
+  border-left-color:#70b6d7!important;
+  background:#f5f9fc!important;
+}
+.mk-configurator-page .mk-configurator-review-footer{border-color:#e3edf2!important}
+@media(max-width:700px){
+  .mk-stage-shell{width:calc(100% - 32px)!important}
+  .mk-stage-heading{text-align:left!important}
+  .mk-stage-heading>p{margin-left:0!important}
+  .mk-stage-steps{justify-content:flex-start!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .mk-stage-page *,
+  .mk-configurator-page *{scroll-behavior:auto!important;transition:none!important}
+}
