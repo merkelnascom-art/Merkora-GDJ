@@ -24,11 +24,13 @@ export function WalletTopUpForm() {
   const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number; status: string } | null>(null);
   const [requests, setRequests] = useState<Array<{ id: string; payment_method: string; amount_xof: number; amount_gdj: number; status: string; review_note: string | null; created_at: string }>>([]);
   const [historyError, setHistoryError] = useState("");
+  const [copiedPaymentMethod, setCopiedPaymentMethod] = useState<"celtiis" | "mtn" | null>(null);
 
   const amountXof = Number(amount);
   const validAmount = Number.isSafeInteger(amountXof) && amountXof >= 250 && Number.isSafeInteger(amountXof * 4);
   const amountGdj = validAmount ? amountXof * 4 : 0;
   const phone = paymentMethod === "celtiis" ? "0192023534" : "0197731270";
+  const phoneDisplay = paymentMethod === "celtiis" ? "+229 01 92 02 35 34" : "+229 01 97 73 12 70";
 
 
   async function refreshRequests() {
@@ -129,10 +131,18 @@ export function WalletTopUpForm() {
         </button>
       </div>
 
+      <div style={{ padding: 15, border: "1px solid #c9dfe9", borderRadius: 13, background: "#edf7fb", color: "#173b53", marginBottom: 18 }}>
+        <span style={{ display: "block", color: "#4c7288", fontSize: 10, fontWeight: 850, letterSpacing: 1 }}>NUMÉRO DE PAIEMENT MERKORA GDJ</span>
+        <strong style={{ display: "block", marginTop: 7, fontSize: 20, letterSpacing: .4, color: "#123b59" }}>{phoneDisplay}</strong>
+        <span style={{ display: "block", marginTop: 4, color: "#526f80", fontSize: 11 }}>Opérateur : {paymentMethod === "celtiis" ? "Celtiis Money" : "MTN Mobile Money"} · Bénéficiaire : MerKora GDJ</span>
+        <button type="button" onClick={() => void navigator.clipboard.writeText(phone).then(() => setCopiedPaymentMethod(paymentMethod)).catch(() => setError("La copie du numéro n'est pas disponible sur cet appareil."))} style={{ marginTop: 10, border: 0, borderRadius: 8, padding: "9px 12px", background: "#174c65", color: "#fff", fontSize: 11, fontWeight: 850 }}>{copiedPaymentMethod === paymentMethod ? "Numéro copié" : "Copier le numéro de paiement"}</button>
+        <p style={{ margin: "10px 0 0", color: "#526f80", fontSize: 11, lineHeight: 1.6 }}>Attention : ceci est le numéro de réception de MerKora GDJ. Il est différent de ton numéro de portefeuille GDJ et de la référence de ta demande.</p>
+      </div>
+
       <div style={{ padding: 14, borderRadius: 12, background: "#f5f7f9", marginBottom: 18, fontSize: 12, lineHeight: 1.7 }}>
         <strong>Étapes à suivre</strong>
         <ol style={{ margin: "7px 0 0", paddingLeft: 20 }}>
-          <li>Choisis {paymentMethod === "celtiis" ? "Celtiis" : "MTN"} et envoie le montant exact au <strong>{phone}</strong>.</li>
+          <li>Choisis {paymentMethod === "celtiis" ? "Celtiis" : "MTN"} et envoie le montant exact au <strong>{phoneDisplay}</strong>.</li>
           <li>Conserve la référence de transaction ou fais une capture du reçu.</li>
           <li>Remplis le formulaire ci-dessous et envoie ta demande.</li>
           <li>Après vérification, l'administrateur valide le paiement et tes GDJ sont crédités.</li>
