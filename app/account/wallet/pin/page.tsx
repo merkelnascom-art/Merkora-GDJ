@@ -64,13 +64,13 @@ export default function WalletPinSettingsPage() {
 
         <form onSubmit={submit} style={{ background: "#fff", border: "1px solid #e1e7ef", borderRadius: 18, padding: 24, display: "grid", gap: 16 }}>
           {configured && <label style={{ display: "grid", gap: 7, fontWeight: 700, fontSize: 13 }}>Code actuel
-            <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={currentPin} onChange={e => setCurrentPin(e.target.value.replace(/\\D/g, "").slice(0, 6))} style={fieldStyle} />
+            <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={currentPin} onChange={e => setCurrentPin(e.target.value.replace(/\D/g, "").slice(0, 6))} style={fieldStyle} />
           </label>}
           <label style={{ display: "grid", gap: 7, fontWeight: 700, fontSize: 13 }}>{configured ? "Nouveau code" : "Créer un code"}
-            <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={newPin} onChange={e => setNewPin(e.target.value.replace(/\\D/g, "").slice(0, 6))} style={fieldStyle} />
+            <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={newPin} onChange={e => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))} style={fieldStyle} />
           </label>
           <label style={{ display: "grid", gap: 7, fontWeight: 700, fontSize: 13 }}>Confirmer le nouveau code
-            <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={confirmPin} onChange={e => setConfirmPin(e.target.value.replace(/\\D/g, "").slice(0, 6))} style={fieldStyle} />
+            <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={confirmPin} onChange={e => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))} style={fieldStyle} />
           </label>
           {error && <p role="alert" style={{ color: "#a12d2d", margin: 0 }}>{error}</p>}
           {notice && <p role="status" style={{ color: "#176b58", margin: 0 }}>{notice}</p>}
