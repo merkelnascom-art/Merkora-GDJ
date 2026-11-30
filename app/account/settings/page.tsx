@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 import { NotificationPreferencesPanel } from "./notification-preferences";
+import { PrivacyControls } from "./privacy-controls";
+import { FinancialLimitsPanel } from "./financial-limits";
+import { SecurityControls } from "./security-controls";
 import { getAuthenticatedContext } from "@/lib/supabase/auth-context";
 import "./../workspace.css";
 
@@ -19,8 +22,7 @@ const settingGroups: SettingGroup[] = [
       { label: "Mot de passe de connexion", detail: "Modifier ou réinitialiser le mot de passe du compte.", href: "/auth", action: "Gérer la connexion" },
       { label: "Code confidentiel du portefeuille", detail: "Créer ou modifier le code à six chiffres qui protège les opérations financières.", href: "/account/wallet/pin", action: "Configurer le code" },
       { label: "Double authentification", detail: "Ajouter une vérification supplémentaire à la connexion.", status: "À connecter" },
-      { label: "Appareils et sessions", detail: "Consulter les appareils connectés et fermer les sessions inutilisées.", status: "À connecter" },
-      { label: "Historique de sécurité", detail: "Retrouver les connexions et événements importants du compte.", status: "À connecter" },
+      { label: "Appareils et sessions", detail: "Révoquer les autres sessions ou fermer toutes les sessions du compte.", href: "#security-controls", action: "Gérer les sessions" },
     ],
   },
   {
@@ -33,7 +35,7 @@ const settingGroups: SettingGroup[] = [
       { label: "Demandes de recharge", detail: "Suivre les demandes et leurs justificatifs.", href: "/account/wallet", action: "Gérer les recharges" },
       { label: "Factures et reçus", detail: "Retrouver les factures, reçus et états de règlement.", href: "/account/invoices", action: "Voir les factures" },
       { label: "Devis", detail: "Consulter les devis et les décisions enregistrées.", href: "/account/quotes", action: "Voir les devis" },
-      { label: "Limites et autorisations", detail: "Définir des plafonds et renforcer les validations financières.", status: "À connecter" },
+      { label: "Limites et autorisations", detail: "Définir des plafonds par opération et par jour, contrôlés côté base.", href: "#financial-limits", action: "Définir mes plafonds" },
     ],
   },
   {
@@ -52,10 +54,10 @@ const settingGroups: SettingGroup[] = [
     title: "Confidentialité et données",
     description: "Garde le contrôle sur tes informations et les accès à ton compte.",
     items: [
-      { label: "Données personnelles", detail: "Consulter les informations de profil utilisées par MerKora.", status: "À compléter" },
-      { label: "Exporter mes données", detail: "Préparer une copie de tes informations et dossiers.", status: "À connecter" },
-      { label: "Gestion des autorisations", detail: "Consulter les accès accordés aux services et intégrations.", status: "À connecter" },
-      { label: "Fermeture du compte", detail: "Faire une demande encadrée sans supprimer les historiques financiers.", status: "À connecter" },
+      { label: "Données personnelles", detail: "Consulter les informations du compte et les identités liées.", href: "#privacy-controls", action: "Consulter" },
+      { label: "Exporter mes données", detail: "Télécharger une copie JSON des dossiers et informations accessibles.", href: "/api/account/export", action: "Exporter mes données" },
+      { label: "Gestion des autorisations", detail: "Consulter les méthodes d’identité associées au compte.", href: "#privacy-controls", action: "Consulter" },
+      { label: "Fermeture du compte", detail: "Envoyer une demande examinée par l’équipe, sans suppression automatique.", href: "#privacy-controls", action: "Faire une demande" },
     ],
   },
 ];
@@ -113,6 +115,20 @@ export default async function AccountSettingsPage() {
           <NotificationPreferencesPanel />
         </section>
 
+        <section className="mk-account-setting-card" id="security-controls" style={{ marginTop: 18 }}>
+          <div className="mk-account-setting-heading"><h2>Sessions et accès</h2><p>Contrôle les sessions ouvertes sur tes autres appareils.</p></div>
+          <SecurityControls />
+        </section>
+
+        <section className="mk-account-setting-card" id="financial-limits" style={{ marginTop: 18 }}>
+          <div className="mk-account-setting-heading"><h2>Limites et autorisations financières</h2><p>Les plafonds définis ici sont appliqués au niveau de la base de données.</p></div>
+          <FinancialLimitsPanel />
+        </section>
+
+        <section className="mk-account-setting-card" id="privacy-controls" style={{ marginTop: 18 }}>
+          <div className="mk-account-setting-heading"><h2>Confidentialité et données personnelles</h2><p>Consulte tes informations, exporte tes données ou demande la fermeture encadrée du compte.</p></div>
+          <PrivacyControls />
+        </section>
         <section className="mk-account-settings-help">
           <div><strong>Besoin d'un réglage particulier ?</strong><p>Tu peux demander de l'aide à l'équipe MerKora pour les options qui nécessitent une vérification ou une intervention.</p></div>
           <Link href="/idp">Contacter l'équipe MerKora <span aria-hidden="true">→</span></Link>
