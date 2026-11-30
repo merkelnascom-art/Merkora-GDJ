@@ -237,3 +237,5 @@ function Summary({ label, value }: { label: string; value: number }) {
     <strong style={{ display: "block", fontSize: 28, marginTop: 7 }}>{value}</strong>
   </article>;
 }
+
+export { AdminIntegrationsPage as AdminIntegrationsPanel };
