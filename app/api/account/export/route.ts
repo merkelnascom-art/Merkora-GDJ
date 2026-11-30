@@ -24,7 +24,6 @@ export async function GET() {
   const quoteVersions = await rows("client_quote_versions", supabase.from("client_quote_versions").select("*").eq("client_user_id", user.id));
   const quoteDecisions = await rows("client_quote_decisions", supabase.from("client_quote_decisions").select("*").eq("client_user_id", user.id));
   const invoices = await rows("client_invoices", supabase.from("client_invoices").select("*").eq("client_user_id", user.id));
-  const invoiceIds = invoices.map((invoice) => invoice.id);
   const projectLaunches = await rows("client_project_launches", supabase.from("client_project_launches").select("*").eq("client_user_id", user.id));
   const invoicePayments = await rows("gdj_invoice_payments", supabase.from("gdj_invoice_payments").select("*").eq("client_user_id", user.id));
   const invoicePaymentIds = invoicePayments.map((payment) => payment.id);
