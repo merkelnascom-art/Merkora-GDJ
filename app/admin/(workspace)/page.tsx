@@ -15,6 +15,9 @@ const groups = [
     { label: "PCTD · Tarification", href: "/admin/pctd", icon: "₣" },
     { label: "Composer un devis", href: "/admin/pctd/quotes", icon: "▧" },
   ]},
+  { title: "OUTILS & CONNEXIONS", items: [
+    { label: "Écosystème d’intégrations", href: "/admin/integrations", icon: "⌘" },
+  ]},
   { title: "FINANCES & OPÉRATIONS", items: [
     { label: "Portefeuille GDJ", href: "/admin/wallet", icon: "◉" },
     { label: "Recharges à vérifier", href: "/admin/wallet/recharges", icon: "↗" },
@@ -31,6 +34,7 @@ const modules = [
   { title: "Fabrique & lancement", description: "Examine les prérequis, les autorisations et le mode de lancement. Aucun lancement externe n'est déclenché depuis ce tableau.", href: "/admin/factory-launch", action: "Voir les lancements", icon: "⌁", category: "PRODUCTION", color: "navy" },
   { title: "Organisations & abonnements", description: "Consulte les règles Organisation, les capacités multi-entités, les places contractuelles et les avantages GDJ.", href: "/admin/organizations", action: "Gérer les règles Organisation", icon: "▥", category: "COMPTES & ABONNEMENTS", color: "sky" },
   { title: "Suivi des abonnements", description: "Surveille les offres, paiements GDJ, périodes de grâce et dossiers nécessitant une décision administrative.", href: "/admin/subscriptions", action: "Examiner les abonnements", icon: "◷", category: "CONTRATS & FIDÉLITÉ", color: "green" },
+  { title: "Écosystème d’intégrations", description: "Référence les outils, vérifie les connexions et contrôle explicitement l’activation de l’IA de la Fabrique.", href: "/admin/integrations", action: "Gérer les intégrations", icon: "⌘", category: "OUTILS & SÉCURITÉ", color: "sky" },
 ];
 
 export default async function AdminWorkspacePage() {
