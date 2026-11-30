@@ -13,6 +13,8 @@ import {
   type WorkspacePlan,
 } from "../../src/lib/merkora-core/screen-seven";
 import type { SolutionProposal } from "../../src/lib/merkora-core/solution-proposal";
+import { ScreenSevenVisualStudio } from "../../src/components/studio/screen-seven-visual-studio";
+import type { ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven-visual";
 
 const PROPOSAL_KEY = "merkora-v2-solution-proposal";
 const PLAN_KEY = "merkora-v2-screen-seven-plan";
@@ -21,15 +23,18 @@ const LAUNCH_KEY = "merkora-v2-screen-seven-launch";
 type LaunchState = "preview" | "validated" | "requested";
 
 const styles: Record<string, React.CSSProperties> = {
-  panel: { background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 18, padding: 20 },
-  muted: { color: "rgba(255,255,255,.68)", lineHeight: 1.6 },
-  button: { border: "1px solid rgba(255,255,255,.2)", borderRadius: 12, padding: "10px 14px", color: "inherit", background: "rgba(255,255,255,.07)", cursor: "pointer" },
-  field: { display: "grid", gap: 7, color: "rgba(255,255,255,.8)", fontSize: 13 },
-  input: { width: "100%", border: "1px solid rgba(255,255,255,.2)", borderRadius: 10, background: "rgba(0,0,0,.22)", color: "inherit", padding: "11px 12px" },
+  panel: { background: "#ffffff", border: "1px solid #dce4ee", borderRadius: 18, padding: 20, color: "#1f2937" },
+  muted: { color: "#536176", lineHeight: 1.6 },
+  button: { border: "1px solid #cbd5e1", borderRadius: 12, padding: "10px 14px", color: "#243247", background: "#f8fafc", cursor: "pointer" },
+  field: { display: "grid", gap: 7, color: "#26364b", fontSize: 13 },
+  input: { width: "100%", border: "1px solid #cbd5e1", borderRadius: 10, background: "#ffffff", color: "#172033", padding: "11px 12px" },
 };
 
 export default function WorkspaceDesignPage() {
   const [plan, setPlan] = useState<WorkspacePlan | null>(null);
+  const [proposal, setProposal] = useState<SolutionProposal | null>(null);
+  const [visualPalette, setVisualPalette] = useState<ScreenSevenPalette>("blue");
+  const [previewDevice, setPreviewDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [launchState, setLaunchState] = useState<LaunchState>("preview");
   const [loaded, setLoaded] = useState(false);
@@ -45,6 +50,7 @@ export default function WorkspaceDesignPage() {
       const raw = window.sessionStorage.getItem(PROPOSAL_KEY);
       const stored = raw ? JSON.parse(raw) as { proposal?: SolutionProposal } : null;
       const profile = stored?.proposal?.productProfile;
+      if (stored?.proposal) setProposal(stored.proposal);
       if (!profile) {
         setProblem("La proposition de l'écran 06 est introuvable. Termine d'abord la composition du produit.");
         setLoaded(true);
@@ -57,6 +63,10 @@ export default function WorkspaceDesignPage() {
         : buildWorkspacePlan(profile);
       setPlan(initialPlan);
       setSelectedRoleId(initialPlan.roles.find((role) => role.enabled)?.id ?? "");
+      const savedPalette = window.sessionStorage.getItem("merkora-v2-screen-seven-palette") as ScreenSevenPalette | null;
+      if (savedPalette && ["blue", "violet", "emerald", "amber", "rose", "teal", "slate"].includes(savedPalette)) setVisualPalette(savedPalette);
+      const savedDevice = window.sessionStorage.getItem("merkora-v2-screen-seven-device");
+      if (savedDevice === "tablet" || savedDevice === "mobile" || savedDevice === "desktop") setPreviewDevice(savedDevice);
       const savedLaunch = window.sessionStorage.getItem(LAUNCH_KEY) as LaunchState | null;
       if (savedLaunch === "validated" || savedLaunch === "requested") setLaunchState(savedLaunch);
     } catch {
@@ -150,11 +160,11 @@ export default function WorkspaceDesignPage() {
             <span className="done">01 · Entrée</span><span className="done">02 · Conversation</span>
             <span className="done">03 · Compréhension</span><span className="done">04 · Diagnostic</span>
             <span className="done">05 · Définition</span><span className="done">06 · Solution</span>
-            <span className="active">07 · Espaces et simulation</span>
+            <span className="active">07 · Maquette et simulation</span>
           </div>
-          <span className="mk-eyebrow"><span /> ÉTAPE 07 · ORGANISATION ET EXPÉRIENCE DU PRODUIT</span>
-          <h1>Organisons les espaces<br /><em>de ton futur produit.</em></h1>
-          <p>MerKora propose une organisation de départ. Tu peux la modifier, ajouter des profils et tester comment les actions circulent entre les personnes. Rien n'est figé sans ta validation.</p>
+          <span className="mk-eyebrow"><span /> ÉTAPE 07 · STUDIO VISUEL ET SIMULATION DU PRODUIT</span>
+          <h1>Découvrons et testons<br /><em>ton futur produit.</em></h1>
+          <p>MerKora transforme les choix et fonctions de ton dossier en une maquette visuelle personnalisée. Tu peux explorer les pages, changer les couleurs, passer de l'ordinateur au téléphone, modifier les espaces et tester les interactions. Rien n'est figé sans ta validation.</p>
         </div>
 
         {!loaded && <section className="mk-stage-empty"><p>Préparation des espaces du produit…</p></section>}
@@ -177,12 +187,29 @@ export default function WorkspaceDesignPage() {
               <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 18 }}>
                 {plan.roles.map((role) => (
                   <button key={role.id} type="button" aria-pressed={selectedRoleId === role.id} onClick={() => setSelectedRoleId(role.id)}
-                    style={{ ...styles.button, opacity: role.enabled ? 1 : .48, borderColor: selectedRoleId === role.id ? "#a6d5ff" : "rgba(255,255,255,.2)", background: selectedRoleId === role.id ? "rgba(92,160,220,.2)" : "rgba(255,255,255,.07)" }}>
+                    style={{ ...styles.button, opacity: role.enabled ? 1 : .48, borderColor: selectedRoleId === role.id ? "#3278ce" : "#cbd5e1", background: selectedRoleId === role.id ? "#edf4ff" : "#f8fafc" }}>
                     <strong>{role.label}</strong><small style={{ display: "block", marginTop: 4, opacity: .72 }}>{role.access === "public" ? "Public" : role.scope === "owner" ? "Propriétaire" : role.scope === "operational" ? "Équipe" : "Utilisateur"}</small>
                   </button>
                 ))}
               </div>
             </section>
+
+            {proposal && <ScreenSevenVisualStudio
+              proposal={proposal}
+              plan={plan}
+              selectedRoleId={selectedRoleId}
+              onSelectRole={setSelectedRoleId}
+              palette={visualPalette}
+              onPaletteChange={(next) => {
+                setVisualPalette(next);
+                try { window.sessionStorage.setItem("merkora-v2-screen-seven-palette", next); } catch { setNotice("La couleur est appliquée à cet aperçu, mais n'a pas pu être conservée dans cette session."); }
+              }}
+              device={previewDevice}
+              onDeviceChange={(next) => {
+                setPreviewDevice(next);
+                try { window.sessionStorage.setItem("merkora-v2-screen-seven-device", next); } catch { setNotice("L'appareil est appliqué à cet aperçu, mais n'a pas pu être conservé dans cette session."); }
+              }}
+            />}
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,340px),1fr))", gap: 20 }}>
               <section style={styles.panel}>
@@ -229,7 +256,7 @@ export default function WorkspaceDesignPage() {
                         </div>
                       </div>
                     </div>
-                    <div style={{ marginTop: 16, borderTop: "1px solid rgba(255,255,255,.12)", paddingTop: 12 }}>
+                    <div style={{ marginTop: 16, borderTop: "1px solid #e3e8f0", paddingTop: 12 }}>
                       <strong>Événements visibles dans cet espace</strong>
                       {selectedEvents.length === 0 ? <p style={styles.muted}>Aucun événement simulé pour ce profil.</p> : selectedEvents.map((event) => <p key={event.id} style={{ ...styles.muted, marginBottom: 6 }}>• {event.title}</p>)}
                     </div>
@@ -291,7 +318,7 @@ export default function WorkspaceDesignPage() {
                 <div><strong>2. Validation du client</strong><p style={styles.muted}>Tu testes les profils et confirmes que le résultat te convient.</p><span className="mk-solution-count">{launchState === "preview" ? "En attente" : "Validée"}</span></div>
                 <div><strong>3. Contrôle et activation</strong><p style={styles.muted}>MerKora vérifie les conditions puis active la version officielle après confirmation.</p><span className="mk-solution-count">{launchState === "requested" ? "Demande transmise" : "Pas encore demandé"}</span></div>
               </div>
-              {launchState === "preview" && <button type="button" className="mk-continue-button" onClick={() => changeLaunchState("validated")}>Je valide l'organisation et la prévisualisation <span>→</span></button>}
+              {launchState === "preview" && <button type="button" className="mk-continue-button" onClick={() => changeLaunchState("validated")}>Je valide la maquette et les espaces <span>→</span></button>}
               {launchState === "validated" && <div><p style={styles.muted}>Ta validation est enregistrée dans cette session. La demande de lancement ne publie rien automatiquement.</p><button type="button" className="mk-continue-button" onClick={() => changeLaunchState("requested")}>Confirmer ma demande de mise en service <span>→</span></button></div>}
               {launchState === "requested" && <div role="status" style={{ border: "1px solid rgba(120,210,160,.35)", borderRadius: 12, padding: 14 }}><strong>Demande de mise en service préparée</strong><p style={styles.muted}>Cette confirmation est une simulation de parcours. L'activation réelle nécessitera les contrôles et l'action de MerKora. Aucun déploiement n'a été effectué.</p></div>}
               <button type="button" style={{ ...styles.button, marginTop: 12, display: "block" }} onClick={() => changeLaunchState("preview")}>Revenir à l'état de prévisualisation</button>
