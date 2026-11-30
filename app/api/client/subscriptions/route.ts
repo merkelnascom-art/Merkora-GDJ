@@ -36,6 +36,10 @@ export async function POST(request: NextRequest) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Données invalides." }, { status: 400 }); }
   const values = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
   const action = String(values.action ?? "");
+  const walletPin = values.walletPin;
+  if ((action === "purchase" || action === "renew") && (typeof walletPin !== "string" || !/^[0-9]{6}$/.test(walletPin))) {
+    return NextResponse.json({ error: "Le code confidentiel du portefeuille doit contenir six chiffres." }, { status: 400 });
+  }
   let data: unknown;
   let error: { message: string } | null = null;
 
@@ -53,18 +57,22 @@ export async function POST(request: NextRequest) {
       p_plan_id: planId,
       p_billing_period: billingPeriod,
       p_operation_id: randomUUID(),
+      p_pin: walletPin,
       p_organization_name: planId === "organisation" ? organizationName : null,
     });
     data = result.data;
     error = result.error;
   } else if (action === "renew") {
-    const result = await supabase.rpc("gdj_renew_subscription", { p_operation_id: randomUUID() });
+    const result = await supabase.rpc("gdj_renew_subscription", { p_operation_id: randomUUID(), p_pin: walletPin });
     data = result.data;
     error = result.error;
   } else {
     return NextResponse.json({ error: "Action d’abonnement inconnue." }, { status: 400 });
   }
 
+  if (!error && data && typeof data === "object" && (data as Record<string, unknown>).status === "pin_invalid") {
+    return NextResponse.json({ error: "Code portefeuille incorrect ou temporairement verrouillé." }, { status: 403 });
+  }
   if (error) {
     const message = error.message ?? "Le traitement de l’abonnement a échoué.";
     const status = /solde|insuffisant|portefeuille/i.test(message) ? 402 : 409;
