@@ -135,17 +135,35 @@ function defaultAction(productTypeId: SolutionProductTypeId): string {
 }
 
 function sectionsFor(proposal: SolutionProposal): ScreenSevenVisualSection[] {
-  const sections = proposal.components
+  const sections: ScreenSevenVisualSection[] = proposal.components
     .filter((component) => component.status !== "rejected")
     .map((component) => ({
       id: component.id,
       title: component.title,
       description: component.description,
-      status: component.status === "accepted" || component.status === "modified" ? "accepted" as const : "proposed" as const,
+      status: component.status === "accepted" || component.status === "modified" ? "accepted" : "proposed",
       source: component.source === "validated_definition" || component.source === "project_evidence"
-        ? "client_definition" as const
-        : component.source === "catalog_suggestion" ? "domain_catalog" as const : "product_baseline" as const,
+        ? "client_definition"
+        : component.source === "catalog_suggestion" ? "domain_catalog" : "product_baseline",
     }));
+  const profile = proposal.productProfile;
+  if (profile) {
+    const product = getProductType(profile.productTypeId);
+    product?.baselineModules.forEach((id) => sections.push({
+      id,
+      title: getBaselineModuleLabel(id),
+      description: product.description,
+      status: "proposed",
+      source: "product_baseline",
+    }));
+    buildHybridDomainComposition(profile.domainIds).modules.forEach((module) => sections.push({
+      id: module.id,
+      title: module.label,
+      description: module.description,
+      status: "proposed",
+      source: "domain_catalog",
+    }));
+  }
   const unique = new Map<string, ScreenSevenVisualSection>();
   for (const section of sections) {
     const key = section.title.trim().toLocaleLowerCase("fr");
@@ -203,7 +221,7 @@ export function buildScreenSevenVisualModel(
     visualMood: mood,
     heroTitle: profile?.projectName.trim() || proposal.title || "Votre projet",
     heroDescription: proposal.description || proposal.objective || "Une proposition visuelle construite à partir du dossier.",
-    heroAction: defaultAction(productTypeId),
+    heroAction: family === "education" ? "Découvrir le parcours" : defaultAction(productTypeId),
     sections: composedSections,
     roles,
     assetBriefs: assets,
