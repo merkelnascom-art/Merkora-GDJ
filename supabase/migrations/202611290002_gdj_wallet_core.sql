@@ -6,7 +6,7 @@ create table if not exists public.gdj_wallet_accounts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid unique references auth.users(id) on delete set null,
   wallet_number text not null unique
-    default ('GDJ-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 16))),
+    default ('G' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 5)) || 'D' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 4)) || 'J'),
   status text not null default 'active'
     check (status in ('active', 'frozen', 'closed')),
   created_at timestamptz not null default now(),
