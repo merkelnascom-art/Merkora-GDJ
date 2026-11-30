@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 import { ClientSubscriptionCheckout } from "@/components/subscriptions/client-subscription-checkout";
 import { SUBSCRIPTION_PLANS } from "../../src/lib/subscriptions/entitlements";
 
@@ -28,6 +29,7 @@ export default function SubscriptionPlansPage() {
   return (
     <main style={{ minHeight: "100vh", background: "#0b1024", color: "#f8f5ff", padding: "30px clamp(16px,4vw,48px) 60px" }}>
       <div style={{ maxWidth: 1180, margin: "0 auto" }}>
+        <AccountWorkspaceNav active="/subscriptions" />
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
           <Link href="/" style={{ color: "inherit", textDecoration: "none", fontWeight: 800 }}>MerKora GDJ</Link>
           <Link href="/auth" style={{ color: "#e7d4a8", textDecoration: "none", fontSize: 13 }}>Se connecter / créer un compte →</Link>
