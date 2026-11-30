@@ -8,7 +8,7 @@ const options: { key: keyof NotificationPreferences; label: string; description:
   { key: "security", label: "Alertes de sécurité", description: "Nouvelles connexions et activités sensibles. Les protections critiques restent actives." },
   { key: "projects", label: "Suivi des projets", description: "Évolution des dossiers, validations et demandes de précisions." },
   { key: "subscription", label: "Abonnement et échéances", description: "Rappels d'expiration, renouvellement et changement d'offre." },
-  { key: "inApp", label: "Notifications dans MerKora", description: "Canal interne de réception. Les autres canaux ne sont affichés que lorsqu'ils sont réellement configurés." },
+  { key: "inApp", label: "Préférence du canal MerKora", description: "Enregistre ton choix pour le canal interne. La boîte de réception et la distribution des notifications seront activées séparément." },
 ];
 
 export function NotificationPreferencesPanel() {
