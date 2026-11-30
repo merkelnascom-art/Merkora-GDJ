@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getMfaProtectedServerUser } from "@/lib/supabase/mfa-protected-user";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const supabase = await getSupabaseServerClient();
-  if (!supabase) return NextResponse.json({ error: "Service de compte indisponible." }, { status: 503 });
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+  const auth = await getMfaProtectedServerUser();
+  if (!auth.ok) return NextResponse.json({ error: auth.error, code: "code" in auth ? auth.code : undefined }, { status: auth.status });
+  const { supabase, user } = auth;
 
   const [{ data: profile }, { data: closure }] = await Promise.all([
     supabase.from("user_profiles").select("display_name,role,created_at,updated_at").eq("user_id", user.id).maybeSingle(),
