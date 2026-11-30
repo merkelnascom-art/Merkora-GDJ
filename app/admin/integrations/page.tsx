@@ -63,14 +63,25 @@ export default function AdminIntegrationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedWorkspace, setSelectedWorkspace] = useState("all");
+  const [factoryAiEnabled, setFactoryAiEnabled] = useState(false);
+  const [factoryAiControlReady, setFactoryAiControlReady] = useState(false);
+  const [factoryAiReason, setFactoryAiReason] = useState("Contrôle IA non installé.");
+  const [aiChangeReason, setAiChangeReason] = useState("");
+  const [aiSaving, setAiSaving] = useState(false);
+  const [aiMessage, setAiMessage] = useState("");
 
   useEffect(() => {
     let active = true;
     void fetch("/api/admin/integrations", { cache: "no-store" })
       .then(async (response) => {
-        const payload = await response.json() as { integrations?: Integration[]; error?: string };
+        const payload = await response.json() as { integrations?: Integration[]; error?: string; factoryAiEnabled?: boolean; factoryAiControlReady?: boolean; factoryAiReason?: string };
         if (!response.ok) throw new Error(payload.error || "Accès refusé.");
-        if (active) setIntegrations(Array.isArray(payload.integrations) ? payload.integrations : []);
+        if (active) {
+          setIntegrations(Array.isArray(payload.integrations) ? payload.integrations : []);
+          setFactoryAiEnabled(payload.factoryAiEnabled === true);
+          setFactoryAiControlReady(payload.factoryAiControlReady === true);
+          setFactoryAiReason(typeof payload.factoryAiReason === "string" ? payload.factoryAiReason : "");
+        }
       })
       .catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : "Impossible de charger les intégrations.");
@@ -78,6 +89,29 @@ export default function AdminIntegrationsPage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  async function changeFactoryAiState() {
+    setAiSaving(true);
+    setAiMessage("");
+    setError("");
+    try {
+      const response = await fetch("/api/admin/integrations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !factoryAiEnabled, reason: aiChangeReason.trim() }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error ?? "Modification du contrôle IA impossible.");
+      setFactoryAiEnabled(payload.factoryAiEnabled === true);
+      setFactoryAiReason(typeof payload.factoryAiReason === "string" ? payload.factoryAiReason : aiChangeReason.trim());
+      setAiChangeReason("");
+      setAiMessage(payload.message ?? "Contrôle IA mis à jour.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Le contrôle IA n'a pas pu être modifié.");
+    } finally {
+      setAiSaving(false);
+    }
+  }
 
   const workspaceFiltered = useMemo(() => selectedWorkspace === "all"
     ? integrations
@@ -91,12 +125,41 @@ export default function AdminIntegrationsPage() {
   return (
     <main style={{ minHeight: "100vh", background: "#f6f7fb", color: "#172033", padding: "clamp(20px, 4vw, 48px)", fontFamily: "Arial, sans-serif" }}>
       <div style={{ maxWidth: 1120, margin: "0 auto" }}>
-        <Link href="/" style={{ color: "#5d55bd", textDecoration: "none", fontWeight: 700 }}>← Retour à MerKora GDJ</Link>
+        <Link href="/admin" style={{ color: "#5d55bd", textDecoration: "none", fontWeight: 700 }}>← Retour à l’administration</Link>
         <header style={{ margin: "28px 0 24px" }}>
           <p style={{ color: "#6d65c8", fontSize: 12, fontWeight: 800, letterSpacing: 2 }}>CENTRE DE CONTRÔLE · ADMINISTRATION</p>
           <h1 style={{ fontSize: "clamp(30px, 5vw, 44px)", margin: "8px 0" }}>Écosystème d’intégrations</h1>
           <p style={{ color: "#667085", maxWidth: 720, lineHeight: 1.6 }}>Les outils que MerKora pourra coordonner. Une présence dans ce catalogue ne signifie pas qu’un compte est connecté ou qu’une dépense est autorisée.</p>
         </header>
+
+        <section style={{ display: "grid", gridTemplateColumns: "minmax(0,1.4fr) minmax(260px,.6fr)", gap: 18, alignItems: "center", background: "#fff", border: "1px solid #e2e4ef", borderRadius: 18, padding: 20, marginBottom: 20 }}>
+          <div>
+            <p style={{ color: "#6d65c8", fontSize: 10, fontWeight: 850, letterSpacing: 1.5, margin: "0 0 6px" }}>COMMANDE ADMINISTRATEUR</p>
+            <h2 style={{ fontSize: 20, margin: "0 0 8px" }}>Contrôle « IA active » · Fabrique MerKora</h2>
+            <p style={{ color: "#667085", fontSize: 12, lineHeight: 1.65, margin: 0 }}>
+              {factoryAiEnabled
+                ? "L’orchestration IA est autorisée pour les dossiers qui remplissent aussi les conditions de paiement, de lancement et de budget."
+                : "L’orchestration IA reste désactivée. Aucun dossier ne peut être envoyé automatiquement à la Fabrique."}
+              {" "}Ce bouton n’engage aucune dépense et ne lance aucune tâche à lui seul.
+            </p>
+            <p style={{ color: "#7b8292", fontSize: 11, margin: "8px 0 0" }}>Dernier motif enregistré : {factoryAiReason || "Aucun motif."}</p>
+          </div>
+          <div style={{ display: "grid", gap: 9 }}>
+            <strong style={{ color: factoryAiEnabled ? "#176b3a" : "#8a5a00", fontSize: 13 }}>
+              IA {factoryAiEnabled ? "ACTIVE" : "DÉSACTIVÉE"}
+            </strong>
+            <textarea value={aiChangeReason} onChange={(event) => setAiChangeReason(event.target.value)} rows={2} maxLength={500}
+              placeholder="Motif obligatoire (8 à 500 caractères)"
+              style={{ width: "100%", boxSizing: "border-box", border: "1px solid #dfe2eb", borderRadius: 9, padding: 10, font: "inherit", fontSize: 11, resize: "vertical" }} />
+            <button type="button" onClick={changeFactoryAiState}
+              disabled={!factoryAiControlReady || aiSaving || aiChangeReason.trim().length < 8}
+              style={{ border: 0, borderRadius: 9, padding: 11, background: !factoryAiControlReady || aiSaving || aiChangeReason.trim().length < 8 ? "#eceef3" : factoryAiEnabled ? "#9b3c36" : "#176b58", color: !factoryAiControlReady || aiSaving || aiChangeReason.trim().length < 8 ? "#737b8a" : "#fff", fontWeight: 800, cursor: !factoryAiControlReady || aiSaving || aiChangeReason.trim().length < 8 ? "not-allowed" : "pointer" }}>
+              {aiSaving ? "Enregistrement…" : factoryAiEnabled ? "Désactiver l’IA" : "Activer l’IA"}
+            </button>
+            {!factoryAiControlReady && <small style={{ color: "#8a5a00", lineHeight: 1.5 }}>Le contrôle sécurisé attend l’application de la migration runtime sur l’environnement de test. L’IA reste bloquée par défaut.</small>}
+            {aiMessage && <p role="status" style={{ margin: 0, color: "#176b58", fontSize: 11 }}>{aiMessage}</p>}
+          </div>
+        </section>
 
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 28 }}>
           <Summary label="Outils référencés" value={integrations.length} />
