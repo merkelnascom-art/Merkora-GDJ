@@ -63,8 +63,8 @@ export function ScreenSevenVisualStudio({
       setAssetNotice("Format non accepté. Choisis une image PNG, JPG ou WebP.");
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      setAssetNotice("Cette image dépasse 2 Mo. Choisis une version plus légère.");
+    if (file.size > 1 * 1024 * 1024) {
+      setAssetNotice("Cette image dépasse 1 Mo. Choisis une version plus légère.");
       return;
     }
     const reader = new FileReader();
