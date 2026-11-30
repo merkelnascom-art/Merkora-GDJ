@@ -24,12 +24,16 @@ export async function POST(request: NextRequest) {
   const walletNumber = value.recipientWalletNumber;
   const amountGdj = value.amountGdj;
   const idempotencyKey = value.idempotencyKey;
+  const walletPin = value.walletPin;
 
   if (typeof walletNumber !== "string" || walletNumber.trim().length < 8 || walletNumber.trim().length > 64) {
     return NextResponse.json({ error: "Le numéro du destinataire est invalide." }, { status: 400 });
   }
   if (typeof amountGdj !== "number" || !Number.isSafeInteger(amountGdj) || amountGdj < 10) {
     return NextResponse.json({ error: "Le montant doit être un nombre entier d'au moins 10 GDJ." }, { status: 400 });
+  }
+  if (typeof walletPin !== "string" || !/^[0-9]{6}$/.test(walletPin)) {
+    return NextResponse.json({ error: "Le code confidentiel du portefeuille doit contenir six chiffres." }, { status: 400 });
   }
   if (typeof idempotencyKey !== "string" || idempotencyKey.trim().length < 8 || idempotencyKey.trim().length > 160) {
     return NextResponse.json({ error: "Une clé idempotente valide est obligatoire." }, { status: 400 });
@@ -39,7 +43,11 @@ export async function POST(request: NextRequest) {
     p_recipient_wallet_number: walletNumber.trim(),
     p_amount_gdj: amountGdj,
     p_idempotency_key: idempotencyKey.trim(),
+    p_pin: walletPin,
   });
+  if (!error && data && typeof data === "object" && (data as Record<string, unknown>).status === "pin_invalid") {
+    return NextResponse.json({ error: "Code portefeuille incorrect ou temporairement verrouillé." }, { status: 403 });
+  }
   if (error) {
     if (unavailableSchema(error.code)) {
       return NextResponse.json({ error: "Les transferts GDJ ne sont pas encore activés sur cet environnement." }, { status: 503 });
