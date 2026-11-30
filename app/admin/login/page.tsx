@@ -1,12 +1,13 @@
 "use client";
 import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
-import { requestAdminOtp, verifyAdminOtp } from "@/lib/supabase/admin-auth-actions";
+import { requestAdminOtp, verifyAdminOtp, verifyAdminMfa } from "@/lib/supabase/admin-auth-actions";
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [step, setStep] = useState<"email" | "code" | "mfa">("email");
+  const [mfaCode, setMfaCode] = useState("");
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
 
@@ -29,6 +30,19 @@ export default function AdminLoginPage() {
     setMessage("");
     startTransition(async () => {
       const result = await verifyAdminOtp(email, code);
+      if (result.ok && result.requiresMfa) {
+        setStep("mfa");
+        setMessage(result.message ?? "Saisis le code de ton application d'authentification.");
+      } else if (result.ok) window.location.assign("/admin");
+      else setMessage(result.error);
+    });
+  }
+
+  function submitMfa(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage("");
+    startTransition(async () => {
+      const result = await verifyAdminMfa(mfaCode);
       if (result.ok) window.location.assign("/admin");
       else setMessage(result.error);
     });
@@ -69,7 +83,7 @@ export default function AdminLoginPage() {
               {isPending ? "Envoi du code…" : "Recevoir mon code"} <span>→</span>
             </button>
           </form>
-        ) : (
+        ) : step === "code" ? (
           <form onSubmit={submitCode} style={{ display: "grid", gap: 16, marginTop: 26 }}>
             <label style={{ display: "grid", gap: 8 }}>
               Code de vérification
@@ -98,6 +112,23 @@ export default function AdminLoginPage() {
               setMessage(result.ok ? (result.message ?? "Nouveau code envoyé.") : result.error);
             })}>
               Renvoyer un code
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={submitMfa} style={{ display: "grid", gap: 16, marginTop: 26 }}>
+            <label style={{ display: "grid", gap: 8 }}>
+              Code de l'application d'authentification
+              <input required autoFocus inputMode="numeric" autoComplete="one-time-code" type="text"
+                maxLength={6} pattern="[0-9]{6}" value={mfaCode}
+                onChange={event => setMfaCode(event.target.value.replace(/\\D/g, "").slice(0, 6))}
+                placeholder="000000" style={{ letterSpacing: ".35em", fontSize: "1.4rem", textAlign: "center" }} />
+            </label>
+            <button className="mk-continue-button" type="submit" disabled={isPending || mfaCode.length !== 6}>
+              {isPending ? "Vérification…" : "Valider le second facteur"} <span>→</span>
+            </button>
+            <button type="button" className="mk-secondary-button" disabled={isPending}
+              onClick={() => { setStep("email"); setMfaCode(""); setCode(""); setMessage(""); }}>
+              Recommencer la connexion
             </button>
           </form>
         )}
