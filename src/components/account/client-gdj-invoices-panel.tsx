@@ -152,6 +152,7 @@ export function ClientGdjInvoicesPanel() {
         {data && <div style={{ color: "#aaa5ba", fontSize: 12, marginTop: 4 }}>Équivalent : {formatXof(data.wallet.equivalentXof)}</div>}
         <Link href="/account/wallet" style={{ display: "inline-block", marginTop: 12, color: "#e4c78f", fontSize: 12, fontWeight: 800 }}>Alimenter mon portefeuille →</Link>
         <label style={{ display: "grid", gap: 6, marginTop: 14, maxWidth: 320, color: "#e5e1ef", fontSize: 11, fontWeight: 800 }}>Code portefeuille (6 chiffres)<input type="password" inputMode="numeric" maxLength={6} value={walletPin} onChange={event => setWalletPin(event.target.value.replace(/\D/g, "").slice(0, 6))} /></label>
+        <Link href="/account/wallet/pin" style={{ display: "inline-block", marginTop: 7, color: "#e4c78f", fontSize: 10, fontWeight: 800 }}>Configurer ou modifier le code portefeuille</Link>
       </div>
 
       {error && <p role="alert" style={{ padding: 12, borderRadius: 10, background: "rgba(180,50,50,.14)", color: "#ffb8b0", fontSize: 12 }}>{error}</p>}
