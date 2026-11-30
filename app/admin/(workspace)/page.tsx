@@ -8,10 +8,15 @@ const groups = [
   { title: "PILOTAGE & CLIENTS", items: [
     { label: "Tableau de bord", href: "/admin", icon: "⌂", active: true },
     { label: "Demandes clients", href: "/admin/requests", icon: "▤", note: "IDP" },
+    { label: "Organisations", href: "/admin/organizations", icon: "▥" },
+    { label: "Abonnements", href: "/admin/subscriptions", icon: "◷" },
   ]},
   { title: "CONCEPTION & TARIFICATION", items: [
     { label: "PCTD · Tarification", href: "/admin/pctd", icon: "₣" },
     { label: "Composer un devis", href: "/admin/pctd/quotes", icon: "▧" },
+  ]},
+  { title: "OUTILS & CONNEXIONS", items: [
+    { label: "Écosystème d’intégrations", href: "/admin/integrations", icon: "⌘" },
   ]},
   { title: "FINANCES & OPÉRATIONS", items: [
     { label: "Portefeuille GDJ", href: "/admin/wallet", icon: "◉" },
@@ -27,24 +32,31 @@ const modules = [
   { title: "Portefeuille GDJ", description: "Consulte les opérations et les crédits. Les validations de recharge restent soumises à un contrôle humain.", href: "/admin/wallet", action: "Gérer les portefeuilles", icon: "◉", category: "FINANCES", color: "green" },
   { title: "Recharges GDJ", description: "Vérifie les références et justificatifs avant toute attribution de crédits au portefeuille d'un client.", href: "/admin/wallet/recharges", action: "Examiner les recharges", icon: "↗", category: "CONTRÔLE FINANCIER", color: "sky" },
   { title: "Fabrique & lancement", description: "Examine les prérequis, les autorisations et le mode de lancement. Aucun lancement externe n'est déclenché depuis ce tableau.", href: "/admin/factory-launch", action: "Voir les lancements", icon: "⌁", category: "PRODUCTION", color: "navy" },
+  { title: "Organisations & abonnements", description: "Consulte les règles Organisation, les capacités multi-entités, les places contractuelles et les avantages GDJ.", href: "/admin/organizations", action: "Gérer les règles Organisation", icon: "▥", category: "COMPTES & ABONNEMENTS", color: "sky" },
+  { title: "Suivi des abonnements", description: "Surveille les offres, paiements GDJ, périodes de grâce et dossiers nécessitant une décision administrative.", href: "/admin/subscriptions", action: "Examiner les abonnements", icon: "◷", category: "CONTRATS & FIDÉLITÉ", color: "green" },
+  { title: "Écosystème d’intégrations", description: "Référence les outils, vérifie les connexions et contrôle explicitement l’activation de l’IA de la Fabrique.", href: "/admin/integrations", action: "Gérer les intégrations", icon: "⌘", category: "OUTILS & SÉCURITÉ", color: "sky" },
 ];
 
 export default async function AdminWorkspacePage() {
   const admin = await requireMerkoraAdmin();
   const supabase = await getSupabaseServerClient();
-  const [requestsCount, idpCount, invoicesCount, pendingTopUps, launchesCount] = supabase ? await Promise.all([
+  const [requestsCount, idpCount, invoicesCount, pendingTopUps, launchesCount, subscriptionsCount, reviewCount] = supabase ? await Promise.all([
     supabase.from("client_requests").select("id", { count: "exact", head: true }),
     supabase.from("idp_requests").select("id", { count: "exact", head: true }),
     supabase.from("client_invoices").select("id", { count: "exact", head: true }),
     supabase.from("gdj_wallet_topup_requests").select("id", { count: "exact", head: true }).eq("status", "pending_review"),
     supabase.from("client_project_launches").select("id", { count: "exact", head: true }),
-  ]) : [null, null, null, null, null];
+    supabase.from("client_subscriptions").select("id", { count: "exact", head: true }),
+    supabase.from("client_subscriptions").select("id", { count: "exact", head: true }).eq("status", "pending_admin_review"),
+  ]) : [null, null, null, null, null, null, null];
   const stats = [
     { label: "Demandes projets", value: requestsCount?.error ? "—" : String(requestsCount?.count ?? 0), note: "Dossiers reçus" },
     { label: "Demandes IDP", value: idpCount?.error ? "—" : String(idpCount?.count ?? 0), note: "Accompagnements" },
     { label: "Factures émises", value: invoicesCount?.error ? "—" : String(invoicesCount?.count ?? 0), note: "Registre commercial" },
     { label: "Recharges à vérifier", value: pendingTopUps?.error ? "—" : String(pendingTopUps?.count ?? 0), note: "Contrôle manuel requis" },
     { label: "Projets lancés", value: launchesCount?.error ? "—" : String(launchesCount?.count ?? 0), note: "Historique des lancements" },
+    { label: "Abonnements", value: subscriptionsCount?.error ? "—" : String(subscriptionsCount?.count ?? 0), note: "Comptes et organisations" },
+    { label: "Abonnements à examiner", value: reviewCount?.error ? "—" : String(reviewCount?.count ?? 0), note: "Décision administrative" },
   ];
 
   return (
@@ -80,7 +92,7 @@ export default async function AdminWorkspacePage() {
 
           <section className="mk-admin-overview">
             <div><span className="mk-admin-eyebrow">VUE D'ENSEMBLE</span><h2>Les pôles de ton administration</h2><p>Accède directement aux modules actuellement raccordés à l'environnement de test.</p></div>
-            <span className="mk-admin-scope">6 modules présentés</span>
+            <span className="mk-admin-scope">7 modules présentés</span>
           </section>
 
           <section className="mk-admin-module-grid">

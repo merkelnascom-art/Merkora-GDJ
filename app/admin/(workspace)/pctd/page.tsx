@@ -17,6 +17,7 @@ const labelStyle = { display: "grid", gap: 6, color: "#526b74", fontSize: 11, fo
 const cardStyle = { background: "#fff", border: "1px solid #e0e8ea", borderRadius: 14, padding: 18 };
 
 function money(value: number) { return new Intl.NumberFormat("fr-FR").format(value) + " FCFA"; }
+function gdj(value: number) { return new Intl.NumberFormat("fr-FR").format(value * 4) + " GDJ"; }
 function date(value: string) { return new Date(value).toLocaleDateString("fr-FR"); }
 
 function TariffForm({ rule, create = false }: { rule?: TariffRow; create?: boolean }) {
@@ -93,7 +94,21 @@ export default async function PctdAdminPage({ searchParams }: { searchParams: Pr
       <section style={{ ...cardStyle, marginBottom: 18 }}>
         <h2 style={{ margin: "0 0 14px", fontSize: 17 }}>Référentiel tarifaire</h2>
         {rules.length === 0 ? <p style={{ color: "#74878e", fontSize: 12 }}>Aucun tarif enregistré. Créez le premier tarif après validation de votre grille commerciale.</p> :
-          <div style={{ display: "grid", gap: 12 }}>{rules.map((rule) => <details key={rule.id} style={{ border: "1px solid #e3eaec", borderRadius: 11, padding: 13 }}><summary style={{ cursor: "pointer", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, listStyle: "none" }}><strong style={{ flex: "1 1 220px", color: "#173c49", fontSize: 13 }}>{rule.label}</strong><span style={{ color: "#70838a", fontSize: 10 }}>{rule.rule_key} · v{rule.version}</span><span style={{ color: rule.status === "active" ? "#18734f" : rule.status === "draft" ? "#8b6a21" : "#7b8589", background: rule.status === "active" ? "#e6f4ed" : "#f0f2f3", borderRadius: 30, padding: "5px 8px", fontSize: 9, fontWeight: 800 }}>{rule.status.toUpperCase()}</span><strong style={{ color: "#176b58", fontSize: 12 }}>{rule.billing_mode === "included" ? "Inclus" : rule.billing_mode === "manual_review" ? "Sur étude" : money(rule.unit_price_xof) + " / " + rule.unit_label}</strong></summary><div style={{ marginTop: 14 }}><TariffForm rule={rule} />{rule.status !== "archived" && <form action={archiveTariff} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, alignItems: "end", marginTop: 12 }}><input type="hidden" name="id" value={rule.id} /><label style={labelStyle}>Motif obligatoire d’archivage<input required name="change_reason" maxLength={500} placeholder="Pourquoi ce tarif est-il archivé ?" style={inputStyle} /></label><button type="submit" style={{ border: "1px solid #e7c9c3", background: "#fff", color: "#a34c3d", borderRadius: 8, padding: "10px 12px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}>Archiver ce tarif</button></form>}</div></details>)}</div>}
+          <div style={{ display: "grid", gap: 12 }}>{rules.map((rule) => <details key={rule.id} style={{ border: "1px solid #e3eaec", borderRadius: 11, padding: 13 }}><summary style={{ cursor: "pointer", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, listStyle: "none" }}><strong style={{ flex: "1 1 220px", color: "#173c49", fontSize: 13 }}>{rule.label}</strong><span style={{ color: "#70838a", fontSize: 10 }}>{rule.rule_key} · v{rule.version}</span><span style={{ color: rule.status === "active" ? "#18734f" : rule.status === "draft" ? "#8b6a21" : "#7b8589", background: rule.status === "active" ? "#e6f4ed" : "#f0f2f3", borderRadius: 30, padding: "5px 8px", fontSize: 9, fontWeight: 800 }}>{rule.status.toUpperCase()}</span><strong style={{ color: "#176b58", fontSize: 12 }}>{rule.billing_mode === "included" ? "Inclus" : rule.billing_mode === "manual_review" ? "Sur étude" : money(rule.unit_price_xof) + " / " + rule.unit_label + " · " + gdj(rule.unit_price_xof)}</strong></summary><div style={{ marginTop: 14 }}>
+              {rule.billing_mode !== "included" && rule.billing_mode !== "manual_review" && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: 8, marginBottom: 14 }}>
+                {(["simple", "standard", "complex", "very_complex"] as const).map((level) => {
+                  const multiplier = rule.complexity_multipliers?.[level];
+                  if (multiplier === undefined) return null;
+                  const amount = Math.round(Number(rule.unit_price_xof) * multiplier);
+                  const label = level === "simple" ? "Bas / simple" : level === "standard" ? "Moyen / standard" : level === "complex" ? "Élevé / complexe" : "Très élevé";
+                  return <div key={level} style={{ padding: 10, borderRadius: 9, background: "#f3f8fa", border: "1px solid #e2ecef" }}>
+                    <small style={{ display: "block", color: "#70838a", fontSize: 9 }}>{label}</small>
+                    <strong style={{ display: "block", marginTop: 4, color: "#173c49", fontSize: 11 }}>{money(amount)}</strong>
+                    <span style={{ display: "block", marginTop: 3, color: "#176b58", fontSize: 10, fontWeight: 800 }}>{gdj(amount)}</span>
+                  </div>;
+                })}
+              </div>}
+              <TariffForm rule={rule} />{rule.status !== "archived" && <form action={archiveTariff} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 8, alignItems: "end", marginTop: 12 }}><input type="hidden" name="id" value={rule.id} /><label style={labelStyle}>Motif obligatoire d’archivage<input required name="change_reason" maxLength={500} placeholder="Pourquoi ce tarif est-il archivé ?" style={inputStyle} /></label><button type="submit" style={{ border: "1px solid #e7c9c3", background: "#fff", color: "#a34c3d", borderRadius: 8, padding: "10px 12px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}>Archiver ce tarif</button></form>}</div></details>)}</div>}
       </section>
 
       <section style={cardStyle}>

@@ -11,6 +11,18 @@ type RequestRow = {
   admin_status: string;
   created_at: string;
 };
+type TariffOption = {
+  id: string;
+  ruleKey: string;
+  label: string;
+  capabilityId: string;
+  domainIds: string[];
+  moduleIds?: string[];
+  billingMode: "fixed" | "variable" | "included" | "manual_review";
+  unitPriceXof: number;
+  unitLabel: string;
+  complexityMultipliers: Record<string, number>;
+};
 type QuoteLine = { itemId: string; label: string; amountXof: number; amountGdj: number; status: string; reason?: string };
 type QuoteResult = {
   status?: string;
@@ -33,10 +45,12 @@ const emptyScope: unknown[] = [];
 
 const money = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
 
-export function PctdQuoteComposer({ requests }: { requests: RequestRow[] }) {
+export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[]; tariffs: TariffOption[] }) {
   const [journeys, setJourneys] = useState<Record<string, string>>({});
   const [modes, setModes] = useState<Record<string, string>>({});
   const [scopes, setScopes] = useState<Record<string, string>>({});
+  const [selectedTariffs, setSelectedTariffs] = useState<Record<string, string>>({});
+  const [complexities, setComplexities] = useState<Record<string, string>>({});
   const [results, setResults] = useState<Record<string, QuoteResult>>({});
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -46,6 +60,45 @@ export function PctdQuoteComposer({ requests }: { requests: RequestRow[] }) {
     const payload = request.payload ?? {};
     const scope = Array.isArray(payload.pctdScopeItems) ? payload.pctdScopeItems : emptyScope;
     return JSON.stringify(scope, null, 2);
+  }
+
+  function addTariff(request: RequestRow) {
+    const tariff = tariffs.find((entry) => entry.id === selectedTariffs[request.id]);
+    if (!tariff) {
+      setError("Sélectionne une prestation du catalogue PCTD.");
+      return;
+    }
+    try {
+      const parsed = JSON.parse(scopes[request.id] ?? initialScope(request));
+      if (!Array.isArray(parsed)) throw new Error("Le périmètre doit être une liste JSON.");
+      const mode = modes[request.id] ?? "custom_modular";
+      const role = mode === "packaged_product" ? "package"
+        : mode === "standalone_service" ? "standalone_service"
+        : mode === "external_costs" ? "external_cost" : "module";
+      if (role === "package" && parsed.some((entry) => entry?.commercialRole === "package" && entry?.billingTreatment === "billable")) {
+        throw new Error("Un produit packagé ne peut avoir qu'une seule ligne de prix global.");
+      }
+      const complexity = complexities[request.id] ?? "standard";
+      const next = {
+        id: `${tariff.ruleKey}-${parsed.length + 1}`,
+        label: tariff.label,
+        domainId: tariff.domainIds[0] ?? "general",
+        capabilityId: tariff.capabilityId,
+        billingKey: tariff.capabilityId,
+        ...(tariff.moduleIds?.[0] ? { moduleId: tariff.moduleIds[0] } : {}),
+        billingTreatment: tariff.unitPriceXof === 0 || tariff.billingMode === "included" ? "included"
+          : tariff.billingMode === "manual_review" ? "manual_review" : "billable",
+        commercialRole: role,
+        tariffRuleId: tariff.id,
+        quantity: 1,
+        complexity,
+      };
+      setScopes((current) => ({ ...current, [request.id]: JSON.stringify([...parsed, next], null, 2) }));
+      setError("");
+      setNotice(`${tariff.label} ajouté au périmètre. Le montant sera calculé côté serveur.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible d'ajouter cette prestation.");
+    }
   }
 
   async function calculate(request: RequestRow) {
@@ -131,15 +184,33 @@ export function PctdQuoteComposer({ requests }: { requests: RequestRow[] }) {
               </label>
               <label style={labelStyle}>Mode commercial
                 <select value={mode} onChange={e => setModes(v => ({ ...v, [request.id]: e.target.value }))} style={inputStyle}>
-                  <option value="custom_modular">Sur mesure modulaire</option><option value="packaged_product">Produit packagé</option><option value="standalone_service">Prestation autonome</option><option value="external_costs">Coûts externes seuls</option>
+                  <option value="custom_modular">Sur mesure modulaire</option><option value="packaged_product">Produit packagé</option><option value="standalone_service">Prestation autonome</option>
                 </select>
               </label>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0,2fr) minmax(150px,1fr) auto", gap: 10, alignItems: "end", marginTop: 14 }}>
+              <label style={labelStyle}>Ajouter une prestation du catalogue ({tariffs.length} tarifs actifs)
+                <select value={selectedTariffs[request.id] ?? ""} onChange={e => setSelectedTariffs(v => ({ ...v, [request.id]: e.target.value }))} style={inputStyle}>
+                  <option value="">Choisir une prestation…</option>
+                  {tariffs.map(tariff => <option key={tariff.id} value={tariff.id}>{tariff.label} · {money(tariff.unitPriceXof)} FCFA / {money(tariff.unitPriceXof * 4)} GDJ / {tariff.unitLabel}</option>)}
+                </select>
+              </label>
+              <label style={labelStyle}>Niveau tarifaire
+                <select value={complexities[request.id] ?? "standard"} onChange={e => setComplexities(v => ({ ...v, [request.id]: e.target.value }))} style={inputStyle}>
+                  <option value="simple">Bas · simple (0,8×)</option>
+                  <option value="standard">Moyen · standard (1×)</option>
+                  <option value="complex">Élevé · complexe (1,35×)</option>
+                  <option value="very_complex">Très élevé (1,75×)</option>
+                </select>
+              </label>
+              <button type="button" onClick={() => addTariff(request)} disabled={busy === request.id || isPublished || tariffs.length === 0} style={{ ...primaryButton, whiteSpace: "nowrap" }}>+ Ajouter</button>
             </div>
 
             <label style={{ ...labelStyle, marginTop: 14 }}>Périmètre fonctionnel structuré (JSON)
               <textarea rows={10} spellCheck={false} value={scopes[request.id] ?? initialScope(request)} onChange={e => setScopes(v => ({ ...v, [request.id]: e.target.value }))} style={{ ...inputStyle, fontFamily: "monospace", resize: "vertical" }} />
             </label>
-            <p style={{ color: "#70848b", fontSize: 10, lineHeight: 1.6 }}>Chaque ligne identifie une capacité, son domaine, son module, son traitement commercial et la clé du tarif administré. Le navigateur ne transmet aucun prix : le PCTD récupère les tarifs actifs côté serveur. Le périmètre doit être relu et adapté au dossier réel avant calcul.</p>
+            <p style={{ color: "#70848b", fontSize: 10, lineHeight: 1.6 }}>Chaque ligne identifie une capacité, son domaine, son module, son traitement commercial et la clé du tarif administré. Le navigateur ne transmet aucun prix : le PCTD récupère les tarifs actifs côté serveur. Choisis une prestation et son niveau de complexité ; la ligne est ajoutée avec sa référence tarifaire, puis vérifie le périmètre avant calcul.</p>
             {!(request.payload?.pctdScopeItems && Array.isArray(request.payload.pctdScopeItems)) && <p style={{ color: "#8a5b1b", fontSize: 11 }}>Aucun périmètre PCTD structuré n’est encore associé à cette demande. Ajoute les lignes réelles du projet avant de calculer le devis ; aucun tarif d’exemple ne sera proposé automatiquement.</p>}
             <button type="button" disabled={busy === request.id || isPublished} onClick={() => void calculate(request)} style={primaryButton}>{busy === request.id ? "Calcul en cours…" : "Calculer avec le PCTD"}</button>
 

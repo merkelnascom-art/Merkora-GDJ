@@ -47,9 +47,27 @@ export async function GET() {
 
   const payments = Array.isArray(paymentResult.data) ? paymentResult.data : [];
   const handoffs = Array.isArray(handoffResult.data) ? handoffResult.data : [];
+  const paymentIds = payments.map((payment) => String(payment.id));
+  const paymentLineResult = paymentIds.length
+    ? await supabase.from("gdj_invoice_payment_lines")
+        .select("invoice_payment_id,line_index,quote_line_id,label,tariff_rule_id,amount_xof,amount_gdj,payment_reference,created_at")
+        .in("invoice_payment_id", paymentIds)
+        .order("line_index", { ascending: true })
+    : { data: [], error: null };
+  if (paymentLineResult.error) {
+    return NextResponse.json({
+      error: "Le détail des prestations débitées n'est pas encore disponible. Vérifie la migration de paiement ligne par ligne.",
+    }, { status: 503 });
+  }
+  const paymentLines = Array.isArray(paymentLineResult.data) ? paymentLineResult.data : [];
+  const linesByPayment = new Map<string, typeof paymentLines>();
+  for (const line of paymentLines) {
+    const key = String(line.invoice_payment_id);
+    linesByPayment.set(key, [...(linesByPayment.get(key) ?? []), line]);
+  }
   const handoffByPayment = new Map<string, (typeof handoffs)[number]>();
   for (const handoff of handoffs) handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
-  const paymentByInvoice = new Map<string, (typeof payments)[number] & { factory_handoff_status: string | null; factory_job_id: string | null }>();
+  const paymentByInvoice = new Map<string, (typeof payments)[number] & { factory_handoff_status: string | null; factory_job_id: string | null; lines: typeof paymentLines }>();
   for (const payment of payments) {
     if (!paymentByInvoice.has(String(payment.invoice_id))) {
       const handoff = handoffByPayment.get(String(payment.id));
@@ -57,6 +75,7 @@ export async function GET() {
         ...payment,
         factory_handoff_status: handoff ? String(handoff.status) : null,
         factory_job_id: handoff && typeof handoff.factory_job_id === "string" ? handoff.factory_job_id : null,
+        lines: linesByPayment.get(String(payment.id)) ?? [],
       });
     }
   }

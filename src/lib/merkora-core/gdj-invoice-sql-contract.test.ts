@@ -22,7 +22,7 @@ describe("GDJ invoice checkout SQL contract", () => {
   it("ships the reviewed checkout SQL as the matching numbered migration", () => {
     const executableSql = (sql: string) => sql.split(/\r?\n/).filter(line => !line.trim().startsWith("--")).join("\n").trim();
     expect(executableSql(migrationSql)).toBe(executableSql(checkoutSql));
-    expect(migrationSql).toContain("has NOT been applied to the connected project");
+    expect(migrationSql).toContain("Applied only to the Supabase Test MerKora project; never applied to production.");
   });
   it("keeps every PL/pgSQL function body correctly dollar-quoted", () => {
     const delimiters = checkoutSql.match(/\$\$/g) ?? [];
@@ -89,6 +89,16 @@ describe("GDJ invoice checkout SQL contract", () => {
     expect(outbox).toBeGreaterThan(invoiceUpdate);
     expect(payment).toContain("for update");
     expect(payment).toContain("'status', 'insufficient_balance'");
+  });
+
+  it("debits each accepted priced prestation separately and blocks supplier pass-through", () => {
+    const payment = functionBody("gdj_pay_client_invoice");
+    expect(payment).toContain("gdj_invoice_payment_lines");
+    expect(payment).toContain("client_invoice_line_payment");
+    expect(payment).toContain("v_line_total_xof <> v_total_xof");
+    expect(payment).toContain("v_line_total_gdj <> v_total_gdj");
+    expect(payment).toContain("externalCostsXof");
+    expect(payment).toContain("lines_paid");
   });
 
   it("saves quote drafts atomically and publishes a new immutable version", () => {

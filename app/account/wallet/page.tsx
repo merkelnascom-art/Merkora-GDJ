@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { WalletDashboard } from "@/components/wallet/wallet-dashboard";
 import { WalletTopUpForm } from "@/components/wallet/wallet-top-up-form";
+import { ClientReferralPanel } from "@/components/account/client-referral-panel";
 import { getAuthenticatedContext } from "@/lib/supabase/auth-context";
 
 export default async function WalletPage() {
@@ -18,6 +19,7 @@ export default async function WalletPage() {
       </header>
       <WalletDashboard />
       <WalletTopUpForm />
+      <ClientReferralPanel />
     </main>
   );
 }

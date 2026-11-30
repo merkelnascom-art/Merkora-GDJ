@@ -15,35 +15,49 @@ export type SubscriptionPlan = {
   workspaces: number | null;
   invitedClients: number | null;
   organizationGraceDays: number;
+  graceDays: number;
   autoRenewDefault: false;
 };
 
 export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlan> = {
   decouverte: {
     id: "decouverte", label: "Découverte", priceXof: { monthly: 0, yearly: 0 },
-    gdjEquivalentMonthly: 0, initialBonusGdj: 2000, renewalBaseGdj: 0, renewalLoyaltyGdj: 0,
+    gdjEquivalentMonthly: 0, initialBonusGdj: 0, renewalBaseGdj: 0, renewalLoyaltyGdj: 0,
     activeProjects: 1, users: 1, prototypesPerProject: 1, workspaces: 1, invitedClients: 0,
-    organizationGraceDays: 0, autoRenewDefault: false,
+    organizationGraceDays: 0, graceDays: 0, autoRenewDefault: false,
   },
   essentiel: {
     id: "essentiel", label: "Essentiel", priceXof: { monthly: 2500, yearly: 25000 },
     gdjEquivalentMonthly: 10000, initialBonusGdj: 5000, renewalBaseGdj: 5000, renewalLoyaltyGdj: 2500,
     activeProjects: 3, users: 1, prototypesPerProject: 2, workspaces: 1, invitedClients: 3,
-    organizationGraceDays: 0, autoRenewDefault: false,
+    organizationGraceDays: 0, graceDays: 15, autoRenewDefault: false,
   },
   createur: {
     id: "createur", label: "Créateur", priceXof: { monthly: 7500, yearly: 75000 },
     gdjEquivalentMonthly: 30000, initialBonusGdj: 15000, renewalBaseGdj: 15000, renewalLoyaltyGdj: 7500,
     activeProjects: 6, users: 4, prototypesPerProject: 5, workspaces: 3, invitedClients: 5,
-    organizationGraceDays: 0, autoRenewDefault: false,
+    organizationGraceDays: 0, graceDays: 15, autoRenewDefault: false,
   },
   organisation: {
     id: "organisation", label: "Organisation", priceXof: { monthly: 20000, yearly: 200000 },
     gdjEquivalentMonthly: 80000, initialBonusGdj: 40000, renewalBaseGdj: 40000, renewalLoyaltyGdj: 20000,
     activeProjects: 10, users: null, prototypesPerProject: 5, workspaces: null, invitedClients: null,
-    organizationGraceDays: 20, autoRenewDefault: false,
+    organizationGraceDays: 20, graceDays: 20, autoRenewDefault: false,
   },
 };
+
+
+export const ADMIN_SUBSCRIPTION_STATUSES = [
+  "active",
+  "pending_admin_review",
+  "suspended",
+  "cancelled",
+] as const;
+export type AdminSubscriptionStatus = (typeof ADMIN_SUBSCRIPTION_STATUSES)[number];
+
+export function isAdminSubscriptionStatus(value: string): value is AdminSubscriptionStatus {
+  return ADMIN_SUBSCRIPTION_STATUSES.includes(value as AdminSubscriptionStatus);
+}
 
 export type SubscriptionUsage = {
   activeProjects: number;
@@ -103,6 +117,33 @@ export function evaluateMonthlyRenewal(input: {
     bonusGdj: plan.renewalBaseGdj + plan.renewalLoyaltyGdj,
     reason: "sufficient_balance",
   };
+}
+
+export type SubscriptionAccessDecision =
+  | { status: "active"; daysRemaining: null; automaticSuspension: false; dataDeletion: false }
+  | { status: "grace_period"; daysRemaining: number; automaticSuspension: false; dataDeletion: false }
+  | { status: "pending_admin_review"; daysRemaining: 0; automaticSuspension: false; dataDeletion: false };
+
+/** After grace expiry, access is reviewed by an administrator; no automatic suspension or deletion occurs. */
+export function evaluateSubscriptionAccess(input: {
+  planId: SubscriptionPlanId;
+  expiresAt: string;
+  now: string;
+}): SubscriptionAccessDecision {
+  const expiry = Date.parse(input.expiresAt);
+  const now = Date.parse(input.now);
+  if (!Number.isFinite(expiry) || !Number.isFinite(now)) {
+    throw new Error("Les dates d'abonnement doivent être valides.");
+  }
+  if (now <= expiry) {
+    return { status: "active", daysRemaining: null, automaticSuspension: false, dataDeletion: false };
+  }
+  const graceEndsAt = expiry + SUBSCRIPTION_PLANS[input.planId].graceDays * 24 * 60 * 60 * 1000;
+  if (now <= graceEndsAt) {
+    const daysRemaining = Math.ceil((graceEndsAt - now) / (24 * 60 * 60 * 1000));
+    return { status: "grace_period", daysRemaining, automaticSuspension: false, dataDeletion: false };
+  }
+  return { status: "pending_admin_review", daysRemaining: 0, automaticSuspension: false, dataDeletion: false };
 }
 
 /** Annual bonus handling is deliberately blocked until the commercial rule is confirmed. */

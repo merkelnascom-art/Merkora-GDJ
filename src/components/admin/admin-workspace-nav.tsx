@@ -2,12 +2,15 @@ import Link from "next/link";
 
 const items = [
   ["Tableau de bord", "/admin"],
+  ["Organisations", "/admin/organizations"],
+  ["Abonnements", "/admin/subscriptions"],
   ["Demandes clients", "/admin/requests"],
   ["Tarifs PCTD", "/admin/pctd"],
   ["Composer un devis", "/admin/pctd/quotes"],
   ["Portefeuilles GDJ", "/admin/wallet"],
   ["Recharges", "/admin/wallet/recharges"],
   ["Lancement", "/admin/factory-launch"],
+  ["Intégrations", "/admin/integrations"],
 ];
 
 export function AdminWorkspaceNav({ active }: { active: string }) {

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { buildGdjInvoicePaymentLines } from "@/lib/merkora-core/gdj-invoice-payment-lines";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,55 @@ export async function POST(request: NextRequest, context: RouteContext) {
       !uuid((body as Record<string, unknown>).idempotencyKey)) {
     return NextResponse.json({ error: "Une clé de transaction unique est obligatoire." }, { status: 400 });
   }
+
+  const { data: invoice, error: invoiceReadError } = await supabase.from("client_invoices")
+    .select("id,total_amount,quote_version_id,payment_status")
+    .eq("id", invoiceId)
+    .eq("client_user_id", user.id)
+    .maybeSingle();
+  if (invoiceReadError || !invoice) {
+    return NextResponse.json({ error: "Facture introuvable pour ce compte." }, { status: 404 });
+  }
+  if (invoice.payment_status !== "paid") {
+    const { data: quoteVersion, error: quoteReadError } = await supabase.from("client_quote_versions")
+      .select("snapshot")
+      .eq("id", invoice.quote_version_id)
+      .eq("client_user_id", user.id)
+      .maybeSingle();
+    if (quoteReadError || !quoteVersion?.snapshot || typeof quoteVersion.snapshot !== "object" || Array.isArray(quoteVersion.snapshot)) {
+      return NextResponse.json({ error: "Le snapshot accepté du devis est introuvable." }, { status: 409 });
+    }
+    const snapshot = quoteVersion.snapshot as Record<string, unknown>;
+    const quote = snapshot.quote && typeof snapshot.quote === "object" && !Array.isArray(snapshot.quote)
+      ? snapshot.quote as Record<string, unknown> : snapshot;
+    const rawLines = Array.isArray(quote.lines) ? quote.lines : [];
+    try {
+      buildGdjInvoicePaymentLines({
+        invoiceTotalXof: Number(invoice.total_amount),
+        merKoraTotalXof: Number(quote.totalXof),
+        externalCostsXof: Number(quote.externalCostsXof ?? 0),
+        customerTotalXof: Number(quote.customerTotalXof),
+        customerTotalGdj: Number(quote.customerTotalGdj),
+        lines: rawLines.map((value) => {
+          const line = value && typeof value === "object" && !Array.isArray(value)
+            ? value as Record<string, unknown> : {};
+          return {
+            itemId: String(line.itemId ?? ""),
+            label: String(line.label ?? ""),
+            amountXof: Number(line.amountXof),
+            amountGdj: Number(line.amountGdj),
+            status: line.status as "included" | "priced" | "requires_review",
+            tariffRuleId: typeof line.tariffRuleId === "string" ? line.tariffRuleId : undefined,
+          };
+        }),
+      });
+    } catch (cause) {
+      return NextResponse.json({
+        error: cause instanceof Error ? cause.message : "Les lignes du devis ne sont pas payables.",
+      }, { status: 409 });
+    }
+  
+    }
 
   const { data, error } = await supabase.rpc("gdj_pay_client_invoice", {
     p_invoice_id: invoiceId,
@@ -90,13 +140,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
     { body: { paymentId: result.payment_id } },
   );
 
+  const linesPaid = Number(result.lines_paid ?? 0);
+  const lineMessage = linesPaid > 0
+    ? `${linesPaid} prestation(s) ont été débitées individuellement et enregistrées dans le journal GDJ.`
+    : "Les lignes de la facture sont enregistrées dans le journal GDJ.";
   return NextResponse.json({
     ...result,
     factory_handoff_status: !handoffError && handoff && typeof handoff.status === "string"
       ? handoff.status : "pending_dispatcher_activation",
     factory_handoff_error: handoffError ? "dispatcher_unavailable" : undefined,
     message: !handoffError && handoff && typeof handoff.status === "string"
-      ? "Paiement GDJ confirmé. Le dossier de lancement a été traité selon son mode, ses autorisations et ses prérequis."
-      : "Paiement GDJ confirmé et facture acquittée. Le reçu est conservé ; la transmission à la Fabrique attend l'activation ou la reprise du dispatcher.",
+      ? `Paiement GDJ confirmé. ${lineMessage} Le dossier de lancement a été traité selon son mode, ses autorisations et ses prérequis.`
+      : `Paiement GDJ confirmé et facture acquittée. ${lineMessage} Le reçu est conservé ; la transmission à la Fabrique attend l'activation ou la reprise du dispatcher.`,
   }, { headers: { "Cache-Control": "no-store" } });
 }

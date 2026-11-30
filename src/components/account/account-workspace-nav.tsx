@@ -11,6 +11,8 @@ const items = [
   ["Devis", "/account/quotes"],
   ["Factures", "/account/invoices"],
   ["Portefeuille GDJ", "/account/wallet"],
+  ["Mon organisation", "/account/organization"],
+  ["Abonnement", "/subscriptions"],
 ];
 
 export function AccountWorkspaceNav({ active }: { active: string }) {

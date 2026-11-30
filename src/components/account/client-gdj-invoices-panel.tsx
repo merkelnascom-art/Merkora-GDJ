@@ -30,6 +30,14 @@ type Invoice = {
     created_at: string;
     factory_handoff_status: string | null;
     factory_job_id: string | null;
+    lines: Array<{
+      line_index: number;
+      quote_line_id: string;
+      label: string;
+      amount_xof: number;
+      amount_gdj: number;
+      payment_reference: string;
+    }>;
   };
 };
 
@@ -174,6 +182,15 @@ export function ClientGdjInvoicesPanel() {
               {paid && invoice.payment && <div style={{ padding: 12, borderRadius: 10, background: "rgba(40,140,100,.12)", color: "#b5ead0", fontSize: 12 }}>
                 <strong>Reçu : {invoice.payment.payment_reference}</strong>
                 <div style={{ marginTop: 4 }}>{formatGdj(invoice.payment.amount_gdj)} · {new Date(invoice.payment.created_at).toLocaleString("fr-FR")}</div>
+                {invoice.payment.lines?.length > 0 && <div style={{ marginTop: 10, paddingTop: 9, borderTop: "1px solid rgba(255,255,255,.12)" }}>
+                  <strong style={{ fontSize: 11 }}>Prestations débitées individuellement</strong>
+                  <div style={{ display: "grid", gap: 6, marginTop: 7 }}>
+                    {invoice.payment.lines.map(line => <div key={line.line_index} style={{ display: "flex", justifyContent: "space-between", gap: 12, color: "#d7eadf", fontSize: 11 }}>
+                      <span>{line.line_index}. {line.label}</span>
+                      <strong style={{ whiteSpace: "nowrap" }}>{formatXof(Number(line.amount_xof))} · {formatGdj(Number(line.amount_gdj))}</strong>
+                    </div>)}
+                  </div>
+                </div>}
                 <div style={{ marginTop: 7 }}>Fabrication : {handoffLabel(invoice.payment.factory_handoff_status)}</div>
                 {invoice.payment.factory_job_id && <div style={{ marginTop: 4 }}>Référence Fabrique : {invoice.payment.factory_job_id}</div>}
               </div>}

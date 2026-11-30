@@ -131,6 +131,11 @@ export async function POST(request: NextRequest) {
     onDate,
     createdAt: new Date().toISOString(),
   });
+  if (evaluation.quote.externalCostsXof > 0) {
+    return NextResponse.json({
+      error: "Les coûts réels des fournisseurs (API, IA, SMS, WhatsApp, e-mail, hébergement fournisseur) restent à la charge interne de MerKora. Ajoute au devis uniquement des prestations du catalogue tarifaire client.",
+    }, { status: 422 });
+  }
 
   const records = buildClientQuoteDraftRecords({
     quote: evaluation.quote,

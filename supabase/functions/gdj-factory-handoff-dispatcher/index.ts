@@ -217,6 +217,20 @@ Deno.serve(async (request: Request) => {
   const isAdmin = !adminCheckError && isAdminData === true;
   if (staffActionRequested && !isAdmin) return json({ error: "authorized_staff_required" }, 403);
 
+  // Fail closed: no automatic or staff-triggered factory work is dispatched
+  // until an administrator explicitly enables the audited global AI switch.
+  const { data: runtimeControl, error: runtimeControlError } = await admin
+    .from("merkora_runtime_settings")
+    .select("factory_ai_enabled")
+    .eq("setting_key", "global")
+    .maybeSingle();
+  if (runtimeControlError || runtimeControl?.factory_ai_enabled !== true) {
+    return json({
+      error: "factory_ai_disabled",
+      message: "La Fabrique IA est désactivée ou son contrôle runtime n'est pas installé.",
+    }, 423);
+  }
+
   let outboxQuery = admin.from("gdj_factory_handoff_outbox").select("*").limit(1);
   if (typeof paymentId === "string") outboxQuery = outboxQuery.eq("invoice_payment_id", paymentId);
   if (typeof outboxId === "string") outboxQuery = outboxQuery.eq("id", outboxId);

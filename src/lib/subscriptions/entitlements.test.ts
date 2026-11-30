@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   SUBSCRIPTION_PLANS,
+  isAdminSubscriptionStatus,
   canCreatePrototype,
   canUseSubscriptionResource,
   evaluateAnnualRenewalBonus,
   evaluateMonthlyRenewal,
+  evaluateSubscriptionAccess,
   type SubscriptionUsage,
 } from "./entitlements";
 
@@ -13,11 +15,19 @@ const usage: SubscriptionUsage = {
 };
 
 describe("MerKora subscription entitlements", () => {
+  it("accepts every status exposed by the administrator subscription controls", () => {
+    expect(isAdminSubscriptionStatus("active")).toBe(true);
+    expect(isAdminSubscriptionStatus("pending_admin_review")).toBe(true);
+    expect(isAdminSubscriptionStatus("suspended")).toBe(true);
+    expect(isAdminSubscriptionStatus("cancelled")).toBe(true);
+    expect(isAdminSubscriptionStatus("unknown")).toBe(false);
+  });
+
   it("keeps the four approved subscription prices and capacities explicit", () => {
     expect(SUBSCRIPTION_PLANS.essentiel.priceXof).toEqual({ monthly: 2500, yearly: 25000 });
     expect(SUBSCRIPTION_PLANS.createur.priceXof).toEqual({ monthly: 7500, yearly: 75000 });
     expect(SUBSCRIPTION_PLANS.organisation.priceXof).toEqual({ monthly: 20000, yearly: 200000 });
-    expect(SUBSCRIPTION_PLANS.decouverte.initialBonusGdj).toBe(2000);
+    expect(SUBSCRIPTION_PLANS.decouverte.initialBonusGdj).toBe(0);
   });
 
   it("enforces project, collaborator, invite and prototype limits", () => {
@@ -51,6 +61,22 @@ describe("MerKora subscription entitlements", () => {
       .toMatchObject({ eligible: true, debitGdj: 30000, bonusGdj: 22500 });
     expect(evaluateMonthlyRenewal({ planId: "organisation", availableGdj: 80000, autoRenewEnabled: true }))
       .toMatchObject({ eligible: true, debitGdj: 80000, bonusGdj: 60000 });
+  });
+
+  it("keeps the 15-day and 20-day grace periods without automatic suspension or deletion", () => {
+    expect(SUBSCRIPTION_PLANS.essentiel.graceDays).toBe(15);
+    expect(SUBSCRIPTION_PLANS.createur.graceDays).toBe(15);
+    expect(SUBSCRIPTION_PLANS.organisation.graceDays).toBe(20);
+    expect(evaluateSubscriptionAccess({
+      planId: "organisation",
+      expiresAt: "2026-11-01T00:00:00.000Z",
+      now: "2026-11-15T00:00:00.000Z",
+    })).toMatchObject({ status: "grace_period", daysRemaining: 6 });
+    expect(evaluateSubscriptionAccess({
+      planId: "essentiel",
+      expiresAt: "2026-11-01T00:00:00.000Z",
+      now: "2026-11-20T00:00:00.000Z",
+    })).toMatchObject({ status: "pending_admin_review", automaticSuspension: false, dataDeletion: false });
   });
 
   it("does not invent an annual GDJ bonus before the annual commercial rule is confirmed", () => {
