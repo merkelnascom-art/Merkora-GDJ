@@ -15,7 +15,7 @@ type WalletEntry = {
 };
 
 type WalletSummary = {
-  wallet: { id: string; wallet_number: string; status: string; created_at: string };
+  wallet: { id: string; wallet_number: string; gdj_reference?: string; status: string; created_at: string };
   balance: {
     available_gdj: number;
     reserved_gdj: number;
@@ -69,6 +69,11 @@ export function WalletDashboard() {
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [pendingTransfer, setPendingTransfer] = useState<PendingWalletTransfer | null>(null);
   const [busy, setBusy] = useState(false);
+  const [walletPin, setWalletPin] = useState("");
+  const [pinConfigured, setPinConfigured] = useState(false);
+  const [newWalletPin, setNewWalletPin] = useState("");
+  const [currentWalletPin, setCurrentWalletPin] = useState("");
+  const [pinNotice, setPinNotice] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -87,6 +92,13 @@ export function WalletDashboard() {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    void fetch("/api/wallet/pin", { cache: "no-store" }).then(async response => {
+      const body = await response.json().catch(() => ({}));
+      if (response.ok) setPinConfigured(Boolean(body.status?.configured));
+    }).catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let storage: WalletTransferStorage | null = null;
@@ -225,6 +237,7 @@ export function WalletDashboard() {
           recipientWalletNumber,
           amountGdj: amountValue,
           idempotencyKey,
+          walletPin,
         }),
       });
       const body = await response.json().catch(() => null);
@@ -244,6 +257,7 @@ export function WalletDashboard() {
       }
       confirmPendingWalletTransfer(storage, idempotencyKey);
       setPendingTransfer(null);
+      setWalletPin("");
       setNotice("Transfert confirmé. Le destinataire reçoit exactement le montant annoncé.");
       setRecipient(null);
       setWalletNumber("");
@@ -292,7 +306,7 @@ export function WalletDashboard() {
             <span>Dépensés : <strong>{showBalance ? gdj(summary.balance.spent_gdj) : "•••"} GDJ</strong></span>
             <span>Reçus : <strong>{showBalance ? gdj(summary.balance.received_gdj) : "•••"} GDJ</strong></span>
           </div>
-          <p style={{ margin: "18px 0 0", color: "#c5cddd", fontSize: 11 }}>Numéro du portefeuille : <strong style={{ color: "#fff", letterSpacing: 1 }}>{summary.wallet.wallet_number}</strong></p>
+          <p style={{ margin: "18px 0 0", color: "#c5cddd", fontSize: 11 }}>Référence GDJ : <strong style={{ color: "#fff", letterSpacing: 1 }}>{summary.wallet.gdj_reference ?? summary.wallet.wallet_number}</strong></p>
           {summary.credited_by_source && Object.keys(summary.credited_by_source).length > 0 && <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,.15)" }}>
             <p style={{ margin: "0 0 8px", color: "#dfc58f", fontSize: 10, fontWeight: 800, letterSpacing: 1 }}>TOTAL DES CRÉDITS REÇUS PAR ORIGINE</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "7px 18px", color: "#d4dbea", fontSize: 11 }}>
@@ -308,7 +322,7 @@ export function WalletDashboard() {
         <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.6 }}>Le destinataire doit être identifié avant confirmation. Il reçoit le montant annoncé ; les frais sont ajoutés au débit de ton portefeuille.</p>
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(120px,.45fr)", gap: 12 }}>
           <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 700 }}>Numéro du portefeuille destinataire
-            <input value={walletNumber} disabled={Boolean(pendingTransfer?.submitted)} onChange={event => { setWalletNumber(event.target.value); resetRecipient(); }} placeholder="GDJ-…" autoComplete="off" style={{ minWidth: 0, padding: 12, border: "1px solid #cbd9e0", borderRadius: 9, font: "inherit" }} />
+            <input value={walletNumber} disabled={Boolean(pendingTransfer?.submitted)} onChange={event => { setWalletNumber(event.target.value); resetRecipient(); }} placeholder="G123D456J ou ancien numéro" autoComplete="off" style={{ minWidth: 0, padding: 12, border: "1px solid #cbd9e0", borderRadius: 9, font: "inherit" }} />
           </label>
           <label style={{ display: "grid", gap: 6, fontSize: 12, fontWeight: 700 }}>Montant envoyé (GDJ)
             <input type="number" min="10" step="1" value={amount} disabled={Boolean(pendingTransfer?.submitted)} onChange={event => { setAmount(event.target.value); resetRecipient(); }} style={{ minWidth: 0, padding: 12, border: "1px solid #cbd9e0", borderRadius: 9, font: "inherit" }} />
@@ -326,7 +340,10 @@ export function WalletDashboard() {
             {summary && <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span>Solde après transfert</span><strong>{gdj(summary.balance.available_gdj - totalDebit)} GDJ</strong></div>}
           </div>
           {!canAfford && <p style={{ color: "#a33b36", fontSize: 12 }}>Solde insuffisant pour couvrir le montant et les frais.</p>}
-          <button type="button" onClick={() => void sendTransfer()} disabled={busy || !canAfford} style={{ marginTop: 15, width: "100%", border: 0, borderRadius: 9, padding: 13, background: canAfford ? "#176b58" : "#9ba9ae", color: "#fff", fontWeight: 800, cursor: canAfford ? "pointer" : "not-allowed" }}>{busy ? "Traitement…" : pendingTransfer?.submitted ? "Réessayer / vérifier le statut" : "Confirmer le transfert"}</button>
+          <label style={{ display: "grid", gap: 6, marginTop: 14, fontSize: 12, fontWeight: 700 }}>Code confidentiel du portefeuille (6 chiffres)
+            <input type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={walletPin} onChange={event => setWalletPin(event.target.value.replace(/\D/g, "").slice(0, 6))} style={{ padding: 12, border: "1px solid #cbd9e0", borderRadius: 9, font: "inherit", letterSpacing: 5 }} />
+          </label>
+          <button type="button" onClick={() => void sendTransfer()} disabled={busy || !canAfford || !/^[0-9]{6}$/.test(walletPin)} style={{ marginTop: 15, width: "100%", border: 0, borderRadius: 9, padding: 13, background: canAfford && /^[0-9]{6}$/.test(walletPin) ? "#176b58" : "#9ba9ae", color: "#fff", fontWeight: 800, cursor: canAfford && /^[0-9]{6}$/.test(walletPin) ? "pointer" : "not-allowed" }}>{busy ? "Traitement…" : pendingTransfer?.submitted ? "Réessayer / vérifier le statut" : "Confirmer le transfert"}</button>
           <p style={{ margin: "10px 0 0", color: "#6d8088", fontSize: 10, lineHeight: 1.5 }}>{pendingTransfer?.submitted ? "Cette opération est verrouillée jusqu’à confirmation. Même après fermeture du téléphone, la reprise réutilisera la même clé ; ne modifie pas le destinataire ni le montant." : "La confirmation est définitive. La clé de sécurité est conservée sur cet appareil avant l’envoi pour permettre une reprise sûre."}</p>
         </div>}
         {error && <p role="alert" style={{ marginTop: 14, color: "#a33b36", fontSize: 12 }}>{error}</p>}
