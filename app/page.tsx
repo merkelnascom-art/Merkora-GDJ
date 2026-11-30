@@ -79,6 +79,7 @@ export default function HomePage() {
           <Link href="/catalogue">Catalogue</Link>
           <Link href="/idp">Assistance humaine</Link>
           <Link href="/conversation">Conception intelligente</Link>
+          <Link href="/subscriptions">Abonnements</Link>
         </nav>
         <div className="mk2-header-actions">
           <Link className="mk2-login" href="/auth">Connexion</Link>
@@ -94,6 +95,7 @@ export default function HomePage() {
           <div className="mk2-hero-actions">
             <Link className="mk2-primary" href="/conversation">Décrire mon projet <span>→</span></Link>
             <a className="mk2-secondary" href="#choisir">Découvrir nos espaces</a>
+            <Link className="mk2-text-link" href="/subscriptions">Voir les offres et avantages <span>→</span></Link>
           </div>
           <div className="mk2-promise"><span>✦</span> Tu gardes le contrôle. Les décisions importantes restent les tiennes.</div>
         </div>
