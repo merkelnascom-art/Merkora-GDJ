@@ -70,7 +70,7 @@ export function PrivacyControls() {
       {summary?.closureRequest && <p style={{ margin: "8px 0", fontSize: 13 }}>Dernière demande : <strong>{summary.closureRequest.status}</strong> · {date(summary.closureRequest.requested_at)}</p>}
       <textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1200} rows={3} disabled={busy}
         placeholder="Motif facultatif de ta demande" style={{ width: "100%", padding: 12, borderRadius: 10 }} />
-      <button type="button" className="mk-secondary-button" onClick={() => void requestClosure()} disabled={busy || summary?.closureRequest?.status === "requested" || summary?.closureRequest?.status === "reviewing"}>
+      <button type="button" className="mk-secondary-button" onClick={() => void requestClosure()} disabled={busy || summary?.closureRequest?.status === "requested" || summary?.closureRequest?.status === "reviewing" || summary?.closureRequest?.status === "approved"}>
         {busy ? "Envoi…" : "Envoyer une demande de fermeture"}
       </button>
     </div>
