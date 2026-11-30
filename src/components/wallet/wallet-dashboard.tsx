@@ -70,10 +70,6 @@ export function WalletDashboard() {
   const [pendingTransfer, setPendingTransfer] = useState<PendingWalletTransfer | null>(null);
   const [busy, setBusy] = useState(false);
   const [walletPin, setWalletPin] = useState("");
-  const [pinConfigured, setPinConfigured] = useState(false);
-  const [newWalletPin, setNewWalletPin] = useState("");
-  const [currentWalletPin, setCurrentWalletPin] = useState("");
-  const [pinNotice, setPinNotice] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -92,13 +88,6 @@ export function WalletDashboard() {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
-
-  useEffect(() => {
-    void fetch("/api/wallet/pin", { cache: "no-store" }).then(async response => {
-      const body = await response.json().catch(() => ({}));
-      if (response.ok) setPinConfigured(Boolean(body.status?.configured));
-    }).catch(() => undefined);
-  }, []);
 
   useEffect(() => {
     let storage: WalletTransferStorage | null = null;
@@ -196,6 +185,7 @@ export function WalletDashboard() {
   }
 
   async function sendTransfer() {
+    if (!/^[0-9]{6}$/.test(walletPin)) { setError("Saisis ton code portefeuille de six chiffres."); return; }
     const storage = getTransferStorage();
     const recipientWalletNumber = recipient?.wallet_number ?? pendingTransfer?.recipientWalletNumber;
     if (!storage || !recipientWalletNumber || !idempotencyKey || (!canAfford && !pendingTransfer?.submitted)) return;
