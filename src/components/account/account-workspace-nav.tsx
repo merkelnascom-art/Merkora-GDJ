@@ -13,6 +13,7 @@ const items = [
   ["Portefeuille GDJ", "/account/wallet"],
   ["Mon organisation", "/account/organization"],
   ["Abonnement", "/subscriptions"],
+  ["Paramètres", "/account/settings"],
 ];
 
 export function AccountWorkspaceNav({ active }: { active: string }) {
