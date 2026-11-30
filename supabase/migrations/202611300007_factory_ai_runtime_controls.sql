@@ -26,8 +26,8 @@ create table if not exists public.merkora_runtime_setting_events (
 
 alter table public.merkora_runtime_settings enable row level security;
 alter table public.merkora_runtime_setting_events enable row level security;
-revoke all on public.merkora_runtime_settings from anon, authenticated;
-revoke all on public.merkora_runtime_setting_events from anon, authenticated;
+revoke all on public.merkora_runtime_settings from public, anon, authenticated;
+revoke all on public.merkora_runtime_setting_events from public, anon, authenticated;
 grant select on public.merkora_runtime_settings to service_role;
 grant select on public.merkora_runtime_setting_events to service_role;
 
