@@ -71,8 +71,9 @@ describe("MerKora screen 06 — solution proposal", () => {
 describe("MerKora screen 07 — workspace design", () => {
   it("renders the screen 07 entry point and explains the client's control", () => {
     const html = renderToStaticMarkup(<WorkspaceDesignPage />);
-    expect(html).toContain("Organisons les espaces");
-    expect(html).toContain("ÉTAPE 07 · ORGANISATION ET EXPÉRIENCE DU PRODUIT");
+    expect(html).toContain("Découvrons et testons");
+    expect(html).toContain("ÉTAPE 07 · STUDIO VISUEL ET SIMULATION DU PRODUIT");
+    expect(html).toContain("maquette visuelle personnalisée");
     expect(html).toContain("Rien n&#x27;est figé sans ta validation.");
     expect(html).toContain("Préparation des espaces du produit");
   });
