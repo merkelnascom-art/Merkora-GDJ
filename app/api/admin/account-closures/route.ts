@@ -49,7 +49,7 @@ export async function PATCH(request: NextRequest) {
       resolved_at: finalStatus ? new Date().toISOString() : null,
       resolved_by: finalStatus ? admin.id : null,
     })
-    .eq("id", id)
+    .eq("id", id).in("status", ["requested", "reviewing"])
     .select("id,user_id,user_email,reason,status,requested_at,resolved_at,resolved_by,admin_note")
     .single();
   if (error) return NextResponse.json({ error: "La demande n'a pas pu être mise à jour." }, { status: 502 });
