@@ -125,7 +125,6 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
         status: quoteEvaluation.quote.status === "ready" ? "quote_ready_for_publication" : "needs_pricing_review",
         generatedAt: input.approvedAt,
         tariffRuleCount: input.tariffRules.length,
-        unresolvedItemIds: unresolvedPricingItems.map((item) => item.id),
         estimatedTotalXof: quoteEvaluation.quote.customerTotalXof,
         estimatedTotalGdj: quoteEvaluation.quote.customerTotalGdj,
         unresolvedItemIds: [...new Set([...unresolvedPricingItems.map((item) => item.id), ...quoteEvaluation.quote.reviewReasons.map((reason) => reason.itemId)])],
