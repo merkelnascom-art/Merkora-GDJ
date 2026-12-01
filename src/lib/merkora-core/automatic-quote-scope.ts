@@ -81,7 +81,7 @@ export function buildAutomaticScopeItems(input: BuildAutomaticScopeInput): Quote
         ...(pricing.billingKey ? { billingKey: pricing.billingKey } : {}),
         billingTreatment,
         commercialRole: pricing.commercialRole ?? "module",
-        ...(resolved ? { tariffRuleId: resolved.id } : {}),
+        ...(resolved ? { tariffRuleId: resolved.id, unitLabel: resolved.unitLabel } : {}),
         quantity: pricing.quantity ?? 1,
         complexity: pricing.complexity ?? "standard",
       };
