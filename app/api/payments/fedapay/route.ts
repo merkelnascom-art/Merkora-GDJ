@@ -88,6 +88,7 @@ export async function POST(request: NextRequest) {
         currency: { iso: "XOF" },
         callback_url: callback,
         customer: { email: user.email },
+        custom_metadata: { merkora_checkout_id: reservationId, wallet_number: wallet.wallet_number },
       }),
       cache: "no-store",
     });
