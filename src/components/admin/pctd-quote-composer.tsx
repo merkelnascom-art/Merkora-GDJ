@@ -172,6 +172,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
         const proposal = asRecord(dossier?.proposal);
         const productProfile = asRecord(proposal?.productProfile);
         const workspace = asRecord(dossier?.workspaces);
+        const visualModel = asRecord(dossier?.visualModel);
         const components = Array.isArray(proposal?.components)
           ? proposal.components.map(asRecord).filter((item): item is Record<string, unknown> => Boolean(item))
           : [];
@@ -209,6 +210,13 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
                   {components.slice(0, 12).map((component, index) => <div key={String(component.id ?? index)} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 10, color: "#526b74" }}><span>{typeof component.title === "string" ? component.title : "Composante sans titre"}</span><strong>{component.status === "accepted" ? "Retenu" : component.status === "modified" ? "Modifié" : component.status === "rejected" ? "Écarté" : "À examiner"}</strong></div>)}
                 </div>}
                 {roles.length > 0 && <p style={{ margin: "8px 0 0", color: "#526b74", fontSize: 10 }}>Espaces : {roles.filter(role => role.enabled === true).map(role => typeof role.label === "string" ? role.label : "").filter(Boolean).join(" · ")}</p>}
+                {visualModel && <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#fff", border: "1px solid #e1e9f0" }}>
+                  <strong style={{ color: "#173f57", fontSize: 10 }}>Direction visuelle de la maquette</strong>
+                  <p style={{ margin: "6px 0 3px", color: "#173642", fontSize: 12, fontWeight: 800 }}>{typeof visualModel.heroTitle === "string" ? visualModel.heroTitle : "Titre de l'aperçu"}</p>
+                  <p style={{ margin: "0 0 6px", color: "#526b74", fontSize: 10 }}>{typeof visualModel.heroDescription === "string" ? visualModel.heroDescription : ""}</p>
+                  <p style={{ margin: 0, color: "#617487", fontSize: 10 }}>{typeof visualModel.visualMood === "string" ? visualModel.visualMood : ""}</p>
+                  {typeof visualModel.heroAction === "string" && <p style={{ margin: "6px 0 0", color: "#176b58", fontSize: 10 }}>Action principale : {visualModel.heroAction}</p>}
+                </div>}
                 {unresolved.length > 0 && <p style={{ margin: "8px 0 0", color: "#8a5b1b", fontSize: 10 }}>Points à clarifier : {unresolved.join(" · ")}</p>}
                 <p style={{ margin: "8px 0 0", color: "#617487", fontSize: 10 }}>Palette : {typeof asRecord(approval.visual)?.palette === "string" ? String(asRecord(approval.visual)?.palette) : "non précisée"} · Aperçu : {typeof asRecord(approval.visual)?.device === "string" ? String(asRecord(approval.visual)?.device) : "non précisé"}</p>
               </section>
