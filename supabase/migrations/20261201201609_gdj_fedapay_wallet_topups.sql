@@ -43,6 +43,9 @@ declare
   v_credit jsonb;
   v_credit_id uuid;
 begin
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Service serveur requis.' using errcode = '42501';
+  end if;
   if p_fedapay_transaction_id is null or char_length(btrim(p_fedapay_transaction_id)) not between 1 and 120 then
     raise exception 'Référence FedaPay invalide.';
   end if;
