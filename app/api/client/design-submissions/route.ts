@@ -46,6 +46,40 @@ function validPlan(value: unknown): value is WorkspacePlan {
     Array.isArray(value.events) && value.events.length <= 100;
 }
 
+export async function GET(request: NextRequest) {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return NextResponse.json({ error: "Connexion au service de dossiers indisponible." }, { status: 503 });
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Connecte-toi pour consulter l'état de transmission." }, { status: 401 });
+
+  const params = new URL(request.url).searchParams;
+  const projectId = params.get("projectId") ?? "";
+  const proposalVersion = Number(params.get("proposalVersion"));
+  const workspaceVersion = Number(params.get("workspaceVersion"));
+  const palette = params.get("palette") ?? "";
+  const device = params.get("device") ?? "";
+  if (projectId.trim().length < 3 || projectId.length > 160 ||
+      !Number.isSafeInteger(proposalVersion) || proposalVersion < 1 ||
+      !Number.isSafeInteger(workspaceVersion) || workspaceVersion < 1 ||
+      !palettes.includes(palette as ScreenSevenPalette) ||
+      !devices.includes(device as typeof devices[number])) {
+    return NextResponse.json({ error: "Référence de dossier invalide." }, { status: 400 });
+  }
+
+  const requestId = stableRequestId([
+    user.id, projectId, String(proposalVersion), String(workspaceVersion), palette, device,
+  ].join(":"));
+  const { data, error } = await supabase.from("client_requests")
+    .select("id,project_id,project_title,admin_status,created_at")
+    .eq("id", requestId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error) return NextResponse.json({ error: "Impossible de consulter l'état de transmission." }, { status: 500 });
+  return NextResponse.json({ request: data ?? null }, {
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
