@@ -42,24 +42,39 @@ export async function POST(request: NextRequest) {
 
   const { data: existing } = await admin.from("gdj_fedapay_checkouts").select("*")
     .eq("user_id", user.id).eq("idempotency_key", idempotencyKey).maybeSingle();
+  let reservationId: string;
   if (existing) {
     if (Number(existing.amount_xof) !== amountXof) return NextResponse.json({ error: "Cette clé est déjà associée à un autre montant." }, { status: 409 });
-    if (existing.checkout_url) return NextResponse.json({ checkoutUrl: existing.checkout_url, transactionId: existing.fedapay_transaction_id, replayed: true });
-    return NextResponse.json({ error: "Cette demande de paiement est déjà en cours de préparation. Réessaie dans quelques instants." }, { status: 409 });
-  }
-
-  const { data: reservation, error: reserveError } = await admin.from("gdj_fedapay_checkouts").insert({
-    user_id: user.id, wallet_account_id: wallet.id, amount_xof: amountXof,
-    amount_gdj: amountXof * 4, idempotency_key: idempotencyKey, status: "creating",
-  }).select("id").single();
-  if (reserveError || !reservation) {
-    return NextResponse.json({ error: "Impossible de réserver cette demande de paiement. Réessaie avec la même clé." }, { status: 409 });
+    if (existing.status === "approved") {
+      return NextResponse.json({ status: "approved", transactionId: existing.fedapay_transaction_id, alreadyPaid: true });
+    }
+    if (existing.checkout_url && existing.status === "pending") {
+      return NextResponse.json({ checkoutUrl: existing.checkout_url, transactionId: existing.fedapay_transaction_id, replayed: true });
+    }
+    if (existing.status !== "failed") {
+      return NextResponse.json({ error: "Cette demande de paiement est déjà en cours de préparation. Réessaie dans quelques instants." }, { status: 409 });
+    }
+    const { error: retryError } = await admin.from("gdj_fedapay_checkouts").update({
+      status: "creating", fedapay_transaction_id: null, checkout_url: null,
+      credit_id: null, settled_at: null, updated_at: new Date().toISOString(),
+    }).eq("id", existing.id).eq("status", "failed");
+    if (retryError) return NextResponse.json({ error: "Impossible de relancer cette demande de paiement." }, { status: 409 });
+    reservationId = existing.id;
+  } else {
+    const { data: reservation, error: reserveError } = await admin.from("gdj_fedapay_checkouts").insert({
+      user_id: user.id, wallet_account_id: wallet.id, amount_xof: amountXof,
+      amount_gdj: amountXof * 4, idempotency_key: idempotencyKey, status: "creating",
+    }).select("id").single();
+    if (reserveError || !reservation) {
+      return NextResponse.json({ error: "Impossible de réserver cette demande de paiement. Réessaie avec la même clé." }, { status: 409 });
+    }
+    reservationId = reservationId;
   }
 
   const base = fedapayApiBase();
   const appOrigin = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
   if (!appOrigin) {
-    await admin.from("gdj_fedapay_checkouts").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", reservation.id);
+    await admin.from("gdj_fedapay_checkouts").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", reservationId);
     return NextResponse.json({ error: "URL publique MerKora non configurée pour le retour de paiement." }, { status: 503 });
   }
   const callback = new URL("/account/wallet", appOrigin).toString();
@@ -93,11 +108,11 @@ export async function POST(request: NextRequest) {
 
     const { error: updateError } = await admin.from("gdj_fedapay_checkouts").update({
       fedapay_transaction_id: transactionId, checkout_url: checkoutUrl, status: "pending", updated_at: new Date().toISOString(),
-    }).eq("id", reservation.id);
+    }).eq("id", reservationId);
     if (updateError) throw new Error("Unable to persist FedaPay transaction");
     return NextResponse.json({ checkoutUrl, transactionId, replayed: false }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    await admin.from("gdj_fedapay_checkouts").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", reservation.id);
+    await admin.from("gdj_fedapay_checkouts").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", reservationId);
     return NextResponse.json({ error: "FedaPay n'a pas pu préparer le paiement. Aucun GDJ n'a été crédité." }, { status: 502 });
   }
 }
