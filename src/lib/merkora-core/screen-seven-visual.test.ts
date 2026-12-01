@@ -96,6 +96,19 @@ describe("buildScreenSevenVisualModel", () => {
     expect(model.sections.map((section) => section.title)).toEqual(expect.arrayContaining(["Centre de contrôle des missions", "Cartographie céleste interactive"]));
   });
 
+  it("supports a fully custom product type with no predefined business domain", () => {
+    const profile: SolutionProductProfile = { ...ecommerceProfile, projectName: "Atlas des mémoires sonores", productTypeId: "custom_product", domainIds: [], navigationStyle: "contextual", brandingMode: "to_define" };
+    const proposal = makeProposal(profile, [
+      { id: "sound-map", title: "Carte interactive des archives sonores", description: "Explorer des sons par lieu, époque et ambiance.", status: "accepted", source: "validated_definition", sourceIds: [] },
+      { id: "audio-stories", title: "Récits audio géolocalisés", description: "Écouter les récits associés à un lieu.", status: "suggested", source: "knowledge_suggestion", sourceIds: [] },
+    ]);
+    const model = buildScreenSevenVisualModel(proposal, buildWorkspacePlan(profile), "teal");
+    expect(model.productTypeLabel).toMatch(/personnalisé/i);
+    expect(model.family).toBe("general");
+    expect(model.sections.map((item) => item.title)).toEqual(expect.arrayContaining(["Carte interactive des archives sonores", "Récits audio géolocalisés"]));
+    expect(model.visualPrompt).toMatch(/Atlas des mémoires sonores/);
+  });
+
   it("accepts every supported visual palette", () => {
     const palettes: ScreenSevenPalette[] = ["blue", "violet", "emerald", "amber", "rose", "teal", "slate"];
     for (const palette of palettes) {
