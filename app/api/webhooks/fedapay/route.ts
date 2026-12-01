@@ -1,0 +1,72 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { fedapayApiBase, unwrapFedaPay, verifyFedaPaySignature } from "@/lib/payments/fedapay";
+
+export const dynamic = "force-dynamic";
+
+function adminClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+}
+
+export async function POST(request: NextRequest) {
+  const secret = process.env.FEDAPAY_WEBHOOK_SECRET;
+  const admin = adminClient();
+  if (!secret || !admin || !process.env.FEDAPAY_API_KEY) {
+    return NextResponse.json({ error: "Webhook FedaPay non configuré." }, { status: 503 });
+  }
+
+  const rawBody = await request.text();
+  if (rawBody.length > 256_000) return NextResponse.json({ error: "Payload trop volumineux." }, { status: 413 });
+  if (!verifyFedaPaySignature(rawBody, request.headers.get("x-fedapay-signature"), secret)) {
+    return NextResponse.json({ error: "Signature FedaPay invalide." }, { status: 401 });
+  }
+
+  let event: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
+    event = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Événement JSON invalide." }, { status: 400 });
+  }
+
+  const eventName = String(event.name ?? event.type ?? "");
+  const eventData = event.data && typeof event.data === "object" ? event.data as Record<string, unknown> : {};
+  const transactionId = eventData.id === undefined ? "" : String(eventData.id);
+  if (!transactionId) return NextResponse.json({ error: "Identifiant de transaction absent." }, { status: 400 });
+
+  // We never trust the status or amount carried by the webhook alone.
+  const response = await fetch(fedapayApiBase() + "/transactions/" + encodeURIComponent(transactionId), {
+    headers: { Authorization: "Bearer " + process.env.FEDAPAY_API_KEY, "Content-Type": "application/json" },
+    cache: "no-store",
+  });
+  if (!response.ok) return NextResponse.json({ error: "Vérification de la transaction impossible." }, { status: 502 });
+  const providerJson: unknown = await response.json();
+  const transaction = unwrapFedaPay<Record<string, unknown>>(providerJson);
+  if (!transaction || String(transaction.id) !== transactionId) return NextResponse.json({ error: "Transaction FedaPay incohérente." }, { status: 400 });
+
+  const status = String(transaction.status ?? "").toLowerCase();
+  const amount = Number(transaction.amount);
+  const currency = transaction.currency && typeof transaction.currency === "object"
+    ? String((transaction.currency as Record<string, unknown>).iso ?? "") : "";
+  if (status === "approved" || status === "transferred") {
+    if (!Number.isSafeInteger(amount) || currency.toUpperCase() !== "XOF") {
+      return NextResponse.json({ error: "Montant ou devise FedaPay invalide." }, { status: 400 });
+    }
+    const { data, error } = await admin.rpc("gdj_settle_fedapay_wallet_topup", {
+      p_fedapay_transaction_id: transactionId, p_amount_xof: amount,
+    });
+    if (error || !data) return NextResponse.json({ error: "Le règlement GDJ n'a pas pu être confirmé." }, { status: 409 });
+    return NextResponse.json({ received: true, settlement: data }, { headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (["declined", "canceled", "refunded"].includes(status)) {
+    await admin.from("gdj_fedapay_checkouts").update({
+      status, updated_at: new Date().toISOString(),
+    }).eq("fedapay_transaction_id", transactionId).neq("status", "approved");
+  }
+  // A pending event is acknowledged but never credits a wallet.
+  return NextResponse.json({ received: true, status }, { headers: { "Cache-Control": "no-store" } });
+}
