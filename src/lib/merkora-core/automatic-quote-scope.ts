@@ -78,7 +78,7 @@ export function buildAutomaticScopeItems(input: BuildAutomaticScopeInput): Quote
         domainId,
         capabilityId: resolved?.capabilityId ?? capabilityId ?? `unmapped:${component.id}`,
         ...(pricing.moduleId ? { moduleId: pricing.moduleId } : {}),
-        ...(pricing.billingKey ? { billingKey: pricing.billingKey } : {}),
+        ...((pricing.billingKey ?? resolved?.capabilityId) ? { billingKey: pricing.billingKey ?? resolved?.capabilityId } : {}),
         billingTreatment,
         commercialRole: pricing.commercialRole ?? "module",
         ...(resolved ? { tariffRuleId: resolved.id, unitLabel: resolved.unitLabel } : {}),
