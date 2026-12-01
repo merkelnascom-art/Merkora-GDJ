@@ -64,6 +64,7 @@ describe("screen 07 — role workspaces and product launch", () => {
     const simulateCustom = simulateWorkspaceAction as unknown as (current: typeof plan, kind: string, title: string, actorRoleId: string) => typeof plan;
     const result = simulateCustom(plan, "project_action", "Démarrer une partie", "end_user");
     expect(result.events[0]?.title).toBe("Démarrer une partie");
+    expect(result.version).toBe(plan.version);
     expect(result.events[0]?.description).toMatch(/simulation/i);
     expect(result.events[0]?.visibleToRoleIds).toEqual(expect.arrayContaining(["project_owner_admin", "end_user"]));
   });
