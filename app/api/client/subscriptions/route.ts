@@ -24,7 +24,15 @@ export async function GET() {
     .eq("user_id", user.id).maybeSingle();
   if (error) return NextResponse.json({ error: "Impossible de lire l’abonnement du compte." }, { status: 503 });
 
-  let subscription = subscriptionRecord;
+  type SubscriptionWithOrderQuota = NonNullable<typeof subscriptionRecord> & {
+    project_order_quota: {
+      limit: number;
+      used: number;
+      remaining: number;
+      period_started_at: string;
+    };
+  };
+  let subscription: SubscriptionWithOrderQuota | null = subscriptionRecord as SubscriptionWithOrderQuota | null;
   if (subscriptionRecord) {
     const planId = subscriptionRecord.plan_id as SubscriptionPlanId;
     const { count, error: usageError } = await supabase.from("client_project_order_entitlements")
