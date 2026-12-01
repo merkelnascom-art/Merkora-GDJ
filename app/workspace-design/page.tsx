@@ -32,7 +32,15 @@ export default function WorkspaceDesignPage() {
   const [visualPalette, setVisualPalette] = useState<ScreenSevenPalette>("blue");
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [selectedRoleId, setSelectedRoleId] = useState("");
-  const [submission, setSubmission] = useState<{ id: string; project_title: string; admin_status: string; created_at: string } | null>(null);
+  const [submission, setSubmission] = useState<{
+    id: string;
+    project_title: string;
+    admin_status: string;
+    created_at: string;
+    quotePreview?: { status?: string; customerTotalXof?: number; customerTotalGdj?: number; totalXof?: number; customerCanAccept?: boolean } | null;
+    pricingStatus?: { status?: string; note?: string; estimatedTotalXof?: number; estimatedTotalGdj?: number } | null;
+    quotePublication?: { status?: string; quoteVersionId?: string; versionNumber?: number; customerTotalXof?: number; customerTotalGdj?: number } | null;
+  } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
   const submissionLookupRef = useRef(0);
@@ -86,8 +94,13 @@ export default function WorkspaceDesignPage() {
       .then(async (response) => {
         const body = await response.json().catch(() => ({})) as {
           request?: { id: string; project_title: string; admin_status: string; created_at: string } | null;
+          quotePreview?: { status?: string; customerTotalXof?: number; customerTotalGdj?: number; totalXof?: number; customerCanAccept?: boolean } | null;
+          pricingStatus?: { status?: string; note?: string; estimatedTotalXof?: number; estimatedTotalGdj?: number } | null;
+          quotePublication?: { status?: string; quoteVersionId?: string; versionNumber?: number; customerTotalXof?: number; customerTotalGdj?: number } | null;
         };
-        if (lookupId === submissionLookupRef.current && response.ok) setSubmission(body.request ?? null);
+        if (lookupId === submissionLookupRef.current && response.ok) {
+          setSubmission(body.request ? { ...body.request, quotePreview: body.quotePreview, pricingStatus: body.pricingStatus, quotePublication: body.quotePublication } : null);
+        }
       })
       .catch(() => undefined);
     return () => { submissionLookupRef.current += 1; };
@@ -169,11 +182,14 @@ export default function WorkspaceDesignPage() {
         request?: { id: string; project_title: string; admin_status: string; created_at: string };
         alreadySubmitted?: boolean;
         error?: string;
+        quotePreview?: { status?: string; customerTotalXof?: number; customerTotalGdj?: number; totalXof?: number; customerCanAccept?: boolean } | null;
+        pricingStatus?: { status?: string; note?: string; estimatedTotalXof?: number; estimatedTotalGdj?: number } | null;
+        quotePublication?: { status?: string; quoteVersionId?: string; versionNumber?: number; customerTotalXof?: number; customerTotalGdj?: number } | null;
       };
       if (!response.ok || !body.request) {
         throw new Error(body.error ?? "La transmission du dossier au PCTD a échoué.");
       }
-      setSubmission(body.request);
+      setSubmission({ ...body.request, quotePreview: body.quotePreview, pricingStatus: body.pricingStatus, quotePublication: body.quotePublication });
       setNotice(body.alreadySubmitted
         ? "Cette version de ta maquette avait déjà été transmise. Le suivi existant a été retrouvé."
         : "Ta maquette validée et ton dossier ont été transmis au PCTD.");
@@ -368,13 +384,18 @@ export default function WorkspaceDesignPage() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10, margin: "18px 0" }}>
                 <div><strong>1. Maquette validée</strong><p style={styles.muted}>Tes choix de conception sont figés dans une version datée.</p><span className="mk-solution-count">{submission ? "Enregistrée" : "À valider"}</span></div>
                 <div><strong>2. Dossier transmis au PCTD</strong><p style={styles.muted}>L'équipe reçoit le dossier et définit le périmètre commercial à partir des tarifs administrés.</p><span className="mk-solution-count">{submission ? "Transmis" : "En attente"}</span></div>
-                <div><strong>3. Devis et paiement</strong><p style={styles.muted}>Le devis sera préparé puis publié par l'administration. Tu pourras ensuite l'accepter ou le refuser.</p><span className="mk-solution-count">Après étude</span></div>
+                <div><strong>3. Devis et paiement</strong><p style={styles.muted}>Le moteur calcule les prestations à partir des tarifs actifs. Un devis complet est publié automatiquement ; seules les exceptions passent en vérification.</p><span className="mk-solution-count">{submission?.quotePublication?.status === "published" ? "Devis publié" : submission?.pricingStatus?.status === "needs_pricing_review" ? "Vérification nécessaire" : submission ? "Calcul effectué" : "Après validation"}</span></div>
               </div>
               {submission ? (
                 <div role="status" style={{ border: "1px solid #b8dfce", borderRadius: 12, padding: 14, background: "#f1faf5" }}>
                   <strong>Dossier transmis au PCTD</strong>
                   <p style={styles.muted}>Référence : {submission.id}</p>
                   <p style={styles.muted}>Statut administratif : {submission.admin_status}. Tu retrouveras la suite dans ton espace Devis.</p>
+                  {submission.quotePublication?.status === "published" ? (
+                    <p style={{ ...styles.muted, fontWeight: 800, color: "#176b58" }}>Devis automatique publié · Version {submission.quotePublication.versionNumber ?? 1} · {Number(submission.quotePublication.customerTotalGdj ?? submission.quotePreview?.customerTotalGdj ?? 0).toLocaleString("fr-FR")} GDJ ({Number(submission.quotePublication.customerTotalXof ?? submission.quotePreview?.customerTotalXof ?? 0).toLocaleString("fr-FR")} FCFA).</p>
+                  ) : submission.quotePreview ? (
+                    <p style={{ ...styles.muted, fontWeight: 700 }}>{submission.pricingStatus?.note ?? "Estimation préparée."} {submission.quotePreview.status === "ready" ? `Montant calculé : ${Number(submission.quotePreview.customerTotalGdj ?? 0).toLocaleString("fr-FR")} GDJ.` : "Le PCTD doit compléter les règles tarifaires manquantes."}</p>
+                  ) : null}
                 </div>
               ) : (
                 <button type="button" className="mk-continue-button" onClick={() => void submitDesign()} disabled={isSubmitting}>
