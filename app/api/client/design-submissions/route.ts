@@ -244,7 +244,9 @@ export async function POST(request: NextRequest) {
         pricingStatus: isRecord(existingPayload.pctdPreparation) ? existingPayload.pctdPreparation : null,
         quotePublication: quotePublicationError
           ? { status: "needs_pricing_review", reason: "La publication automatique nécessite une vérification PCTD." }
-          : quotePublication,
+          : isRecord(quotePublication) && quotePublication.status === "already_published"
+            ? { ...quotePublication, status: "published" }
+            : quotePublication,
       }, { headers: { "Cache-Control": "no-store" } });
     }
     return NextResponse.json({ error: "Cette version du dossier a déjà été transmise. Actualise le suivi avant de réessayer." }, { status: 409 });
@@ -271,7 +273,9 @@ export async function POST(request: NextRequest) {
     pricingStatus: submission.payload.pctdPreparation,
     quotePublication: quotePublicationError
       ? { status: "needs_pricing_review", reason: "La publication automatique nécessite une vérification PCTD." }
-      : quotePublication,
+      : isRecord(quotePublication) && quotePublication.status === "already_published"
+        ? { ...quotePublication, status: "published" }
+        : quotePublication,
   }, {
     status: 201,
     headers: { "Cache-Control": "no-store" },
