@@ -5,6 +5,7 @@ import { buildScreenSevenSubmission } from "@/lib/merkora-core/screen-seven-subm
 import type { SolutionProposal } from "@/lib/merkora-core/solution-proposal";
 import type { WorkspacePlan } from "@/lib/merkora-core/screen-seven";
 import type { ScreenSevenPalette } from "@/lib/merkora-core/screen-seven-visual";
+import type { ManagedTariffRule } from "@/lib/merkora-core/tariff-registry";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +114,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "La proposition, les espaces ou les choix visuels sont incomplets." }, { status: 422 });
   }
 
+  const { data: tariffRows, error: tariffError } = await supabase.from("pctd_tariff_rules")
+    .select("id,label,description,capability_id,domain_ids,module_ids,billing_mode,unit_price_xof,unit_label,complexity_multipliers,status,valid_from,valid_until,version,updated_at")
+    .eq("status", "active");
+  if (tariffError) {
+    return NextResponse.json({ error: "Le référentiel tarifaire actif est momentanément indisponible. La maquette n'a pas été transmise." }, { status: 503 });
+  }
+  const tariffRules: ManagedTariffRule[] = (tariffRows ?? []).map((rule) => ({
+    id: rule.id,
+    name: rule.label,
+    description: rule.description ?? undefined,
+    capabilityId: rule.capability_id,
+    domainIds: rule.domain_ids ?? undefined,
+    moduleIds: rule.module_ids ?? undefined,
+    billingMode: rule.billing_mode,
+    unitPriceXof: Number(rule.unit_price_xof),
+    unitLabel: rule.unit_label,
+    complexityMultipliers: rule.complexity_multipliers ?? {},
+    status: rule.status,
+    validFrom: rule.valid_from ?? undefined,
+    validUntil: rule.valid_until ?? undefined,
+    version: Number(rule.version),
+    updatedAt: rule.updated_at,
+  }));
+
   let submission;
   try {
     submission = buildScreenSevenSubmission({
@@ -121,6 +146,7 @@ export async function POST(request: NextRequest) {
       palette: palette as ScreenSevenPalette,
       device: device as typeof devices[number],
       approvedAt: new Date().toISOString(),
+      tariffRules,
     });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Le dossier ne peut pas être validé." }, { status: 422 });
