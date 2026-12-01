@@ -52,8 +52,11 @@ describe("buildScreenSevenSubmission", () => {
     });
     expect(result.payload.pctdScopeItems).toEqual([]);
     expect(result.payload.pctdPreparation).toMatchObject({ status: "awaiting_commercial_review" });
-    const dossier = result.payload.projectDossier as { proposal: SolutionProposal };
+    const dossier = result.payload.projectDossier as { proposal: SolutionProposal; visualModel: { family: string; heroAction: string; sections: Array<{ id: string; status: string }> } };
     expect(dossier.proposal.components.map((item) => item.status)).toEqual(["accepted", "suggested"]);
+    expect(dossier.visualModel.family).toBe("gaming");
+    expect(dossier.visualModel.heroAction).toMatch(/jouer|aventure/i);
+    expect(dossier.visualModel.sections.find((item) => item.id === "rooms")?.status).toBe("accepted");
     expect(dossier.proposal.unresolvedPoints).toContain("Règles de modération à préciser");
     expect(JSON.stringify(result.payload)).not.toMatch(/FCFA|GDJ|unitPrice|amountXof/i);
   });
