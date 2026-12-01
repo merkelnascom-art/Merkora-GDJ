@@ -13,6 +13,8 @@ declare
   v_group_id uuid;
   v_version_id uuid;
   v_evaluation_id uuid;
+  v_published_version_id uuid;
+  v_published_evaluation_id uuid;
   v_valid_until date;
   v_total_xof bigint;
   v_total_gdj bigint;
@@ -110,6 +112,8 @@ begin
   v_group_id := gen_random_uuid();
   v_version_id := gen_random_uuid();
   v_evaluation_id := gen_random_uuid();
+  v_published_version_id := gen_random_uuid();
+  v_published_evaluation_id := gen_random_uuid();
 
   insert into public.client_quotes (id, request_id, client_user_id, created_by)
   values (v_group_id, p_request_id, v_user_id, v_user_id);
@@ -128,7 +132,7 @@ begin
       'customerTotalGdj', v_total_gdj,
       'totalGdj', v_total_gdj
     ),
-    'XOF', v_total_xof, v_valid_until, now(), v_user_id
+    'XOF', v_total_xof, v_valid_until, null, v_user_id
   );
 
   select jsonb_build_object(
@@ -153,11 +157,41 @@ begin
     v_quote, v_tariff_version, 'XOF', v_total_xof, 'ready', v_version_id
   );
 
+  -- Preserve the established PCTD lifecycle: save an immutable draft version,
+  -- then publish a second immutable version just as the admin publish RPC does.
+  insert into public.client_quote_versions (
+    id, quote_id, client_user_id, version_number, snapshot,
+    currency, total_amount, valid_until, published_at, created_by
+  ) values (
+    v_published_version_id, v_group_id, v_user_id, 2,
+    jsonb_build_object(
+      'quote', v_quote,
+      'merKoraServiceTotalXof', v_service_xof,
+      'externalCostsXof', v_external_xof,
+      'customerTotalXof', v_total_xof,
+      'merKoraServiceTotalGdj', v_service_xof * 4,
+      'customerTotalGdj', v_total_gdj,
+      'totalGdj', v_total_gdj
+    ),
+    'XOF', v_total_xof, v_valid_until, now(), v_user_id
+  );
+
+  insert into public.pctd_quote_evaluations (
+    id, journey, source_type, source_id, client_user_id,
+    scope_snapshot, tariff_snapshot, calculation_snapshot,
+    tariff_set_version, currency, total_amount_xof, status, quote_version_id
+  ) values (
+    v_published_evaluation_id, 'drt', 'client_request', p_request_id::text, v_user_id,
+    jsonb_build_object('commercialMode', 'custom_modular', 'items', v_scope),
+    coalesce(v_tariff_snapshot, jsonb_build_object('version', v_tariff_version, 'ruleIds', '[]'::jsonb)),
+    v_quote, v_tariff_version, 'XOF', v_total_xof, 'ready', v_published_version_id
+  );
+
   return jsonb_build_object(
     'status', 'published',
     'quote_id', v_group_id,
-    'quote_version_id', v_version_id,
-    'version_number', 1,
+    'quote_version_id', v_published_version_id,
+    'version_number', 2,
     'published_at', now(),
     'total_xof', v_total_xof,
     'total_gdj', v_total_gdj
