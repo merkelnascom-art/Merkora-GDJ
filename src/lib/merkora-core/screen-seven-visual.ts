@@ -132,6 +132,7 @@ function defaultAction(productTypeId: SolutionProductTypeId): string {
     generator: "Créer un premier résultat",
     architecture_workspace: "Explorer le projet",
     operational_solution: "Voir les opérations",
+    custom_product: "Explorer le projet",
   };
   return actions[productTypeId];
 }
