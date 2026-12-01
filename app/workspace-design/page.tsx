@@ -19,6 +19,23 @@ import { expandTariffDomainIds } from "../../src/lib/merkora-core/tariff-domain-
 
 const PROPOSAL_KEY = "merkora-v2-solution-proposal";
 const PLAN_KEY = "merkora-v2-screen-seven-plan";
+type ClientQuotePreview = {
+  status?: string;
+  customerTotalXof?: number;
+  customerTotalGdj?: number;
+  totalXof?: number;
+  customerCanAccept?: boolean;
+  lines?: Array<{
+    itemId: string;
+    label: string;
+    quantity: number;
+    unitPriceXof: number;
+    unitLabel?: string;
+    amountXof: number;
+    status: string;
+  }>;
+};
+
 type ClientTariffCatalogEntry = {
   id: string;
   label: string;
@@ -48,7 +65,7 @@ export default function WorkspaceDesignPage() {
     project_title: string;
     admin_status: string;
     created_at: string;
-    quotePreview?: { status?: string; customerTotalXof?: number; customerTotalGdj?: number; totalXof?: number; customerCanAccept?: boolean } | null;
+    quotePreview?: ClientQuotePreview | null;
     pricingStatus?: { status?: string; note?: string; estimatedTotalXof?: number; estimatedTotalGdj?: number } | null;
     quotePublication?: { status?: string; quoteVersionId?: string; versionNumber?: number; customerTotalXof?: number; customerTotalGdj?: number } | null;
   } | null>(null);
@@ -107,7 +124,7 @@ export default function WorkspaceDesignPage() {
       .then(async (response) => {
         const body = await response.json().catch(() => ({})) as {
           request?: { id: string; project_title: string; admin_status: string; created_at: string } | null;
-          quotePreview?: { status?: string; customerTotalXof?: number; customerTotalGdj?: number; totalXof?: number; customerCanAccept?: boolean } | null;
+          quotePreview?: ClientQuotePreview | null;
           pricingStatus?: { status?: string; note?: string; estimatedTotalXof?: number; estimatedTotalGdj?: number } | null;
           quotePublication?: { status?: string; quoteVersionId?: string; versionNumber?: number; customerTotalXof?: number; customerTotalGdj?: number } | null;
         };
@@ -245,7 +262,7 @@ export default function WorkspaceDesignPage() {
         request?: { id: string; project_title: string; admin_status: string; created_at: string };
         alreadySubmitted?: boolean;
         error?: string;
-        quotePreview?: { status?: string; customerTotalXof?: number; customerTotalGdj?: number; totalXof?: number; customerCanAccept?: boolean } | null;
+        quotePreview?: ClientQuotePreview | null;
         pricingStatus?: { status?: string; note?: string; estimatedTotalXof?: number; estimatedTotalGdj?: number } | null;
         quotePublication?: { status?: string; quoteVersionId?: string; versionNumber?: number; customerTotalXof?: number; customerTotalGdj?: number } | null;
       };
@@ -498,7 +515,20 @@ export default function WorkspaceDesignPage() {
                   {submission.quotePublication?.status === "published" ? (
                     <p style={{ ...styles.muted, fontWeight: 800, color: "#176b58" }}>Devis automatique publié · Version {submission.quotePublication.versionNumber ?? 1} · {Number(submission.quotePublication.customerTotalGdj ?? submission.quotePreview?.customerTotalGdj ?? 0).toLocaleString("fr-FR")} GDJ ({Number(submission.quotePublication.customerTotalXof ?? submission.quotePreview?.customerTotalXof ?? 0).toLocaleString("fr-FR")} FCFA).</p>
                   ) : submission.quotePreview ? (
-                    <p style={{ ...styles.muted, fontWeight: 700 }}>{submission.pricingStatus?.note ?? "Estimation préparée."} {submission.quotePreview.status === "ready" ? `Montant calculé : ${Number(submission.quotePreview.customerTotalGdj ?? 0).toLocaleString("fr-FR")} GDJ.` : "Le PCTD doit compléter les règles tarifaires manquantes."}</p>
+                    <>
+                      <p style={{ ...styles.muted, fontWeight: 700 }}>{submission.pricingStatus?.note ?? "Estimation préparée."} {submission.quotePreview.status === "ready" ? `Montant calculé : ${Number(submission.quotePreview.customerTotalGdj ?? 0).toLocaleString("fr-FR")} GDJ.` : "Le PCTD doit compléter les règles tarifaires manquantes."}</p>
+                      {submission.quotePreview.lines && submission.quotePreview.lines.length > 0 && (
+                        <div style={{ display: "grid", gap: 7, marginTop: 12 }}>
+                          <strong style={{ fontSize: 12 }}>Détail du calcul</strong>
+                          {submission.quotePreview.lines.map((line) => (
+                            <div key={line.itemId} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid #dce9e2", paddingTop: 7, fontSize: 12 }}>
+                              <span>{line.label} · {line.quantity} {line.unitLabel ?? "unité"} × {Number(line.unitPriceXof ?? 0).toLocaleString("fr-FR")} FCFA</span>
+                              <strong>{Number(line.amountXof ?? 0).toLocaleString("fr-FR")} FCFA</strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   ) : null}
                 </div>
               ) : (
