@@ -78,6 +78,8 @@ export default function WorkspaceDesignPage() {
 
   function persist(next: WorkspacePlan) {
     setPlan(next);
+    setSubmission(null);
+    setSubmissionError("");
     try {
       window.sessionStorage.setItem(PLAN_KEY, JSON.stringify(next));
     } catch {
@@ -218,11 +220,15 @@ export default function WorkspaceDesignPage() {
               palette={visualPalette}
               onPaletteChange={(next) => {
                 setVisualPalette(next);
+                setSubmission(null);
+                setSubmissionError("");
                 try { window.sessionStorage.setItem("merkora-v2-screen-seven-palette", next); } catch { setNotice("La couleur est appliquée à cet aperçu, mais n'a pas pu être conservée dans cette session."); }
               }}
               device={previewDevice}
               onDeviceChange={(next) => {
                 setPreviewDevice(next);
+                setSubmission(null);
+                setSubmissionError("");
                 try { window.sessionStorage.setItem("merkora-v2-screen-seven-device", next); } catch { setNotice("L'appareil est appliqué à cet aperçu, mais n'a pas pu être conservé dans cette session."); }
               }}
             />}
