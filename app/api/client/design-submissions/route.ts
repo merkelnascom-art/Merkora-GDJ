@@ -54,6 +54,24 @@ export async function GET(request: NextRequest) {
   if (authError || !user) return NextResponse.json({ error: "Connecte-toi pour consulter l'état de transmission." }, { status: 401 });
 
   const params = new URL(request.url).searchParams;
+  if (params.get("tariffCatalog") === "1") {
+    const { data: activeTariffs, error: activeTariffError } = await supabase.from("pctd_tariff_rules")
+      .select("id,label,capability_id,domain_ids,billing_mode,unit_price_xof,unit_label")
+      .eq("status", "active")
+      .order("label", { ascending: true });
+    if (activeTariffError) return NextResponse.json({ error: "Le catalogue tarifaire est momentanément indisponible." }, { status: 503 });
+    return NextResponse.json({
+      tariffs: (activeTariffs ?? []).map((rule) => ({
+        id: rule.id,
+        label: rule.label,
+        capabilityId: rule.capability_id,
+        domainIds: rule.domain_ids ?? [],
+        billingMode: rule.billing_mode,
+        unitPriceXof: Number(rule.unit_price_xof),
+        unitLabel: rule.unit_label,
+      })),
+    }, { headers: { "Cache-Control": "private, max-age=60" } });
+  }
   const projectId = params.get("projectId") ?? "";
   const proposalVersion = Number(params.get("proposalVersion"));
   const workspaceVersion = Number(params.get("workspaceVersion"));
