@@ -18,6 +18,16 @@ import type { ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven
 
 const PROPOSAL_KEY = "merkora-v2-solution-proposal";
 const PLAN_KEY = "merkora-v2-screen-seven-plan";
+type ClientTariffCatalogEntry = {
+  id: string;
+  label: string;
+  capabilityId: string;
+  domainIds: string[];
+  billingMode: "fixed" | "variable" | "included" | "manual_review";
+  unitPriceXof: number;
+  unitLabel: string;
+};
+
 const styles: Record<string, React.CSSProperties> = {
   panel: { background: "#ffffff", border: "1px solid #dce4ee", borderRadius: 18, padding: 20, color: "#1f2937" },
   muted: { color: "#536176", lineHeight: 1.6 },
@@ -43,6 +53,8 @@ export default function WorkspaceDesignPage() {
   } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
+  const [tariffCatalog, setTariffCatalog] = useState<ClientTariffCatalogEntry[]>([]);
+  const [tariffCatalogError, setTariffCatalogError] = useState("");
   const submissionLookupRef = useRef(0);
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState("");
@@ -106,10 +118,59 @@ export default function WorkspaceDesignPage() {
     return () => { submissionLookupRef.current += 1; };
   }, [loaded, proposal?.projectId, proposal?.version, plan?.version, visualPalette, previewDevice]);
 
+  useEffect(() => {
+    if (!loaded || !proposal) return;
+    let active = true;
+    void fetch("/api/client/design-submissions?tariffCatalog=1", { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({})) as { tariffs?: ClientTariffCatalogEntry[]; error?: string };
+        if (!response.ok) throw new Error(body.error ?? "Catalogue tarifaire indisponible.");
+        if (active) setTariffCatalog(Array.isArray(body.tariffs) ? body.tariffs : []);
+      })
+      .catch((error) => {
+        if (active) setTariffCatalogError(error instanceof Error ? error.message : "Catalogue tarifaire indisponible.");
+      });
+    return () => { active = false; };
+  }, [loaded, proposal?.projectId]);
+
   const selectedRole = useMemo(
     () => plan?.roles.find((role) => role.id === selectedRoleId) ?? plan?.roles[0] ?? null,
     [plan, selectedRoleId],
   );
+
+  function variableTariffFor(component: SolutionProposal["components"][number]) {
+    if (!proposal) return undefined;
+    const normalize = (value: string) => value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").trim().toLocaleLowerCase("fr").replace(/\\s+/g, " ");
+    return tariffCatalog.find((rule) =>
+      rule.billingMode === "variable" &&
+      normalize(rule.label) === normalize(component.title) &&
+      (!rule.domainIds.length || rule.domainIds.some((domain) => proposal.productProfile?.domainIds.includes(domain))),
+    );
+  }
+
+  function updateComponentQuantity(componentId: string, tariff: ClientTariffCatalogEntry, rawValue: string) {
+    const quantity = rawValue.trim() === "" ? undefined : Number(rawValue);
+    if (quantity !== undefined && (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000)) return;
+    setProposal((current) => {
+      if (!current) return current;
+      const next: SolutionProposal = {
+        ...current,
+        components: current.components.map((component) => component.id === componentId
+          ? {
+              ...component,
+              pricing: {
+                ...component.pricing,
+                capabilityId: tariff.capabilityId,
+                tariffRuleId: tariff.id,
+                ...(quantity === undefined ? { quantity: undefined } : { quantity }),
+              },
+            }
+          : component),
+      };
+      try { window.sessionStorage.setItem(PROPOSAL_KEY, JSON.stringify({ proposal: next })); } catch { /* keep the current screen usable */ }
+      return next;
+    });
+  }
 
   function persist(next: WorkspacePlan) {
     const designChanged = next.version !== plan?.version;
