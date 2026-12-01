@@ -1,5 +1,6 @@
 import type { QuoteScopeItem } from "./quote-engine";
 import type { ManagedTariffRule } from "./tariff-registry";
+import { expandTariffDomainIds } from "./tariff-domain-mapping";
 
 export interface AutomaticPricingComponent {
   id: string;
@@ -44,18 +45,20 @@ export function buildAutomaticScopeItems(input: BuildAutomaticScopeInput): Quote
     .map((component) => {
       const pricing = component.pricing ?? {};
       const domains = component.domainIds?.length ? component.domainIds : input.domainIds;
+      const tariffDomains = expandTariffDomainIds(domains);
       const capabilityId = pricing.capabilityId?.trim();
       const requestedRuleId = pricing.tariffRuleId?.trim();
       const candidates = input.tariffRules.filter((rule) => {
-        if (rule.status !== "active" || !matchesDomain(rule, domains)) return false;
+        if (rule.status !== "active" || !matchesDomain(rule, tariffDomains)) return false;
         if (requestedRuleId) return rule.id === requestedRuleId;
         if (capabilityId) return rule.capabilityId === capabilityId;
         return normalizeLabel(rule.name) === normalizeLabel(component.title);
       });
 
       const resolved = candidates.length === 1 ? candidates[0] : undefined;
-      const domainId = resolved?.domainIds?.find((domain) => domains.includes(domain))
+      const domainId = resolved?.domainIds?.find((domain) => tariffDomains.includes(domain))
         ?? domains[0]
+        ?? tariffDomains[0]
         ?? "general";
       const missingVariableQuantity = resolved?.billingMode === "variable"
         && (!Number.isSafeInteger(pricing.quantity) || (pricing.quantity ?? 0) < 1 || (pricing.quantity ?? 0) > 100000);
