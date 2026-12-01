@@ -58,7 +58,8 @@ export async function GET(request: NextRequest) {
     const { data: activeTariffs, error: activeTariffError } = await supabase.from("pctd_tariff_rules")
       .select("id,label,capability_id,domain_ids,billing_mode,unit_price_xof,unit_label")
       .eq("status", "active")
-      .order("label", { ascending: true });
+      .order("label", { ascending: true })
+      .limit(5000);
     if (activeTariffError) return NextResponse.json({ error: "Le catalogue tarifaire est momentanément indisponible." }, { status: 503 });
     return NextResponse.json({
       tariffs: (activeTariffs ?? []).map((rule) => ({
@@ -168,7 +169,8 @@ export async function POST(request: NextRequest) {
 
   const { data: tariffRows, error: tariffError } = await supabase.from("pctd_tariff_rules")
     .select("id,label,description,capability_id,domain_ids,module_ids,billing_mode,unit_price_xof,unit_label,complexity_multipliers,status,valid_from,valid_until,version,updated_at")
-    .eq("status", "active");
+    .eq("status", "active")
+    .limit(5000);
   if (tariffError) {
     return NextResponse.json({ error: "Le référentiel tarifaire actif est momentanément indisponible. La maquette n'a pas été transmise." }, { status: 503 });
   }
