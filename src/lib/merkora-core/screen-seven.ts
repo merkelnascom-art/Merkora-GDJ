@@ -16,7 +16,7 @@ export interface WorkspaceRole extends SolutionProductRole {
 
 export interface WorkspaceEvent {
   id: string;
-  kind: "customer_order_created" | "staff_attendance_recorded" | "learner_grade_published";
+  kind: "customer_order_created" | "staff_attendance_recorded" | "learner_grade_published" | "project_action";
   title: string;
   description: string;
   visibleToRoleIds: string[];
@@ -150,8 +150,29 @@ export function addWorkspaceRole(
 export function simulateWorkspaceAction(
   plan: WorkspacePlan,
   kind: WorkspaceEvent["kind"],
+  actionTitle?: string,
+  actorRoleId?: string,
 ): WorkspacePlan {
-  const targets: Record<WorkspaceEvent["kind"], { title: string; description: string; roleIds: string[] }> = {
+  if (kind === "project_action") {
+    const title = actionTitle?.trim();
+    if (!title) throw new Error("Choisis une fonctionnalité du projet à simuler.");
+    const activeRoleIds = new Set(plan.roles.filter((role) => role.enabled).map((role) => role.id));
+    const actor = actorRoleId && activeRoleIds.has(actorRoleId)
+      ? actorRoleId
+      : plan.roles.find((role) => role.enabled && role.scope !== "owner")?.id;
+    const visibleToRoleIds = [...new Set(["project_owner_admin", actor].filter((id): id is string => Boolean(id && activeRoleIds.has(id))) )];
+    const event: WorkspaceEvent = {
+      id: `demo-event-${plan.version + 1}`,
+      kind,
+      title,
+      description: `Simulation de la fonctionnalité « ${title} » depuis l'espace sélectionné. Aucun enregistrement réel ni aucune opération externe ne sont déclenchés.`,
+      visibleToRoleIds,
+      createdAt: new Date().toISOString(),
+    };
+    return { ...plan, events: [event, ...plan.events], version: plan.version + 1 };
+  }
+
+  const targets: Record<Exclude<WorkspaceEvent["kind"], "project_action">, { title: string; description: string; roleIds: string[] }> = {
     customer_order_created: {
       title: "Nouvelle commande client",
       description: "La commande apparaît dans le suivi commercial et dans la vue de pilotage du propriétaire.",
@@ -168,12 +189,12 @@ export function simulateWorkspaceAction(
       roleIds: ["project_owner_admin", "learner", "teacher"],
     },
   };
-  const target = targets[kind];
+  const target = targets[kind as Exclude<WorkspaceEvent["kind"], "project_action">];
   const visibleToRoleIds = target.roleIds.filter((id) =>
     plan.roles.some((role) => role.id === id && role.enabled),
   );
   const event: WorkspaceEvent = {
-    id: `demo-event-${plan.events.length + 1}`,
+    id: `demo-event-${plan.version + 1}`,
     kind,
     title: target.title,
     description: target.description,
