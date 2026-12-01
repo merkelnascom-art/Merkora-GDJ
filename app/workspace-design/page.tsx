@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   addWorkspaceRole,
   buildWorkspacePlan,
@@ -35,6 +35,7 @@ export default function WorkspaceDesignPage() {
   const [submission, setSubmission] = useState<{ id: string; project_title: string; admin_status: string; created_at: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
+  const submissionLookupRef = useRef(0);
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState("");
   const [newRoleLabel, setNewRoleLabel] = useState("");
@@ -70,6 +71,27 @@ export default function WorkspaceDesignPage() {
     }
     setLoaded(true);
   }, []);
+
+  useEffect(() => {
+    if (!loaded || !proposal || !plan) return;
+    const lookupId = ++submissionLookupRef.current;
+    const query = new URLSearchParams({
+      projectId: proposal.projectId,
+      proposalVersion: String(proposal.version),
+      workspaceVersion: String(plan.version),
+      palette: visualPalette,
+      device: previewDevice,
+    });
+    void fetch(`/api/client/design-submissions?${query.toString()}`, { cache: "no-store" })
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({})) as {
+          request?: { id: string; project_title: string; admin_status: string; created_at: string } | null;
+        };
+        if (lookupId === submissionLookupRef.current && response.ok) setSubmission(body.request ?? null);
+      })
+      .catch(() => undefined);
+    return () => { submissionLookupRef.current += 1; };
+  }, [loaded, proposal?.projectId, proposal?.version, plan?.version, visualPalette, previewDevice]);
 
   const selectedRole = useMemo(
     () => plan?.roles.find((role) => role.id === selectedRoleId) ?? plan?.roles[0] ?? null,
@@ -131,6 +153,7 @@ export default function WorkspaceDesignPage() {
 
   async function submitDesign() {
     if (!proposal || !plan || isSubmitting || submission) return;
+    submissionLookupRef.current += 1;
     setIsSubmitting(true);
     setSubmissionError("");
     try {
