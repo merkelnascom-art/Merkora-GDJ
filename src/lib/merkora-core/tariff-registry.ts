@@ -197,6 +197,7 @@ export function evaluateQuoteWithRegistry(input: RegistryQuoteInput): RegistryQu
         ...item,
         billingTreatment: toQuoteBillingTreatment(resolution.rule),
         tariffRuleId: resolution.rule.id,
+        unitLabel: resolution.rule.unitLabel,
       };
     }
 
