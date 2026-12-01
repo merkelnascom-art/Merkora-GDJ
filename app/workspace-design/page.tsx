@@ -5,6 +5,7 @@ import {
   addWorkspaceRole,
   buildWorkspacePlan,
   getWorkspaceRoleSummary,
+  getWorkspacePermissionLabel,
   setWorkspaceRoleEnabled,
   simulateWorkspaceAction,
   updateWorkspaceRole,
@@ -56,7 +57,7 @@ export default function WorkspaceDesignPage() {
       const savedPlanRaw = window.sessionStorage.getItem(PLAN_KEY);
       const savedPlan = savedPlanRaw ? JSON.parse(savedPlanRaw) as WorkspacePlan : null;
       const initialPlan = savedPlan?.productTypeId === profile.productTypeId && savedPlan?.projectName === profile.projectName
-        ? { ...savedPlan, events: savedPlan.events.filter((event) => event.kind === "project_action") }
+        ? { ...savedPlan, events: Array.isArray(savedPlan.events) ? savedPlan.events.filter((event) => event.kind === "project_action") : [] }
         : buildWorkspacePlan(profile);
       setPlan(initialPlan);
       setSelectedRoleId(initialPlan.roles.find((role) => role.enabled)?.id ?? "");
@@ -256,7 +257,7 @@ export default function WorkspaceDesignPage() {
                         {selectedRole.permissions.map((permission) => (
                           <label key={permission} style={{ display: "flex", gap: 9, alignItems: "center" }}>
                             <input type="checkbox" checked onChange={() => togglePermission(permission)} />
-                            <span>{permission.replace(/_/g, " ")}</span>
+                            <span>{getWorkspacePermissionLabel(permission)}</span>
                           </label>
                         ))}
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
