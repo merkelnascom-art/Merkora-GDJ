@@ -194,11 +194,19 @@ export async function POST(request: NextRequest) {
     }, { status: missingSchema ? 503 : 500 });
   }
 
+  const { data: quotePublication, error: quotePublicationError } = await supabase.rpc(
+    "pctd_publish_auto_quote_from_request",
+    { p_request_id: data.id },
+  );
+
   return NextResponse.json({
     request: data,
     alreadySubmitted: false,
     quotePreview: submission.payload.pctdQuotePreview,
     pricingStatus: submission.payload.pctdPreparation,
+    quotePublication: quotePublicationError
+      ? { status: "needs_pricing_review", reason: "La publication automatique nécessite une vérification PCTD." }
+      : quotePublication,
   }, {
     status: 201,
     headers: { "Cache-Control": "no-store" },
