@@ -515,21 +515,19 @@ export default function WorkspaceDesignPage() {
                   {submission.quotePublication?.status === "published" ? (
                     <p style={{ ...styles.muted, fontWeight: 800, color: "#176b58" }}>Devis automatique publié · Version {submission.quotePublication.versionNumber ?? 1} · {Number(submission.quotePublication.customerTotalGdj ?? submission.quotePreview?.customerTotalGdj ?? 0).toLocaleString("fr-FR")} GDJ ({Number(submission.quotePublication.customerTotalXof ?? submission.quotePreview?.customerTotalXof ?? 0).toLocaleString("fr-FR")} FCFA).</p>
                   ) : submission.quotePreview ? (
-                    <>
-                      <p style={{ ...styles.muted, fontWeight: 700 }}>{submission.pricingStatus?.note ?? "Estimation préparée."} {submission.quotePreview.status === "ready" ? `Montant calculé : ${Number(submission.quotePreview.customerTotalGdj ?? 0).toLocaleString("fr-FR")} GDJ.` : "Le PCTD doit compléter les règles tarifaires manquantes."}</p>
-                      {submission.quotePreview.lines && submission.quotePreview.lines.length > 0 && (
-                        <div style={{ display: "grid", gap: 7, marginTop: 12 }}>
-                          <strong style={{ fontSize: 12 }}>Détail du calcul</strong>
-                          {submission.quotePreview.lines.map((line) => (
-                            <div key={line.itemId} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid #dce9e2", paddingTop: 7, fontSize: 12 }}>
-                              <span>{line.label} · {line.quantity} {line.unitLabel ?? "unité"} × {Number(line.unitPriceXof ?? 0).toLocaleString("fr-FR")} FCFA</span>
-                              <strong>{line.status === "requires_review" ? "À vérifier" : line.status === "included" ? "Inclus" : `${Number(line.amountXof ?? 0).toLocaleString("fr-FR")} FCFA`}</strong>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </>
+                    <p style={{ ...styles.muted, fontWeight: 700 }}>{submission.pricingStatus?.note ?? "Estimation préparée."} {submission.quotePreview.status === "ready" ? `Montant calculé : ${Number(submission.quotePreview.customerTotalGdj ?? 0).toLocaleString("fr-FR")} GDJ.` : "Le PCTD doit compléter les règles tarifaires manquantes."}</p>
                   ) : null}
+                  {submission.quotePreview?.lines && submission.quotePreview.lines.length > 0 && (
+                    <div style={{ display: "grid", gap: 7, marginTop: 12 }}>
+                      <strong style={{ fontSize: 12 }}>Détail du calcul</strong>
+                      {submission.quotePreview.lines.map((line) => (
+                        <div key={line.itemId} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid #dce9e2", paddingTop: 7, fontSize: 12 }}>
+                          <span>{line.label} · {line.quantity} {line.unitLabel ?? "unité"} × {Number(line.unitPriceXof ?? 0).toLocaleString("fr-FR")} FCFA</span>
+                          <strong>{line.status === "requires_review" ? "À vérifier" : line.status === "included" ? "Inclus" : `${Number(line.amountXof ?? 0).toLocaleString("fr-FR")} FCFA`}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <button type="button" className="mk-continue-button" onClick={() => void submitDesign()} disabled={isSubmitting}>
