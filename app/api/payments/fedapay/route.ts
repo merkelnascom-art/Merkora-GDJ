@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
 
   const { data: { user }, error: authError } = await session.auth.getUser();
   if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+  if (!user.email) return NextResponse.json({ error: "Une adresse e-mail doit être renseignée sur le compte avant de payer avec FedaPay." }, { status: 400 });
 
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Données de paiement invalides." }, { status: 400 }); }
@@ -67,7 +68,6 @@ export async function POST(request: NextRequest) {
         currency: { iso: "XOF" },
         callback_url: callback,
         customer: { email: user.email },
-        custom_metadata: { merkora_checkout_id: reservation.id, wallet_number: wallet.wallet_number },
       }),
       cache: "no-store",
     });
