@@ -207,14 +207,25 @@ export async function POST(request: NextRequest) {
 
   if (error?.code === "23505") {
     const { data: existing, error: existingError } = await supabase.from("client_requests")
-      .select("id,project_id,project_title,admin_status,created_at")
+      .select("id,project_id,project_title,admin_status,created_at,payload")
       .eq("id", requestId)
       .eq("user_id", user.id)
       .maybeSingle();
     if (!existingError && existing) {
-      return NextResponse.json({ request: existing, alreadySubmitted: true }, {
-        headers: { "Cache-Control": "no-store" },
-      });
+      const { data: quotePublication, error: quotePublicationError } = await supabase.rpc(
+        "pctd_publish_auto_quote_from_request",
+        { p_request_id: existing.id },
+      );
+      const existingPayload = isRecord(existing.payload) ? existing.payload : {};
+      return NextResponse.json({
+        request: { id: existing.id, project_id: existing.project_id, project_title: existing.project_title, admin_status: existing.admin_status, created_at: existing.created_at },
+        alreadySubmitted: true,
+        quotePreview: isRecord(existingPayload.pctdQuotePreview) ? existingPayload.pctdQuotePreview : null,
+        pricingStatus: isRecord(existingPayload.pctdPreparation) ? existingPayload.pctdPreparation : null,
+        quotePublication: quotePublicationError
+          ? { status: "needs_pricing_review", reason: "La publication automatique nécessite une vérification PCTD." }
+          : quotePublication,
+      }, { headers: { "Cache-Control": "no-store" } });
     }
     return NextResponse.json({ error: "Cette version du dossier a déjà été transmise. Actualise le suivi avant de réessayer." }, { status: 409 });
   }
