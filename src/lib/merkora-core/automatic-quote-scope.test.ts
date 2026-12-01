@@ -4,8 +4,8 @@ import { evaluateQuoteWithRegistry, type ManagedTariffRule } from "./tariff-regi
 
 const rules: ManagedTariffRule[] = [
   { id: "book-base", name: "Livre A", capabilityId: "book.base", domainIds: ["publishing"], unitPriceXof: 10000, billingMode: "fixed", unitLabel: "livre", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
-  { id: "book-page", name: "Page", capabilityId: "book.page", domainIds: ["publishing"], unitPriceXof: 5, billingMode: "fixed", unitLabel: "page", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
-  { id: "book-title-page", name: "Page de titre", capabilityId: "book.title-page", domainIds: ["publishing"], unitPriceXof: 100, billingMode: "fixed", unitLabel: "page de titre", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+  { id: "book-page", name: "Page", capabilityId: "book.page", domainIds: ["publishing"], unitPriceXof: 5, billingMode: "variable", unitLabel: "page", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+  { id: "book-title-page", name: "Page de titre", capabilityId: "book.title-page", domainIds: ["publishing"], unitPriceXof: 100, billingMode: "variable", unitLabel: "page de titre", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
 ];
 
 describe("automatic quote scope", () => {
@@ -48,6 +48,17 @@ describe("automatic quote scope", () => {
     expect(items).toHaveLength(1);
     expect(items[0].billingTreatment).toBe("manual_review");
     expect(items[0].tariffRuleId).toBeUndefined();
+  });
+
+  it("requires an explicit quantity for every variable tariff", () => {
+    const items = buildAutomaticScopeItems({
+      domainIds: ["publishing"],
+      components: [
+        { id: "pages", title: "Page", status: "accepted", pricing: { capabilityId: "book.page" } },
+      ],
+      tariffRules: rules,
+    });
+    expect(items[0].billingTreatment).toBe("manual_review");
   });
 
   it("does not charge components that the client has not accepted", () => {
