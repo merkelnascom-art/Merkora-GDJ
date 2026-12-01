@@ -79,17 +79,38 @@ Les panneaux, champs, séparateurs et contrôles de l'écran 07 utilisent désor
 
 Les contrastes finaux doivent être contrôlés sur les écrans et appareils réels avant mise en production.
 
-## 7. Validation et lancement
+## 7. Validation et transmission commerciale
 
-La validation de la maquette enregistre une décision de parcours dans la session. Elle ne publie pas le produit et ne lance pas automatiquement la réalisation.
+La validation explicite de l'écran 07 appelle `POST /api/client/design-submissions`. Le serveur :
+- vérifie l'origine de la requête et l'authentification du client ;
+- vérifie les données de proposition, d'espaces et de choix visuels ;
+- construit un instantané versionné de la conception ;
+- crée une demande dans la table existante `client_requests`, avec un identifiant déterministe pour éviter les doubles transmissions identiques ;
+- laisse le statut administratif initial `to_review`, qui est déjà pris en charge par la file PCTD.
 
-La demande de mise en service reste distincte et soumise aux contrôles et à l'action de MerKora.
+L'instantané transmis contient le diagnostic de solution, les composants avec leurs états (retenu, modifié, proposé, écarté), les espaces, rôles, permissions, points non résolus et choix visuels. Les événements de simulation restent identifiés comme fictifs.
+
+Aucun prix ni ligne tarifaire n'est inventé. Le PCTD reçoit le dossier de conception, affiche les décisions du client, puis l'administrateur sélectionne les prestations réelles du référentiel tarifaire et prépare le devis. Le bouton de calcul reste bloqué tant qu'aucune ligne commerciale réelle n'a été ajoutée.
+
+La séquence reste séparée :
+1. maquette validée et dossier transmis ;
+2. demande visible dans la file PCTD ;
+3. composition et publication du devis par l'administration ;
+4. acceptation ou refus par le client ;
+5. création de facture selon le flux existant ;
+6. paiement GDJ confirmé ;
+7. contrôles, autorisations et budget externe si nécessaire ;
+8. lancement suivi par la Fabrique.
+
+La validation de conception ne crée ni devis, ni facture, ni paiement, ni lancement. Aucun schéma Supabase ni aucune donnée de production ne sont modifiés par cette tranche : elle réutilise la table `client_requests` et le circuit commercial existants.
 
 ## 8. Vérifications
 
 Tests ciblés :
 - `src/lib/merkora-core/screen-seven.test.ts`
 - `src/lib/merkora-core/screen-seven-visual.test.ts`
+- `src/lib/merkora-core/screen-seven-submission.test.ts`
+- `src/components/admin/pctd-quote-composer.test.tsx`
 - `app/stage-pages.test.tsx`
 
 Le workflow dédié exécute le typecheck et les tests du modèle visuel. Le workflow qualité du dépôt exécute la suite complète de tests et le build.
