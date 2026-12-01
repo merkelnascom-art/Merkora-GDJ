@@ -1,0 +1,22 @@
+name: Screen 07 visual studio
+
+on:
+  pull_request:
+    branches:
+      - feature/test-six-points-nov-2026
+  push:
+    branches:
+      - feature/merkora-universal-visual-studio-current
+
+jobs:
+  screen-seven:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm run typecheck
+      - run: npx vitest run src/lib/merkora-core/screen-seven.test.ts src/lib/merkora-core/screen-seven-visual.test.ts

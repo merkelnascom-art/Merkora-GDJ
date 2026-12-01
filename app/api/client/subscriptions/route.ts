@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { SUBSCRIPTION_PLANS, type SubscriptionPlanId } from "@/lib/subscriptions/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +19,43 @@ export async function GET() {
   if (authError || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
   const { data: state, error: stateError } = await supabase.rpc("gdj_refresh_subscription_state");
   if (stateError) return NextResponse.json({ error: "Impossible d’actualiser l’état de l’abonnement." }, { status: 503 });
-  const { data: subscription, error } = await supabase.from("client_subscriptions")
+  const { data: subscriptionRecord, error } = await supabase.from("client_subscriptions")
     .select("id,user_id,organization_id,plan_id,billing_period,status,price_xof,price_gdj,initial_bonus_gdj,renewal_base_gdj,renewal_loyalty_gdj,active_projects_limit,users_limit,prototypes_per_project,workspaces_limit,invited_active_limit,grace_days,auto_renew_enabled,started_at,period_started_at,expires_at,grace_until,initial_bonus_awarded_at,last_renewal_bonus_awarded_at")
     .eq("user_id", user.id).maybeSingle();
   if (error) return NextResponse.json({ error: "Impossible de lire l’abonnement du compte." }, { status: 503 });
+
+  type SubscriptionWithOrderQuota = NonNullable<typeof subscriptionRecord> & {
+    project_order_quota: {
+      limit: number;
+      used: number;
+      remaining: number;
+      period_started_at: string;
+    };
+  };
+  let subscription: SubscriptionWithOrderQuota | null = subscriptionRecord
+    ? { ...subscriptionRecord, project_order_quota: { limit: 0, used: 0, remaining: 0, period_started_at: subscriptionRecord.period_started_at } }
+    : null;
+  if (subscriptionRecord) {
+    const planId = subscriptionRecord.plan_id as SubscriptionPlanId;
+    const { count, error: usageError } = await supabase.from("client_project_order_entitlements")
+      .select("id", { count: "exact", head: true })
+      .eq("subscription_id", subscriptionRecord.id)
+      .eq("period_started_at", subscriptionRecord.period_started_at);
+    if (usageError) {
+      return NextResponse.json({ error: "Impossible de lire les droits de réalisation de cette période." }, { status: 503 });
+    }
+    const limit = SUBSCRIPTION_PLANS[planId]?.projectOrdersPerPeriod ?? 0;
+    const used = count ?? 0;
+    subscription = {
+      ...subscriptionRecord,
+      project_order_quota: {
+        limit,
+        used,
+        remaining: Math.max(0, limit - used),
+        period_started_at: subscriptionRecord.period_started_at,
+      },
+    };
+  }
   return NextResponse.json({ subscription, state }, { headers: { "Cache-Control": "no-store" } });
 }
 

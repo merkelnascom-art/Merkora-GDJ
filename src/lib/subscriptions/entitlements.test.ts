@@ -84,3 +84,36 @@ describe("MerKora subscription entitlements", () => {
       .toMatchObject({ eligible: false, bonusGdj: 0, reason: "annual_bonus_unconfirmed" });
   });
 });
+
+
+describe("MerKora included project orders", () => {
+  it("grants exactly 2, 4 and 7 project orders per paid subscription period", async () => {
+    const { getProjectOrderLimit } = await import("./entitlements");
+    expect(getProjectOrderLimit("decouverte")).toBe(0);
+    expect(getProjectOrderLimit("essentiel")).toBe(2);
+    expect(getProjectOrderLimit("createur")).toBe(4);
+    expect(getProjectOrderLimit("organisation")).toBe(7);
+  });
+
+  it("consumes a project right at confirmed order, never during drafting", async () => {
+    const { evaluateProjectOrder } = await import("./entitlements");
+    expect(evaluateProjectOrder({ planId: "essentiel", used: 0, subscriptionActive: true }))
+      .toMatchObject({ allowed: true, limit: 2, remainingBeforeOrder: 2, remainingAfterOrder: 1 });
+    expect(evaluateProjectOrder({ planId: "essentiel", used: 1, subscriptionActive: true }))
+      .toMatchObject({ allowed: true, limit: 2, remainingBeforeOrder: 1, remainingAfterOrder: 0 });
+  });
+
+  it("blocks an order when the allowance is exhausted or the paid subscription is inactive", async () => {
+    const { evaluateProjectOrder } = await import("./entitlements");
+    expect(evaluateProjectOrder({ planId: "essentiel", used: 2, subscriptionActive: true }))
+      .toMatchObject({ allowed: false, reason: "quota_exhausted", remainingBeforeOrder: 0 });
+    expect(evaluateProjectOrder({ planId: "createur", used: 0, subscriptionActive: false }))
+      .toMatchObject({ allowed: false, reason: "subscription_inactive" });
+  });
+
+  it("rejects invalid usage counters rather than granting extra project orders", async () => {
+    const { evaluateProjectOrder } = await import("./entitlements");
+    expect(() => evaluateProjectOrder({ planId: "organisation", used: -1, subscriptionActive: true })).toThrow();
+    expect(() => evaluateProjectOrder({ planId: "organisation", used: 1.5, subscriptionActive: true })).toThrow();
+  });
+});

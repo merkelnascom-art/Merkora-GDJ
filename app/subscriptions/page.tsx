@@ -4,11 +4,13 @@ import { ClientSubscriptionCheckout } from "@/components/subscriptions/client-su
 import { SUBSCRIPTION_PLANS } from "../../src/lib/subscriptions/entitlements";
 
 const features: Record<keyof typeof SUBSCRIPTION_PLANS, string[]> = {
-  decouverte: ["1 projet actif", "1 utilisateur", "1 prototype actif par projet", "Projets archivés conservés sans limite", "Diagnostic et dossier de base gratuits", "2 000 GDJ offerts une seule fois à la création du compte"],
-  essentiel: ["3 projets actifs", "1 utilisateur", "Jusqu'à 2 prototypes par projet", "Jusqu'à 3 clients invités actifs", "Bonus initial : 5 000 GDJ", "Renouvellement mensuel réussi : 7 500 GDJ de bonus", "Délai de grâce : 15 jours"],
-  createur: ["6 projets actifs", "4 personnes au total", "3 espaces de travail", "Jusqu'à 5 clients invités actifs", "Jusqu'à 5 prototypes par projet", "Bonus initial : 15 000 GDJ", "Renouvellement mensuel réussi : 22 500 GDJ de bonus", "Délai de grâce : 15 jours"],
+  decouverte: ["1 projet actif", "Aucun droit de réalisation inclus", "1 maquette Simple incluse", "1 utilisateur", "1 prototype actif par projet", "Projets archivés conservés sans limite", "Diagnostic et dossier de base gratuits", "2 000 GDJ offerts une seule fois à la création du compte"],
+  essentiel: ["2 commandes de réalisation par période payée", "3 maquettes Simple par période", "3 projets actifs", "1 utilisateur", "Jusqu'à 2 prototypes par projet", "Jusqu'à 3 clients invités actifs", "Bonus initial : 5 000 GDJ", "Renouvellement mensuel réussi : 7 500 GDJ de bonus", "Délai de grâce : 15 jours"],
+  createur: ["4 commandes de réalisation par période payée", "Maquette Créateur incluse", "6 projets actifs", "4 personnes au total", "3 espaces de travail", "Jusqu'à 5 clients invités actifs", "Jusqu'à 5 prototypes par projet", "Bonus initial : 15 000 GDJ", "Renouvellement mensuel réussi : 22 500 GDJ de bonus", "Délai de grâce : 15 jours"],
   organisation: [
-    "10 projets actifs inclus et 5 prototypes par projet",
+    "7 commandes de réalisation incluses par période payée, quelle que soit la complexité du projet",
+    "Maquette Organisation incluse",
+    "10 projets actifs simultanément et 5 prototypes par projet",
     "80 000 GDJ correspondant au prix mensuel de l'abonnement",
     "40 000 GDJ de bonus initial",
     "60 000 GDJ crédités après chaque renouvellement mensuel payé (40 000 + 20 000 de fidélité)",

@@ -10,6 +10,9 @@ type RequestRow = {
   payload: Record<string, unknown>;
   admin_status: string;
   created_at: string;
+  autoQuotePublished?: boolean;
+  autoQuoteVersion?: number;
+  autoQuoteTotalGdj?: number;
 };
 type TariffOption = {
   id: string;
@@ -44,6 +47,8 @@ type QuoteResult = {
 const emptyScope: unknown[] = [];
 
 const money = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 
 export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[]; tariffs: TariffOption[] }) {
   const [journeys, setJourneys] = useState<Record<string, string>>({});
@@ -165,6 +170,26 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
         const isPublished = result?.status === "published";
         const journey = journeys[request.id] ?? "drt";
         const mode = modes[request.id] ?? "custom_modular";
+        const approval = asRecord(request.payload?.designApproval);
+        const dossier = asRecord(request.payload?.projectDossier);
+        const proposal = asRecord(dossier?.proposal);
+        const productProfile = asRecord(proposal?.productProfile);
+        const workspace = asRecord(dossier?.workspaces);
+        const visualModel = asRecord(dossier?.visualModel);
+        const components = Array.isArray(proposal?.components)
+          ? proposal.components.map(asRecord).filter((item): item is Record<string, unknown> => Boolean(item))
+          : [];
+        const roles = Array.isArray(workspace?.roles)
+          ? workspace.roles.map(asRecord).filter((item): item is Record<string, unknown> => Boolean(item))
+          : [];
+        const unresolved = Array.isArray(proposal?.unresolvedPoints)
+          ? proposal.unresolvedPoints.filter((item): item is string => typeof item === "string")
+          : [];
+        let hasScopeItems = false;
+        try {
+          const parsedScope: unknown = JSON.parse(scopes[request.id] ?? initialScope(request));
+          hasScopeItems = Array.isArray(parsedScope) && parsedScope.length > 0;
+        } catch { hasScopeItems = false; }
         return (
           <article key={request.id} style={{ background: "#fff", border: "1px solid #e0e8ea", borderRadius: 14, padding: 18 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
@@ -175,6 +200,37 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
               </div>
               <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e7f2ee", color: "#176b58", fontSize: 10, fontWeight: 800 }}>{request.admin_status}</span>
             </div>
+
+            {request.autoQuotePublished && (
+              <div role="status" style={{ marginTop: 14, padding: 14, borderRadius: 11, border: "1px solid #b8dfce", background: "#f1faf5", color: "#176b58" }}>
+                <strong style={{ fontSize: 12 }}>Devis automatique publié · version {request.autoQuoteVersion ?? "—"}</strong>
+                <p style={{ margin: "6px 0 0", fontSize: 11 }}>Le moteur a relié les choix validés aux tarifs actifs et a publié le devis. Total client : {money(request.autoQuoteTotalGdj ?? 0)} GDJ. Aucune composition manuelle supplémentaire n'est requise.</p>
+              </div>
+            )}
+
+            {approval?.status === "validated" && (
+              <section style={{ marginTop: 14, padding: 14, border: "1px solid #d5e4f3", borderRadius: 11, background: "#f6f9fd" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ color: "#173f57", fontSize: 12 }}>Maquette validée · dossier de conception reçu</strong>
+                  <span style={{ color: "#617487", fontSize: 10 }}>{typeof approval.approvedAt === "string" ? new Date(approval.approvedAt).toLocaleString("fr-FR") : "Date non précisée"}</span>
+                </div>
+                <p style={{ margin: "8px 0", color: "#526b74", fontSize: 11 }}>Type de produit : {typeof productProfile?.productTypeId === "string" ? productProfile.productTypeId : "À examiner"} · {components.length} composante(s) · {roles.length} espace(s) configuré(s)</p>
+                {components.length > 0 && <div style={{ display: "grid", gap: 5, marginTop: 8 }}>
+                  <strong style={{ color: "#526b74", fontSize: 10 }}>Composantes et décisions du client</strong>
+                  {components.slice(0, 12).map((component, index) => <div key={String(component.id ?? index)} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 10, color: "#526b74" }}><span>{typeof component.title === "string" ? component.title : "Composante sans titre"}</span><strong>{component.status === "accepted" ? "Retenu" : component.status === "modified" ? "Modifié" : component.status === "rejected" ? "Écarté" : "À examiner"}</strong></div>)}
+                </div>}
+                {roles.length > 0 && <p style={{ margin: "8px 0 0", color: "#526b74", fontSize: 10 }}>Espaces : {roles.filter(role => role.enabled === true).map(role => typeof role.label === "string" ? role.label : "").filter(Boolean).join(" · ")}</p>}
+                {visualModel && <div style={{ marginTop: 10, padding: 10, borderRadius: 8, background: "#fff", border: "1px solid #e1e9f0" }}>
+                  <strong style={{ color: "#173f57", fontSize: 10 }}>Direction visuelle de la maquette</strong>
+                  <p style={{ margin: "6px 0 3px", color: "#173642", fontSize: 12, fontWeight: 800 }}>{typeof visualModel.heroTitle === "string" ? visualModel.heroTitle : "Titre de l'aperçu"}</p>
+                  <p style={{ margin: "0 0 6px", color: "#526b74", fontSize: 10 }}>{typeof visualModel.heroDescription === "string" ? visualModel.heroDescription : ""}</p>
+                  <p style={{ margin: 0, color: "#617487", fontSize: 10 }}>{typeof visualModel.visualMood === "string" ? visualModel.visualMood : ""}</p>
+                  {typeof visualModel.heroAction === "string" && <p style={{ margin: "6px 0 0", color: "#176b58", fontSize: 10 }}>Action principale : {visualModel.heroAction}</p>}
+                </div>}
+                {unresolved.length > 0 && <p style={{ margin: "8px 0 0", color: "#8a5b1b", fontSize: 10 }}>Points à clarifier : {unresolved.join(" · ")}</p>}
+                <p style={{ margin: "8px 0 0", color: "#617487", fontSize: 10 }}>Palette : {typeof asRecord(approval.visual)?.palette === "string" ? String(asRecord(approval.visual)?.palette) : "non précisée"} · Aperçu : {typeof asRecord(approval.visual)?.device === "string" ? String(asRecord(approval.visual)?.device) : "non précisé"}</p>
+              </section>
+            )}
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12, marginTop: 16 }}>
               <label style={labelStyle}>Parcours
@@ -204,15 +260,15 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
                   <option value="very_complex">Très élevé (1,75×)</option>
                 </select>
               </label>
-              <button type="button" onClick={() => addTariff(request)} disabled={busy === request.id || isPublished || tariffs.length === 0} style={{ ...primaryButton, whiteSpace: "nowrap" }}>+ Ajouter</button>
+              <button type="button" onClick={() => addTariff(request)} disabled={busy === request.id || isPublished || request.autoQuotePublished === true || tariffs.length === 0} style={{ ...primaryButton, whiteSpace: "nowrap" }}>+ Ajouter</button>
             </div>
 
             <label style={{ ...labelStyle, marginTop: 14 }}>Périmètre fonctionnel structuré (JSON)
-              <textarea rows={10} spellCheck={false} value={scopes[request.id] ?? initialScope(request)} onChange={e => setScopes(v => ({ ...v, [request.id]: e.target.value }))} style={{ ...inputStyle, fontFamily: "monospace", resize: "vertical" }} />
+              <textarea rows={10} spellCheck={false} value={scopes[request.id] ?? initialScope(request)} disabled={request.autoQuotePublished === true} onChange={e => setScopes(v => ({ ...v, [request.id]: e.target.value }))} style={{ ...inputStyle, fontFamily: "monospace", resize: "vertical" }} />
             </label>
             <p style={{ color: "#70848b", fontSize: 10, lineHeight: 1.6 }}>Chaque ligne identifie une capacité, son domaine, son module, son traitement commercial et la clé du tarif administré. Le navigateur ne transmet aucun prix : le PCTD récupère les tarifs actifs côté serveur. Choisis une prestation et son niveau de complexité ; la ligne est ajoutée avec sa référence tarifaire, puis vérifie le périmètre avant calcul.</p>
-            {!(request.payload?.pctdScopeItems && Array.isArray(request.payload.pctdScopeItems)) && <p style={{ color: "#8a5b1b", fontSize: 11 }}>Aucun périmètre PCTD structuré n’est encore associé à cette demande. Ajoute les lignes réelles du projet avant de calculer le devis ; aucun tarif d’exemple ne sera proposé automatiquement.</p>}
-            <button type="button" disabled={busy === request.id || isPublished} onClick={() => void calculate(request)} style={primaryButton}>{busy === request.id ? "Calcul en cours…" : "Calculer avec le PCTD"}</button>
+            {!request.autoQuotePublished && !hasScopeItems && <p style={{ color: "#8a5b1b", fontSize: 11 }}>Le dossier de conception est bien reçu, mais aucune ligne commerciale n'a été tarifée. Sélectionne les prestations réelles dans le catalogue PCTD et ajoute-les avant de calculer le devis. Aucun prix n'est inventé automatiquement.</p>}
+            <button type="button" disabled={busy === request.id || isPublished || request.autoQuotePublished === true || !hasScopeItems} onClick={() => void calculate(request)} style={primaryButton}>{busy === request.id ? "Calcul en cours…" : "Calculer avec le PCTD"}</button>
 
             {quote && <div style={{ marginTop: 16, padding: 14, borderRadius: 12, background: "#f5f8f8", border: "1px solid #e1e9e9" }}>
               <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
@@ -233,7 +289,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
                 <strong>Vérifications nécessaires</strong>
                 {quote.reviewReasons.map((reason, index) => <div key={reason.itemId + index} style={{ marginTop: 5 }}>{reason.itemId} · {reason.message}</div>)}
               </div>}
-              {quote.customerCanAccept && !isPublished && <button type="button" disabled={busy === request.id} onClick={() => void publish(request)} style={{ ...primaryButton, marginTop: 12, background: "#173f57" }}>{busy === request.id ? "Publication…" : "Publier le devis au client"}</button>}
+              {quote.customerCanAccept && !isPublished && !request.autoQuotePublished && <button type="button" disabled={busy === request.id} onClick={() => void publish(request)} style={{ ...primaryButton, marginTop: 12, background: "#173f57" }}>{busy === request.id ? "Publication…" : "Publier le devis au client"}</button>}
               {!quote.customerCanAccept && <p style={{ marginTop: 10, color: "#a15b21", fontSize: 11 }}>Ce devis reste provisoire. Corrige les éléments signalés avant publication.</p>}
               {isPublished && <p style={{ marginTop: 10, color: "#176b58", fontSize: 11, fontWeight: 800 }}>Version publiée et accessible au client.</p>}
             </div>}

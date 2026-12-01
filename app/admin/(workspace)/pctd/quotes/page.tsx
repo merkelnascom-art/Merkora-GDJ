@@ -27,6 +27,42 @@ Connexion à Supabase indisponible.</main>;
     .select("id,rule_key,label,capability_id,domain_ids,module_ids,billing_mode,unit_price_xof,unit_label,complexity_multipliers")
     .eq("status", "active")
     .order("label", { ascending: true });
+  const requestIds = requests.map((request) => request.id);
+  const { data: quoteGroups } = requestIds.length
+    ? await supabase.from("client_quotes").select("id,request_id").in("request_id", requestIds)
+    : { data: [] };
+  const quoteGroupIds = (quoteGroups ?? []).map((quote) => quote.id);
+  const { data: publishedVersions } = quoteGroupIds.length
+    ? await supabase.from("client_quote_versions")
+        .select("quote_id,version_number,snapshot")
+        .in("quote_id", quoteGroupIds)
+        .not("published_at", "is", null)
+        .order("version_number", { ascending: false })
+    : { data: [] };
+  const publishedByQuote = new Map<string, { version: number; totalGdj: number }>();
+  for (const version of publishedVersions ?? []) {
+    if (publishedByQuote.has(version.quote_id)) continue;
+    const snapshot = version.snapshot && typeof version.snapshot === "object" && !Array.isArray(version.snapshot)
+      ? version.snapshot as Record<string, unknown>
+      : {};
+    const quote = snapshot.quote && typeof snapshot.quote === "object" && !Array.isArray(snapshot.quote)
+      ? snapshot.quote as Record<string, unknown>
+      : {};
+    const total = Number(quote.customerTotalGdj ?? snapshot.customerTotalGdj ?? 0);
+    publishedByQuote.set(version.quote_id, { version: version.version_number, totalGdj: Number.isSafeInteger(total) ? total : 0 });
+  }
+  const groupByRequest = new Map((quoteGroups ?? []).map((quote) => [quote.request_id, quote.id]));
+  const requestsWithQuotes = requests.map((request) => {
+    const groupId = groupByRequest.get(request.id);
+    const published = groupId ? publishedByQuote.get(groupId) : undefined;
+    return {
+      ...request,
+      autoQuotePublished: Boolean(published),
+      autoQuoteVersion: published?.version,
+      autoQuoteTotalGdj: published?.totalGdj,
+    };
+  });
+
   const tariffs = (tariffRows ?? []).map((row) => ({
     id: row.id,
     ruleKey: row.rule_key,
@@ -51,7 +87,7 @@ Connexion à Supabase indisponible.</main>;
         </header>
         {error && <p role="alert" style={{ padding: 12, borderRadius: 9, background: "#fff0ed", color: "#a33a2b", fontSize: 12 }}>Lecture des demandes impossible : {error.message}</p>}
         {tariffError && <p role="alert" style={{ padding: 12, borderRadius: 9, background: "#fff0ed", color: "#a33a2b", fontSize: 12 }}>Lecture du catalogue tarifaire impossible : {tariffError.message}</p>}
-        <PctdQuoteComposer requests={requests} tariffs={tariffs} />
+        <PctdQuoteComposer requests={requestsWithQuotes} tariffs={tariffs} />
       </div>
     </main>
   );

@@ -8,7 +8,8 @@ export type SolutionProductTypeId =
   | "game"
   | "generator"
   | "architecture_workspace"
-  | "operational_solution";
+  | "operational_solution"
+  | "custom_product";
 
 export type SolutionDomainId =
   | "attendance"
@@ -102,6 +103,7 @@ const productTypes: SolutionProductType[] = [
   { id: "generator", label: "Générateur / outil de création", description: "Produire des éléments à partir de paramètres, modèles, règles et validations.", baselineModules: ["input_builder", "generation_engine", "preview_output", "export_history"], defaultRoles: [ownerRole, endUserRole], defaultNavigation: "sidebar" },
   { id: "architecture_workspace", label: "Espace de conception architecturale", description: "Organiser plans, mesures, variantes, modèles, matériaux et validations de projet.", baselineModules: ["project_canvas", "file_library", "revision_history", "approval_workflow"], defaultRoles: [ownerRole, endUserRole], defaultNavigation: "contextual" },
   { id: "operational_solution", label: "Solution opérationnelle / métier", description: "Organiser une activité réelle, ses personnes, ressources, procédures et contrôles, avec ou sans logiciel.", baselineModules: ["operations_register", "resource_planning", "task_follow_up", "evidence_log"], defaultRoles: [ownerRole, endUserRole], defaultNavigation: "not_applicable" },
+  { id: "custom_product", label: "Produit entièrement personnalisé / autre projet", description: "Concevoir un produit numérique ou une expérience qui ne correspond à aucun modèle prédéfini ; la structure, les écrans et les interactions sont déduits du dossier du client.", baselineModules: ["custom_workspace", "custom_navigation", "custom_content", "custom_activity"], defaultRoles: [ownerRole, endUserRole], defaultNavigation: "contextual" },
 ];
 
 const domainCatalogs: SolutionDomainCatalog[] = [
@@ -278,6 +280,7 @@ const moduleLabels: Record<string, string> = {
   input_builder: "Paramètres de création", generation_engine: "Moteur de génération", preview_output: "Aperçu du résultat", export_history: "Export et historique",
   project_canvas: "Espace de conception", file_library: "Bibliothèque de fichiers", revision_history: "Historique des versions", approval_workflow: "Circuit de validation",
   operations_register: "Registre des opérations", resource_planning: "Planification des ressources", task_follow_up: "Suivi des tâches", evidence_log: "Journal de preuves",
+  custom_workspace: "Espace principal adapté au projet", custom_navigation: "Navigation construite selon les parcours", custom_content: "Contenus et ressources propres au projet", custom_activity: "Interactions et processus spécifiques",
 };
 
 export function getProductTypeCatalog(): SolutionProductType[] {
