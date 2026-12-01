@@ -90,6 +90,8 @@ describe("buildScreenSevenVisualModel", () => {
     const model = buildScreenSevenVisualModel(proposal, buildWorkspacePlan(profile), "slate");
     expect(model.family).toBe("general");
     expect(model.visualMood).toMatch(/Observatoire orbital|trajectoires|céleste/i);
+    expect(model.visualPrompt).toMatch(/Observatoire orbital/);
+    expect(model.projectContext).toMatch(/cartographie céleste/i);
     expect(model.assetBriefs.join(" ")).toMatch(/Observatoire orbital|céleste|trajectoires/i);
     expect(model.sections.map((section) => section.title)).toEqual(expect.arrayContaining(["Centre de contrôle des missions", "Cartographie céleste interactive"]));
   });
