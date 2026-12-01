@@ -9,7 +9,6 @@ import {
   simulateWorkspaceAction,
   updateWorkspaceRole,
   type WorkspaceAccess,
-  type WorkspaceEvent,
   type WorkspacePlan,
 } from "../../src/lib/merkora-core/screen-seven";
 import type { SolutionProposal } from "../../src/lib/merkora-core/solution-proposal";
@@ -56,8 +55,8 @@ export default function WorkspaceDesignPage() {
       }
       const savedPlanRaw = window.sessionStorage.getItem(PLAN_KEY);
       const savedPlan = savedPlanRaw ? JSON.parse(savedPlanRaw) as WorkspacePlan : null;
-      const initialPlan = savedPlan?.productTypeId === profile.productTypeId
-        ? savedPlan
+      const initialPlan = savedPlan?.productTypeId === profile.productTypeId && savedPlan?.projectName === profile.projectName
+        ? { ...savedPlan, events: savedPlan.events.filter((event) => event.kind === "project_action") }
         : buildWorkspacePlan(profile);
       setPlan(initialPlan);
       setSelectedRoleId(initialPlan.roles.find((role) => role.enabled)?.id ?? "");
@@ -121,10 +120,10 @@ export default function WorkspaceDesignPage() {
     }
   }
 
-  function runDemo(kind: WorkspaceEvent["kind"]) {
-    if (!plan) return;
-    persist(simulateWorkspaceAction(plan, kind));
-    setNotice("Simulation enregistrée. Consulte les espaces concernés pour voir où l'événement est visible.");
+  function runDemo(actionTitle: string) {
+    if (!plan || !selectedRole) return;
+    persist(simulateWorkspaceAction(plan, "project_action", actionTitle, selectedRole.id));
+    setNotice("Simulation de cette fonctionnalité enregistrée dans l'aperçu uniquement.");
   }
 
   async function submitDesign() {
@@ -298,9 +297,12 @@ export default function WorkspaceDesignPage() {
                   <span className="mk-summary-kicker">SIMULER LES INTERACTIONS</span>
                   <p style={styles.muted}>Ces actions sont fictives et restent dans la prévisualisation. Elles montrent quels espaces reçoivent chaque événement.</p>
                   <div style={{ display: "grid", gap: 9 }}>
-                    <button type="button" style={styles.button} onClick={() => runDemo("customer_order_created")}>Simuler une commande client</button>
-                    <button type="button" style={styles.button} onClick={() => runDemo("staff_attendance_recorded")}>Simuler un pointage</button>
-                    <button type="button" style={styles.button} onClick={() => runDemo("learner_grade_published")}>Simuler la publication d'un résultat</button>
+                    {(proposal?.components ?? []).filter((component) => component.status !== "rejected").slice(0, 5).map((component) => (
+                      <button key={component.id} type="button" style={styles.button} onClick={() => runDemo(component.title)}>
+                        Tester : {component.title}
+                      </button>
+                    ))}
+                    {(proposal?.components ?? []).every((component) => component.status === "rejected") && <p style={styles.muted}>Aucune fonctionnalité n'est disponible pour une simulation. Reviens à l'écran 06 pour compléter la définition.</p>}
                   </div>
                 </div>
               </section>
