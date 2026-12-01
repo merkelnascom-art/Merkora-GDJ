@@ -80,6 +80,20 @@ describe("buildScreenSevenVisualModel", () => {
     expect(model.roles.every((role) => role.status === "proposed")).toBe(true);
   });
 
+
+  it("builds an original visual brief for an unlisted project without forcing it into a catalog family", () => {
+    const profile: SolutionProductProfile = { ...ecommerceProfile, projectName: "Observatoire orbital", productTypeId: "web_platform", domainIds: [], navigationStyle: "sidebar", brandingMode: "to_define" };
+    const proposal = makeProposal(profile, [
+      { id: "mission-control", title: "Centre de contrôle des missions", description: "Suivre les trajectoires et les fenêtres de lancement.", status: "accepted", source: "validated_definition", sourceIds: [] },
+      { id: "star-map", title: "Cartographie céleste interactive", description: "Explorer les objets célestes et leurs données.", status: "suggested", source: "knowledge_suggestion", sourceIds: [] },
+    ]);
+    const model = buildScreenSevenVisualModel(proposal, buildWorkspacePlan(profile), "slate");
+    expect(model.family).toBe("general");
+    expect(model.visualMood).toMatch(/Observatoire orbital|trajectoires|céleste/i);
+    expect(model.assetBriefs.join(" ")).toMatch(/Observatoire orbital|céleste|trajectoires/i);
+    expect(model.sections.map((section) => section.title)).toEqual(expect.arrayContaining(["Centre de contrôle des missions", "Cartographie céleste interactive"]));
+  });
+
   it("accepts every supported visual palette", () => {
     const palettes: ScreenSevenPalette[] = ["blue", "violet", "emerald", "amber", "rose", "teal", "slate"];
     for (const palette of palettes) {
