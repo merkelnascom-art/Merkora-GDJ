@@ -28,11 +28,11 @@ export interface BuildAutomaticScopeInput {
 function normalizeLabel(value: string): string {
   return value
     .normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/\p{M}/gu, "")
     .replace(/[’‘]/g, "'")
     .trim()
     .toLocaleLowerCase("fr")
-    .replace(/\\s+/g, " ");
+    .replace(/\s+/g, " ");
 }
 
 function matchesDomain(rule: ManagedTariffRule, domains: readonly string[]): boolean {
