@@ -14,7 +14,7 @@ function adminClient() {
 export async function POST(request: NextRequest) {
   const session = await getSupabaseServerClient();
   const admin = adminClient();
-  const apiKey = process.env.FEDAPAY_API_KEY;
+  const apiKey = process.env.FEDAPAY_SECRET_KEY || process.env.FEDAPAY_API_KEY;
   if (!session || !admin || !apiKey) {
     return NextResponse.json({ error: "Paiement FedaPay non configuré. Les clés serveur Supabase et FedaPay sont nécessaires." }, { status: 503 });
   }
