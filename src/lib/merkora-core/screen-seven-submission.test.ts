@@ -58,7 +58,7 @@ describe("buildScreenSevenSubmission", () => {
     expect(dossier.visualModel.heroAction).toMatch(/jouer|aventure/i);
     expect(dossier.visualModel.sections.find((item) => item.id === "rooms")?.status).toBe("accepted");
     expect(dossier.proposal.unresolvedPoints).toContain("Règles de modération à préciser");
-    expect(JSON.stringify(result.payload)).not.toMatch(/FCFA|GDJ|unitPrice|amountXof/i);
+    expect(JSON.stringify(result.payload)).not.toMatch(/FCFA|GDJ|unitPrice|amountXof|Simulation de la fonctionnalité/i);
   });
 
   it("rejects an invalid project identity or approval timestamp", () => {
