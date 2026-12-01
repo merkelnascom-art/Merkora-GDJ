@@ -144,7 +144,7 @@ export default function WorkspaceDesignPage() {
     return tariffCatalog.find((rule) =>
       rule.billingMode === "variable" &&
       normalize(rule.label) === normalize(component.title) &&
-      (!rule.domainIds.length || rule.domainIds.some((domain) => proposal.productProfile?.domainIds.includes(domain))),
+      (!rule.domainIds.length || rule.domainIds.some((domain) => proposal.productProfile?.domainIds.some((domainId) => String(domainId) === domain))),
     );
   }
 
