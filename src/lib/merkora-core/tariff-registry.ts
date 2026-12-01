@@ -141,6 +141,7 @@ export function toQuoteTariffRule(rule: ManagedTariffRule): QuoteTariffRule {
     domainIds: rule.domainIds,
     moduleIds: rule.moduleIds,
     unitPriceXof: rule.unitPriceXof,
+    unitLabel: rule.unitLabel,
     complexityMultipliers: rule.complexityMultipliers,
   };
 }
