@@ -117,7 +117,10 @@ function familyFor(profile: SolutionProposal["productProfile"]): ScreenSevenVisu
   if (!profile) return "general";
   const families = [...new Set(profile.domainIds.map((id) => domainFamily[id]).filter((item): item is ScreenSevenVisualFamily => Boolean(item)))];
   if (families.length > 1) return "hybrid";
-  return families[0] ?? familyByProduct[profile.productTypeId] ?? "general";
+  if (families.length === 1) return families[0];
+  // With no recognized domain, let the client's project context drive the art direction.
+  // A generic product format (for example, web_platform) must not force an unrelated sector into a digital template.
+  return "general";
 }
 
 function defaultAction(productTypeId: SolutionProductTypeId): string {
