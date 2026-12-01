@@ -1,6 +1,8 @@
 import type { SolutionProposal } from "./solution-proposal";
 import type { WorkspacePlan } from "./screen-seven";
 import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "./screen-seven-visual";
+import { buildAutomaticScopeItems } from "./automatic-quote-scope";
+import type { ManagedTariffRule } from "./tariff-registry";
 
 export type ScreenSevenPreviewDevice = "desktop" | "tablet" | "mobile";
 
@@ -10,6 +12,7 @@ export interface ScreenSevenSubmissionInput {
   palette: ScreenSevenPalette;
   device: ScreenSevenPreviewDevice;
   approvedAt: string;
+  tariffRules: readonly ManagedTariffRule[];
 }
 
 export interface ScreenSevenSubmission {
@@ -44,6 +47,12 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
   }
 
   const visualModel = buildScreenSevenVisualModel(proposal, plan, input.palette);
+  const pctdScopeItems = buildAutomaticScopeItems({
+    domainIds: proposal.productProfile?.domainIds ?? [],
+    components: proposal.components,
+    tariffRules: input.tariffRules,
+  });
+  const unresolvedPricingItems = pctdScopeItems.filter((item) => item.billingTreatment === "manual_review");
 
   const proposalSnapshot = {
     id: proposal.id,
@@ -98,10 +107,15 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
         workspaces: workspaceSnapshot,
         visualModel,
       },
-      pctdScopeItems: [],
+      pctdScopeItems,
       pctdPreparation: {
-        status: "awaiting_commercial_review",
-        note: "Le dossier de conception est transmis. Le PCTD doit définir les prestations et tarifs à partir du référentiel actif. Aucun prix ni devis n'a été généré automatiquement.",
+        status: pctdScopeItems.length > 0 && unresolvedPricingItems.length === 0 ? "scope_priced" : "needs_pricing_review",
+        generatedAt: input.approvedAt,
+        tariffRuleCount: input.tariffRules.length,
+        unresolvedItemIds: unresolvedPricingItems.map((item) => item.id),
+        note: unresolvedPricingItems.length === 0 && pctdScopeItems.length > 0
+          ? "Les composantes retenues ont été reliées automatiquement au référentiel tarifaire actif. Le montant final sera recalculé côté serveur avant publication."
+          : "Les lignes tarifaires ont été préparées automatiquement. Les éléments sans correspondance tarifaire exacte restent à vérifier ; aucun prix n'est inventé.",
       },
     },
   };
