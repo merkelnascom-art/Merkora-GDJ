@@ -37,6 +37,35 @@ describe("automatic quote scope", () => {
     expect(result.quote.lines.map((line) => line.unitLabel)).toEqual(["livre", "page", "page de titre"]);
   });
 
+  it("bills a shared game capability only once when labels overlap", () => {
+    const gameRules: ManagedTariffRule[] = [
+      { id: "sessions", name: "Sessions joueurs", capabilityId: "game.player_sessions", domainIds: ["game"], unitPriceXof: 25000, billingMode: "fixed", unitLabel: "module", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+      { id: "accounts", name: "Comptes et sessions joueurs", capabilityId: "game.player_sessions", domainIds: ["game"], unitPriceXof: 25000, billingMode: "fixed", unitLabel: "module", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+    ];
+    const items = buildAutomaticScopeItems({
+      domainIds: ["game"],
+      components: [
+        { id: "sessions", title: "Sessions joueurs", status: "accepted" },
+        { id: "accounts", title: "Comptes et sessions joueurs", status: "accepted" },
+      ],
+      tariffRules: gameRules,
+    });
+    expect(items[0].billingKey).toBe(items[1].billingKey);
+    const result = evaluateQuoteWithRegistry({
+      quoteId: "game-quote",
+      journey: "drt",
+      commercialMode: "custom_modular",
+      tariffVersion: "game-v1",
+      items,
+      tariffRules: gameRules,
+      onDate: "2026-12-01",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    });
+    expect(result.quote.totalXof).toBe(25000);
+    expect(result.quote.lines.filter((line) => line.status === "priced")).toHaveLength(1);
+    expect(result.quote.lines.filter((line) => line.status === "included")).toHaveLength(1);
+  });
+
   it("does not invent a price when a selected capability has no tariff", () => {
     const items = buildAutomaticScopeItems({
       domainIds: ["games"],
