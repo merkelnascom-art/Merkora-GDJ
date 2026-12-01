@@ -2,7 +2,7 @@ import type { SolutionProposal } from "./solution-proposal";
 import type { WorkspacePlan } from "./screen-seven";
 import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "./screen-seven-visual";
 import { buildAutomaticScopeItems } from "./automatic-quote-scope";
-import type { ManagedTariffRule } from "./tariff-registry";
+import { evaluateQuoteWithRegistry, type ManagedTariffRule } from "./tariff-registry";
 
 export type ScreenSevenPreviewDevice = "desktop" | "tablet" | "mobile";
 
@@ -53,6 +53,17 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
     tariffRules: input.tariffRules,
   });
   const unresolvedPricingItems = pctdScopeItems.filter((item) => item.billingTreatment === "manual_review");
+  const tariffVersion = input.tariffRules.map((rule) => `${rule.id}@${rule.version}`).sort().join("|") || "no-active-tariffs";
+  const quoteEvaluation = evaluateQuoteWithRegistry({
+    quoteId: `preview-${projectId}-p${proposal.version}-w${plan.version}`,
+    journey: "drt",
+    commercialMode: "custom_modular",
+    tariffVersion,
+    items: pctdScopeItems,
+    tariffRules: input.tariffRules,
+    onDate: input.approvedAt.slice(0, 10),
+    createdAt: input.approvedAt,
+  });
 
   const proposalSnapshot = {
     id: proposal.id,
@@ -108,14 +119,19 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
         visualModel,
       },
       pctdScopeItems,
+      pctdQuotePreview: quoteEvaluation.quote,
+      pctdTariffResolutions: quoteEvaluation.resolutions,
       pctdPreparation: {
-        status: pctdScopeItems.length > 0 && unresolvedPricingItems.length === 0 ? "scope_priced" : "needs_pricing_review",
+        status: quoteEvaluation.quote.status === "ready" ? "quote_ready_for_publication" : "needs_pricing_review",
         generatedAt: input.approvedAt,
         tariffRuleCount: input.tariffRules.length,
         unresolvedItemIds: unresolvedPricingItems.map((item) => item.id),
-        note: unresolvedPricingItems.length === 0 && pctdScopeItems.length > 0
-          ? "Les composantes retenues ont été reliées automatiquement au référentiel tarifaire actif. Le montant final sera recalculé côté serveur avant publication."
-          : "Les lignes tarifaires ont été préparées automatiquement. Les éléments sans correspondance tarifaire exacte restent à vérifier ; aucun prix n'est inventé.",
+        estimatedTotalXof: quoteEvaluation.quote.customerTotalXof,
+        estimatedTotalGdj: quoteEvaluation.quote.customerTotalGdj,
+        unresolvedItemIds: [...new Set([...unresolvedPricingItems.map((item) => item.id), ...quoteEvaluation.quote.reviewReasons.map((reason) => reason.itemId)])],
+        note: quoteEvaluation.quote.status === "ready"
+          ? "Le devis a été calculé à partir des choix validés et des tarifs actifs. Le serveur conservera une version définitive avant publication."
+          : "Le devis reste provisoire : les éléments sans correspondance tarifaire exacte ou les décisions manquantes sont signalés. Aucun prix n'est inventé.",
       },
     },
   };
