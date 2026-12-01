@@ -15,6 +15,7 @@ import {
 import type { SolutionProposal } from "../../src/lib/merkora-core/solution-proposal";
 import { ScreenSevenVisualStudio } from "../../src/components/studio/screen-seven-visual-studio";
 import type { ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven-visual";
+import { expandTariffDomainIds } from "../../src/lib/merkora-core/tariff-domain-mapping";
 
 const PROPOSAL_KEY = "merkora-v2-solution-proposal";
 const PLAN_KEY = "merkora-v2-screen-seven-plan";
@@ -141,10 +142,11 @@ export default function WorkspaceDesignPage() {
   function variableTariffFor(component: SolutionProposal["components"][number]) {
     if (!proposal) return undefined;
     const normalize = (value: string) => value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").trim().toLocaleLowerCase("fr").replace(/\\s+/g, " ");
+    const productTariffDomains = expandTariffDomainIds(proposal.productProfile?.domainIds ?? []);
     return tariffCatalog.find((rule) =>
       rule.billingMode === "variable" &&
       normalize(rule.label) === normalize(component.title) &&
-      (!rule.domainIds.length || rule.domainIds.some((domain) => proposal.productProfile?.domainIds.some((domainId) => String(domainId) === domain))),
+      (!rule.domainIds.length || rule.domainIds.some((domain) => productTariffDomains.includes(domain))),
     );
   }
 
