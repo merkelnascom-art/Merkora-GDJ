@@ -98,6 +98,30 @@ export function WalletTopUpForm() {
     }
   }
 
+  async function payWithFedaPay() {
+    setFedapayError("");
+    if (!validAmount) {
+      setFedapayError("Le montant minimum est de 250 FCFA.");
+      return;
+    }
+    setFedapayBusy(true);
+    try {
+      const response = await fetch("/api/payments/fedapay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountXof, idempotencyKey: fedapayIdempotencyKey }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Impossible de préparer le paiement FedaPay.");
+      const checkoutUrl = String(body.checkoutUrl ?? "");
+      if (!/^https:\/\//i.test(checkoutUrl)) throw new Error("Le lien de paiement FedaPay reçu est invalide.");
+      window.location.assign(checkoutUrl);
+    } catch (cause) {
+      setFedapayError(cause instanceof Error ? cause.message : "Le paiement FedaPay est momentanément indisponible.");
+      setFedapayBusy(false);
+    }
+  }
+
   return (
     <section style={{ maxWidth: 980, margin: "0 auto 2rem", padding: "clamp(18px,3vw,26px)", borderRadius: 18, border: "1px solid #dce6ec", background: "#fff", color: "#173b4b" }}>
       <div style={{ color: "#b28c4e", fontSize: 10, fontWeight: 800, letterSpacing: 1.5 }}>RECHARGE MANUELLE</div>
