@@ -88,7 +88,7 @@ La validation explicite de l'écran 07 appelle `POST /api/client/design-submissi
 - crée une demande dans la table existante `client_requests`, avec un identifiant déterministe pour éviter les doubles transmissions identiques ;
 - laisse le statut administratif initial `to_review`, qui est déjà pris en charge par la file PCTD.
 
-L'instantané transmis contient le diagnostic de solution, les composants avec leurs états (retenu, modifié, proposé, écarté), les espaces, rôles, permissions, points non résolus et choix visuels. Les événements de simulation restent identifiés comme fictifs.
+L'instantané transmis contient le diagnostic de solution, les composants avec leurs états (retenu, modifié, proposé, écarté), les espaces, rôles, permissions, points non résolus, choix visuels et le modèle de maquette reproductible (direction artistique, titre, description, action principale et sections). Les événements de simulation restent identifiés comme fictifs. Les fichiers image générés ou importés ne sont pas encore archivés dans ce dossier ; ils restent limités à la session du navigateur.
 
 Aucun prix ni ligne tarifaire n'est inventé. Le PCTD reçoit le dossier de conception, affiche les décisions du client, puis l'administrateur sélectionne les prestations réelles du référentiel tarifaire et prépare le devis. Le bouton de calcul reste bloqué tant qu'aucune ligne commerciale réelle n'a été ajoutée.
 
