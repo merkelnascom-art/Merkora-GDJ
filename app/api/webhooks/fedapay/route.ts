@@ -32,7 +32,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Événement JSON invalide." }, { status: 400 });
   }
 
-  const eventData = event.data && typeof event.data === "object" ? event.data as Record<string, unknown> : {};
+  const eventData = event.entity && typeof event.entity === "object"
+    ? event.entity as Record<string, unknown>
+    : event.data && typeof event.data === "object" ? event.data as Record<string, unknown> : {};
   const transactionId = eventData.id === undefined ? "" : String(eventData.id);
   if (!transactionId) return NextResponse.json({ error: "Identifiant de transaction absent." }, { status: 400 });
 
