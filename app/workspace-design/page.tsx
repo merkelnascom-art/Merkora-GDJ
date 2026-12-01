@@ -99,9 +99,12 @@ export default function WorkspaceDesignPage() {
   );
 
   function persist(next: WorkspacePlan) {
+    const designChanged = next.version !== plan?.version;
     setPlan(next);
-    setSubmission(null);
-    setSubmissionError("");
+    if (designChanged) {
+      setSubmission(null);
+      setSubmissionError("");
+    }
     try {
       window.sessionStorage.setItem(PLAN_KEY, JSON.stringify(next));
     } catch {
