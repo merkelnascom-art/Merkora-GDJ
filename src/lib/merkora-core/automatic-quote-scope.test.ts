@@ -34,6 +34,7 @@ describe("automatic quote scope", () => {
     expect(result.quote.status).toBe("ready");
     expect(result.quote.totalXof).toBe(11050);
     expect(result.quote.lines.map((line) => line.amountXof)).toEqual([10000, 50, 1000]);
+    expect(result.quote.lines.map((line) => line.unitLabel)).toEqual(["livre", "page", "page de titre"]);
   });
 
   it("does not invent a price when a selected capability has no tariff", () => {
