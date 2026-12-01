@@ -31,6 +31,12 @@ describe("PCTD quote composer — validated MerKora design handoff", () => {
             workspaces: {
               roles: [{ id: "owner", label: "Administrateur propriétaire", enabled: true }],
             },
+            visualModel: {
+              heroTitle: "Bubble Yes — entre dans la partie",
+              heroDescription: "Une expérience de jeu immersive.",
+              visualMood: "Univers immersif et ludique.",
+              heroAction: "Jouer maintenant",
+            },
           },
           pctdScopeItems: [],
         },
@@ -41,6 +47,8 @@ describe("PCTD quote composer — validated MerKora design handoff", () => {
     expect(html).toContain("Salons de jeu");
     expect(html).toContain("Règles personnalisées");
     expect(html).toContain("Règles de modération à préciser");
+    expect(html).toContain("Bubble Yes — entre dans la partie");
+    expect(html).toContain("Direction visuelle de la maquette");
     expect(html).toContain("Retenu");
     expect(html).toContain("Modifié");
     expect(html).toContain("aucune ligne commerciale");
