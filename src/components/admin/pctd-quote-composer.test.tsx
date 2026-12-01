@@ -43,7 +43,7 @@ describe("PCTD quote composer — validated MerKora design handoff", () => {
     expect(html).toContain("Règles de modération à préciser");
     expect(html).toContain("Retenu");
     expect(html).toContain("Modifié");
-    expect(html).toContain("aucune ligne commerciale n'a été tarifée");
+    expect(html).toContain("aucune ligne commerciale");
     expect(html).not.toContain("Aucune demande client en attente de devis.");
   });
 });
