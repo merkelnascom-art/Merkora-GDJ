@@ -50,6 +50,19 @@ describe("automatic quote scope", () => {
     expect(items[0].tariffRuleId).toBeUndefined();
   });
 
+  it("maps product domains to the tariff registry domain vocabulary", () => {
+    const mediaPageRule = { ...rules[1], domainIds: ["culture-arts"] };
+    const items = buildAutomaticScopeItems({
+      domainIds: ["media"],
+      components: [
+        { id: "pages", title: "Page", status: "accepted", pricing: { capabilityId: "book.page", quantity: 10 } },
+      ],
+      tariffRules: [mediaPageRule],
+    });
+    expect(items[0].domainId).toBe("culture-arts");
+    expect(items[0].billingTreatment).toBe("billable");
+  });
+
   it("requires an explicit quantity for every variable tariff", () => {
     const items = buildAutomaticScopeItems({
       domainIds: ["publishing"],
