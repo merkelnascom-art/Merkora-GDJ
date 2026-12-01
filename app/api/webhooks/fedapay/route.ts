@@ -32,6 +32,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Événement JSON invalide." }, { status: 400 });
   }
 
+  const eventName = typeof event.name === "string" ? event.name : "";
+  // Customer and unrelated account events are valid FedaPay events, but do not settle wallet top-ups.
+  if (!eventName.startsWith("transaction.")) {
+    return NextResponse.json({ received: true, ignored: true }, { headers: { "Cache-Control": "no-store" } });
+  }
   const eventData = event.entity && typeof event.entity === "object"
     ? event.entity as Record<string, unknown>
     : event.data && typeof event.data === "object" ? event.data as Record<string, unknown> : {};
@@ -50,9 +55,12 @@ export async function POST(request: NextRequest) {
 
   const status = String(transaction.status ?? "").toLowerCase();
   const amount = Number(transaction.amount);
+  const currency = transaction.currency && typeof transaction.currency === "object"
+    ? String((transaction.currency as Record<string, unknown>).iso ?? "").toUpperCase()
+    : "";
   if (status === "approved" || status === "transferred") {
-    if (!Number.isSafeInteger(amount)) {
-      return NextResponse.json({ error: "Montant FedaPay invalide." }, { status: 400 });
+    if (!Number.isSafeInteger(amount) || currency !== "XOF") {
+      return NextResponse.json({ error: "Montant ou devise FedaPay invalide (XOF attendu)." }, { status: 400 });
     }
     const { data, error } = await admin.rpc("gdj_settle_fedapay_wallet_topup", {
       p_fedapay_transaction_id: transactionId, p_amount_xof: amount,
