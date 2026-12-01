@@ -40,6 +40,8 @@ export function ScreenSevenVisualStudio({
   const [logoImage, setLogoImage] = useState("");
   const [heroImage, setHeroImage] = useState("");
   const [assetNotice, setAssetNotice] = useState("");
+  const [generatedHero, setGeneratedHero] = useState("");
+  const [isGeneratingHero, setIsGeneratingHero] = useState(false);
 
   useEffect(() => {
     try {
@@ -55,6 +57,35 @@ export function ScreenSevenVisualStudio({
 
   function simulate(action: string) {
     setDemoMessage(`Simulation visuelle : « ${action} ». Aucune donnée réelle, aucun paiement et aucune opération externe ne sont déclenchés.`);
+  }
+
+  async function generateProjectVisual() {
+    setIsGeneratingHero(true);
+    setAssetNotice("MerKora prépare un visuel à partir de ton dossier…");
+    try {
+      const response = await fetch("/api/visual-studio/generate-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectName: model.projectName,
+          productType: model.productTypeLabel,
+          projectContext: model.projectContext,
+          visualPrompt: model.visualPrompt,
+          visualMood: model.visualMood,
+          palette,
+          device,
+        }),
+      });
+      const payload = await response.json() as { image?: string; error?: string };
+      if (!response.ok || !payload.image) throw new Error(payload.error || "La génération n'a pas abouti.");
+      setGeneratedHero(payload.image);
+      setHeroImage("");
+      setAssetNotice("Visuel original généré à partir du dossier de ton projet.");
+    } catch (error) {
+      setAssetNotice(error instanceof Error ? error.message : "Impossible de générer ce visuel pour le moment.");
+    } finally {
+      setIsGeneratingHero(false);
+    }
   }
 
   function importVisualAsset(kind: "logo" | "hero", file?: File) {
@@ -103,6 +134,7 @@ export function ScreenSevenVisualStudio({
         <strong>Images et identité</strong>
         <label className="mk7-upload-button">Importer un logo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => importVisualAsset("logo", event.target.files?.[0])} /></label>
         <label className="mk7-upload-button">Importer un visuel principal<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => importVisualAsset("hero", event.target.files?.[0])} /></label>
+        <button type="button" className="mk7-upload-button" onClick={generateProjectVisual} disabled={isGeneratingHero}>{isGeneratingHero ? "Génération en cours…" : "Générer un visuel avec l’IA"}</button>
         {assetNotice && <span role="status">{assetNotice}</span>}
       </div>
 
@@ -121,7 +153,7 @@ export function ScreenSevenVisualStudio({
             <main className="mk7-product-main">
               <section className={isGame ? "mk7-hero is-game" : "mk7-hero"}>
                 <div className="mk7-hero-copy"><span className="mk7-product-type">{model.productTypeLabel}{model.domainLabels.length ? " · " + model.domainLabels.join(" + ") : ""}</span><h3>{activeSection?.title ?? model.heroTitle}</h3><p>{activeSection?.description ?? model.heroDescription}</p><button type="button" onClick={() => simulate(model.heroAction)}>{model.heroAction}<span>→</span></button></div>
-                <div className="mk7-hero-art" role="img" aria-label={model.visualMood}>{heroImage ? <img className="mk7-hero-photo" src={heroImage} alt="Visuel importé pour le projet" /> : <><span className="mk7-art-shape shape-a" /><span className="mk7-art-shape shape-b" /><b>{isGame ? "✦" : model.family === "education" ? "◎" : model.family === "commerce" ? "✿" : model.family === "health" ? "✚" : model.family === "finance" ? "↗" : "✧"}</b><small>{model.family === "hybrid" ? "EXPÉRIENCE HYBRIDE" : model.productTypeLabel.toLocaleUpperCase("fr")}</small></>}</div>
+                <div className="mk7-hero-art" role="img" aria-label={model.visualMood}>{generatedHero || heroImage ? <img className="mk7-hero-photo" src={generatedHero || heroImage} alt="Visuel importé pour le projet" /> : <><span className="mk7-art-shape shape-a" /><span className="mk7-art-shape shape-b" /><b>{isGame ? "✦" : model.family === "education" ? "◎" : model.family === "commerce" ? "✿" : model.family === "health" ? "✚" : model.family === "finance" ? "↗" : "✧"}</b><small>{model.family === "hybrid" ? "EXPÉRIENCE HYBRIDE" : model.productTypeLabel.toLocaleUpperCase("fr")}</small></>}</div>
               </section>
 
               <div className="mk7-section-heading"><div><span>ESPACES ET FONCTIONNALITÉS</span><h4>Explorer le produit</h4></div><small>{model.sections.length} éléments dans la proposition</small></div>
