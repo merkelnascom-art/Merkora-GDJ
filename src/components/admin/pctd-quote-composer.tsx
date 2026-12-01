@@ -289,7 +289,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
                 <strong>Vérifications nécessaires</strong>
                 {quote.reviewReasons.map((reason, index) => <div key={reason.itemId + index} style={{ marginTop: 5 }}>{reason.itemId} · {reason.message}</div>)}
               </div>}
-              {quote.customerCanAccept && !isPublished && <button type="button" disabled={busy === request.id} onClick={() => void publish(request)} style={{ ...primaryButton, marginTop: 12, background: "#173f57" }}>{busy === request.id ? "Publication…" : "Publier le devis au client"}</button>}
+              {quote.customerCanAccept && !isPublished && !request.autoQuotePublished && <button type="button" disabled={busy === request.id || request.autoQuotePublished === true} onClick={() => void publish(request)} style={{ ...primaryButton, marginTop: 12, background: "#173f57" }}>{busy === request.id ? "Publication…" : "Publier le devis au client"}</button>}
               {!quote.customerCanAccept && <p style={{ marginTop: 10, color: "#a15b21", fontSize: 11 }}>Ce devis reste provisoire. Corrige les éléments signalés avant publication.</p>}
               {isPublished && <p style={{ marginTop: 10, color: "#176b58", fontSize: 11, fontWeight: 800 }}>Version publiée et accessible au client.</p>}
             </div>}
