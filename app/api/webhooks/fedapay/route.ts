@@ -13,7 +13,7 @@ function adminClient() {
 export async function POST(request: NextRequest) {
   const secret = process.env.FEDAPAY_WEBHOOK_SECRET;
   const admin = adminClient();
-  if (!secret || !admin || !process.env.FEDAPAY_API_KEY) {
+  if (!secret || !admin || !(process.env.FEDAPAY_SECRET_KEY || process.env.FEDAPAY_API_KEY)) {
     return NextResponse.json({ error: "Webhook FedaPay non configuré." }, { status: 503 });
   }
 
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
 
   // We never trust the status or amount carried by the webhook alone.
   const response = await fetch(fedapayApiBase() + "/transactions/" + encodeURIComponent(transactionId), {
-    headers: { Authorization: "Bearer " + process.env.FEDAPAY_API_KEY, "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer " + (process.env.FEDAPAY_SECRET_KEY || process.env.FEDAPAY_API_KEY), "Content-Type": "application/json" },
     cache: "no-store",
   });
   if (!response.ok) return NextResponse.json({ error: "Vérification de la transaction impossible." }, { status: 502 });
