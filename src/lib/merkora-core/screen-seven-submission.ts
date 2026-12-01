@@ -24,8 +24,8 @@ export interface ScreenSevenSubmission {
 
 /**
  * Creates the durable client-facing handoff snapshot.
- * It deliberately contains no prices or pre-built commercial lines: PCTD
- * must compose those from its active tariff registry.
+ * It snapshots the client-approved dossier and a server-calculated quote preview.
+ * Only the server-side tariff registry supplies prices; unresolved lines stay provisional.
  */
 export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): ScreenSevenSubmission {
   const { proposal, plan } = input;
