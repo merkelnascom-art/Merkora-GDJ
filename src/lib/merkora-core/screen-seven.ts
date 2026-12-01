@@ -204,6 +204,46 @@ export function simulateWorkspaceAction(
   return { ...plan, events: [event, ...plan.events], version: plan.version + 1 };
 }
 
+const permissionLabels: Record<string, string> = {
+  manage_product: "Gérer le produit",
+  manage_users: "Gérer les utilisateurs",
+  manage_roles: "Gérer les rôles",
+  view_all_activity: "Consulter toute l'activité",
+  manage_settings: "Gérer les paramètres",
+  use_product: "Utiliser le produit",
+  manage_own_profile: "Gérer son profil",
+  view_public_content: "Consulter le contenu public",
+  submit_public_request: "Envoyer une demande",
+  view_orders: "Consulter les commandes",
+  manage_orders: "Gérer les commandes",
+  contact_customers: "Contacter les clients",
+  view_inventory: "Consulter le stock",
+  manage_inventory: "Gérer le stock",
+  record_attendance: "Enregistrer les présences",
+  view_assigned_people: "Consulter les personnes affectées",
+  view_attendance: "Consulter les présences",
+  review_attendance: "Contrôler les présences",
+  approve_corrections: "Valider les corrections",
+  manage_availability: "Gérer les disponibilités",
+  manage_bookings: "Gérer les réservations",
+  verify_booking: "Vérifier une réservation",
+  record_checkin: "Enregistrer une arrivée",
+  view_finance: "Consulter les finances",
+  record_transactions: "Enregistrer les opérations",
+  view_reports: "Consulter les rapports",
+  review_expenses: "Contrôler les dépenses",
+  approve_expenses: "Approuver les dépenses",
+  manage_learning_content: "Gérer les contenus pédagogiques",
+  record_assessments: "Enregistrer les évaluations",
+  view_learning_content: "Consulter les contenus pédagogiques",
+  complete_assessments: "Réaliser les évaluations",
+  view_own_progress: "Consulter sa progression",
+};
+
+export function getWorkspacePermissionLabel(permission: string): string {
+  return permissionLabels[permission] ?? permission.replace(/_/g, " ");
+}
+
 export function getWorkspaceRoleSummary(role: WorkspaceRole): string {
   if (role.access === "public") return "Accessible sans compte";
   if (role.scope === "owner") return "Espace privé du propriétaire";
