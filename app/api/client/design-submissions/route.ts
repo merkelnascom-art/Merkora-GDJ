@@ -71,14 +71,48 @@ export async function GET(request: NextRequest) {
     user.id, projectId, String(proposalVersion), String(workspaceVersion), palette, device,
   ].join(":"));
   const { data, error } = await supabase.from("client_requests")
-    .select("id,project_id,project_title,admin_status,created_at")
+    .select("id,project_id,project_title,admin_status,created_at,payload")
     .eq("id", requestId)
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) return NextResponse.json({ error: "Impossible de consulter l'état de transmission." }, { status: 500 });
-  return NextResponse.json({ request: data ?? null }, {
-    headers: { "Cache-Control": "no-store" },
-  });
+
+  let quotePublication: Record<string, unknown> | null = null;
+  if (data) {
+    const { data: quoteGroup } = await supabase.from("client_quotes")
+      .select("id")
+      .eq("request_id", data.id)
+      .eq("client_user_id", user.id)
+      .maybeSingle();
+    if (quoteGroup) {
+      const { data: publishedVersion } = await supabase.from("client_quote_versions")
+        .select("id,version_number,snapshot,published_at")
+        .eq("quote_id", quoteGroup.id)
+        .not("published_at", "is", null)
+        .order("version_number", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (publishedVersion) {
+        const snapshot = isRecord(publishedVersion.snapshot) ? publishedVersion.snapshot : {};
+        const quote = isRecord(snapshot.quote) ? snapshot.quote : {};
+        quotePublication = {
+          status: "published",
+          quoteVersionId: publishedVersion.id,
+          versionNumber: publishedVersion.version_number,
+          publishedAt: publishedVersion.published_at,
+          customerTotalXof: quote.customerTotalXof ?? snapshot.customerTotalXof ?? null,
+          customerTotalGdj: quote.customerTotalGdj ?? snapshot.customerTotalGdj ?? null,
+        };
+      }
+    }
+  }
+  const payload = data && isRecord(data.payload) ? data.payload : {};
+  return NextResponse.json({
+    request: data ? { id: data.id, project_id: data.project_id, project_title: data.project_title, admin_status: data.admin_status, created_at: data.created_at } : null,
+    quotePreview: isRecord(payload.pctdQuotePreview) ? payload.pctdQuotePreview : null,
+    pricingStatus: isRecord(payload.pctdPreparation) ? payload.pctdPreparation : null,
+    quotePublication,
+  }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {
