@@ -438,6 +438,47 @@ export default function WorkspaceDesignPage() {
               )}
             </section>
 
+            {proposal && proposal.components.some((component) =>
+              (component.status === "accepted" || component.status === "modified") && variableTariffFor(component)
+            ) && (
+              <section style={styles.panel}>
+                <span className="mk-summary-kicker">QUANTITÉS ET TARIFS VARIABLES</span>
+                <h2 style={{ margin: "8px 0" }}>Précisons les quantités utiles au devis</h2>
+                <p style={styles.muted}>Pour les prestations tarifées à l'unité, indique la quantité réelle. Le montant sera calculé automatiquement à partir du tarif actif ; une quantité manquante empêchera la publication automatique plutôt que de produire un prix approximatif.</p>
+                <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+                  {proposal.components.map((component) => {
+                    if (component.status !== "accepted" && component.status !== "modified") return null;
+                    const tariff = variableTariffFor(component);
+                    if (!tariff) return null;
+                    const quantity = component.pricing?.quantity;
+                    return (
+                      <label key={component.id} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(110px,180px)", gap: 12, alignItems: "center", border: "1px solid #e1e8ef", borderRadius: 12, padding: 12 }}>
+                        <span>
+                          <strong>{component.title}</strong>
+                          <small style={{ display: "block", color: "#64748b", marginTop: 4 }}>{tariff.unitPriceXof.toLocaleString("fr-FR")} FCFA / {tariff.unitLabel}</small>
+                        </span>
+                        <span style={{ display: "grid", gap: 5 }}>
+                          <small style={{ color: "#64748b" }}>Quantité</small>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100000}
+                            step={1}
+                            inputMode="numeric"
+                            value={quantity ?? ""}
+                            placeholder="À préciser"
+                            onChange={(event) => updateComponentQuantity(component.id, tariff, event.target.value)}
+                            style={{ ...styles.input, padding: "9px 10px" }}
+                          />
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {tariffCatalogError && <p role="alert" style={{ color: "#a33a2b", fontSize: 12 }}>{tariffCatalogError}</p>}
+              </section>
+            )}
+
             <section style={styles.panel}>
               <span className="mk-summary-kicker">VALIDATION ET TRANSMISSION AU PCTD</span>
               <h2 style={{ margin: "8px 0" }}>Ta maquette est-elle prête ?</h2>
