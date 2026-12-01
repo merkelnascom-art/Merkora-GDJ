@@ -5,7 +5,7 @@ import {
   buildScreenSevenVisualModel,
   type ScreenSevenPalette,
 } from "@/lib/merkora-core/screen-seven-visual";
-import type { WorkspacePlan } from "@/lib/merkora-core/screen-seven";
+import { getWorkspacePermissionLabel, type WorkspacePlan } from "@/lib/merkora-core/screen-seven";
 import type { SolutionProposal } from "@/lib/merkora-core/solution-proposal";
 
 type PreviewDevice = "desktop" | "tablet" | "mobile";
@@ -157,9 +157,9 @@ export function ScreenSevenVisualStudio({
               </section>
 
               <div className="mk7-section-heading"><div><span>ESPACES ET FONCTIONNALITÉS</span><h4>Explorer le produit</h4></div><small>{model.sections.length} éléments dans la proposition</small></div>
-              <div className="mk7-feature-grid">{model.sections.map((section, index) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "mk7-feature-card is-active" : "mk7-feature-card"} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}><span className="mk7-feature-number">{String(index + 1).padStart(2, "0")}</span><strong>{section.title}</strong><p>{section.description}</p><span className={section.status === "accepted" ? "mk7-feature-status is-accepted" : "mk7-feature-status"}>{section.status === "accepted" ? "Retenu dans la définition" : "Proposition à confirmer"}</span></button>)}</div>
+              <div className="mk7-feature-grid">{model.sections.map((section, index) => <button type="button" key={section.id} className={activeSection?.id === section.id ? "mk7-feature-card is-active" : "mk7-feature-card"} onClick={() => { setActiveSectionId(section.id); setDemoMessage(""); }}><span className="mk7-feature-number">{String(index + 1).padStart(2, "0")}</span><strong>{section.title}</strong><p>{section.description}</p><span className={section.status === "accepted" ? "mk7-feature-status is-accepted" : "mk7-feature-status"}>{section.status === "accepted" ? "Retenu par le client" : section.status === "modified" ? "Modifié par le client" : "Proposition à confirmer"}</span></button>)}</div>
 
-              <section className="mk7-role-preview"><div><span>ESPACE SÉLECTIONNÉ</span><h4>{activeRole?.label ?? "Espace utilisateur"}</h4><p>{activeRole?.description ?? "Espace de démonstration."}</p></div><div className="mk7-role-permissions"><strong>Accès proposés</strong>{(activeRole?.permissions ?? []).slice(0, 4).map((permission) => <span key={permission}>{permission.replace(/_/g, " ")}</span>)}</div></section>
+              <section className="mk7-role-preview"><div><span>ESPACE SÉLECTIONNÉ</span><h4>{activeRole?.label ?? "Espace utilisateur"}</h4><p>{activeRole?.description ?? "Espace de démonstration."}</p></div><div className="mk7-role-permissions"><strong>Accès proposés</strong>{(activeRole?.permissions ?? []).slice(0, 4).map((permission) => <span key={permission}>{getWorkspacePermissionLabel(permission)}</span>)}</div></section>
               {demoMessage && <p className="mk7-demo-feedback" role="status">{demoMessage}</p>}
               <footer className="mk7-product-footer"><span>{model.projectName} · Proposition MerKora</span><span>Prévisualisation interactive · données fictives</span></footer>
             </main>
