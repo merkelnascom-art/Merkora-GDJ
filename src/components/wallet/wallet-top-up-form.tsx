@@ -113,6 +113,11 @@ export function WalletTopUpForm() {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Impossible de préparer le paiement FedaPay.");
+      if (body.alreadyPaid === true) {
+        setFedapayError("Ce paiement est déjà confirmé. Actualise ton portefeuille pour voir le crédit GDJ.");
+        setFedapayBusy(false);
+        return;
+      }
       const checkoutUrl = String(body.checkoutUrl ?? "");
       if (!/^https:\/\//i.test(checkoutUrl)) throw new Error("Le lien de paiement FedaPay reçu est invalide.");
       window.location.assign(checkoutUrl);
