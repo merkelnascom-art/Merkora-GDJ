@@ -10,6 +10,9 @@ type RequestRow = {
   payload: Record<string, unknown>;
   admin_status: string;
   created_at: string;
+  autoQuotePublished?: boolean;
+  autoQuoteVersion?: number;
+  autoQuoteTotalGdj?: number;
 };
 type TariffOption = {
   id: string;
@@ -198,6 +201,13 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
               <span style={{ padding: "6px 10px", borderRadius: 99, background: "#e7f2ee", color: "#176b58", fontSize: 10, fontWeight: 800 }}>{request.admin_status}</span>
             </div>
 
+            {request.autoQuotePublished && (
+              <div role="status" style={{ marginTop: 14, padding: 14, borderRadius: 11, border: "1px solid #b8dfce", background: "#f1faf5", color: "#176b58" }}>
+                <strong style={{ fontSize: 12 }}>Devis automatique publié · version {request.autoQuoteVersion ?? "—"}</strong>
+                <p style={{ margin: "6px 0 0", fontSize: 11 }}>Le moteur a relié les choix validés aux tarifs actifs et a publié le devis. Total client : {money(request.autoQuoteTotalGdj ?? 0)} GDJ. Aucune composition manuelle supplémentaire n'est requise.</p>
+              </div>
+            )}
+
             {approval?.status === "validated" && (
               <section style={{ marginTop: 14, padding: 14, border: "1px solid #d5e4f3", borderRadius: 11, background: "#f6f9fd" }}>
                 <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 8 }}>
@@ -250,15 +260,15 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
                   <option value="very_complex">Très élevé (1,75×)</option>
                 </select>
               </label>
-              <button type="button" onClick={() => addTariff(request)} disabled={busy === request.id || isPublished || tariffs.length === 0} style={{ ...primaryButton, whiteSpace: "nowrap" }}>+ Ajouter</button>
+              <button type="button" onClick={() => addTariff(request)} disabled={busy === request.id || isPublished || request.autoQuotePublished === true || tariffs.length === 0} style={{ ...primaryButton, whiteSpace: "nowrap" }}>+ Ajouter</button>
             </div>
 
             <label style={{ ...labelStyle, marginTop: 14 }}>Périmètre fonctionnel structuré (JSON)
-              <textarea rows={10} spellCheck={false} value={scopes[request.id] ?? initialScope(request)} onChange={e => setScopes(v => ({ ...v, [request.id]: e.target.value }))} style={{ ...inputStyle, fontFamily: "monospace", resize: "vertical" }} />
+              <textarea rows={10} spellCheck={false} value={scopes[request.id] ?? initialScope(request)} disabled={request.autoQuotePublished === true} onChange={e => setScopes(v => ({ ...v, [request.id]: e.target.value }))} style={{ ...inputStyle, fontFamily: "monospace", resize: "vertical" }} />
             </label>
             <p style={{ color: "#70848b", fontSize: 10, lineHeight: 1.6 }}>Chaque ligne identifie une capacité, son domaine, son module, son traitement commercial et la clé du tarif administré. Le navigateur ne transmet aucun prix : le PCTD récupère les tarifs actifs côté serveur. Choisis une prestation et son niveau de complexité ; la ligne est ajoutée avec sa référence tarifaire, puis vérifie le périmètre avant calcul.</p>
-            {!hasScopeItems && <p style={{ color: "#8a5b1b", fontSize: 11 }}>Le dossier de conception est bien reçu, mais aucune ligne commerciale n'a été tarifée. Sélectionne les prestations réelles dans le catalogue PCTD et ajoute-les avant de calculer le devis. Aucun prix n'est inventé automatiquement.</p>}
-            <button type="button" disabled={busy === request.id || isPublished || !hasScopeItems} onClick={() => void calculate(request)} style={primaryButton}>{busy === request.id ? "Calcul en cours…" : "Calculer avec le PCTD"}</button>
+            {!request.autoQuotePublished && !hasScopeItems && <p style={{ color: "#8a5b1b", fontSize: 11 }}>Le dossier de conception est bien reçu, mais aucune ligne commerciale n'a été tarifée. Sélectionne les prestations réelles dans le catalogue PCTD et ajoute-les avant de calculer le devis. Aucun prix n'est inventé automatiquement.</p>}
+            <button type="button" disabled={busy === request.id || isPublished || request.autoQuotePublished === true || !hasScopeItems} onClick={() => void calculate(request)} style={primaryButton}>{busy === request.id ? "Calcul en cours…" : "Calculer avec le PCTD"}</button>
 
             {quote && <div style={{ marginTop: 16, padding: 14, borderRadius: 12, background: "#f5f8f8", border: "1px solid #e1e9e9" }}>
               <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
