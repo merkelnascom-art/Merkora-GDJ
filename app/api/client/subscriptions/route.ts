@@ -32,7 +32,9 @@ export async function GET() {
       period_started_at: string;
     };
   };
-  let subscription: SubscriptionWithOrderQuota | null = subscriptionRecord as SubscriptionWithOrderQuota | null;
+  let subscription: SubscriptionWithOrderQuota | null = subscriptionRecord
+    ? { ...subscriptionRecord, project_order_quota: { limit: 0, used: 0, remaining: 0, period_started_at: subscriptionRecord.period_started_at } }
+    : null;
   if (subscriptionRecord) {
     const planId = subscriptionRecord.plan_id as SubscriptionPlanId;
     const { count, error: usageError } = await supabase.from("client_project_order_entitlements")
