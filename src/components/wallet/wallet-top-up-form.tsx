@@ -20,6 +20,9 @@ export function WalletTopUpForm() {
   const [busy, setBusy] = useState(false);
   const [submissionLocked, setSubmissionLocked] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [fedapayIdempotencyKey, setFedapayIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [fedapayBusy, setFedapayBusy] = useState(false);
+  const [fedapayError, setFedapayError] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number; status: string } | null>(null);
   const [requests, setRequests] = useState<Array<{ id: string; payment_method: string; amount_xof: number; amount_gdj: number; status: string; review_note: string | null; created_at: string }>>([]);
@@ -164,6 +167,13 @@ export function WalletTopUpForm() {
         <button type="submit" disabled={busy || !validAmount} style={{ gridColumn: "1 / -1", border: 0, borderRadius: 9, padding: "13px 18px", background: "#176b58", color: "#fff", fontWeight: 800, cursor: busy ? "wait" : "pointer", opacity: busy || !validAmount ? .6 : 1 }}>
           {busy ? "Envoi de la demande…" : submissionLocked ? "Réessayer la même demande" : "J'ai effectué le paiement — envoyer la preuve"}
         </button>
+        {fedapayError && <p role="alert" style={{ gridColumn: "1 / -1", margin: 0, color: "#a33a2b", fontSize: 12 }}>{fedapayError}</p>}
+        <button type="button" onClick={() => void payWithFedaPay()} disabled={fedapayBusy || busy || !validAmount} style={{ gridColumn: "1 / -1", border: "1px solid #b28c4e", borderRadius: 9, padding: "13px 18px", background: "#fffaf0", color: "#795b2b", fontWeight: 800, cursor: fedapayBusy ? "wait" : "pointer", opacity: fedapayBusy || busy || !validAmount ? .6 : 1 }}>
+          {fedapayBusy ? "Préparation du paiement sécurisé…" : "Payer automatiquement avec FedaPay"}
+        </button>
+        <p style={{ gridColumn: "1 / -1", margin: 0, color: "#71848b", fontSize: 10, lineHeight: 1.6 }}>
+          FedaPay ouvre sa page de paiement sécurisée. Le portefeuille GDJ ne sera crédité qu'après confirmation vérifiée par le serveur.
+        </p>
       </form>
     </section>
   );
