@@ -37,6 +37,19 @@ describe("automatic quote scope", () => {
     expect(result.quote.lines.map((line) => line.unitLabel)).toEqual(["livre", "page", "page de titre"]);
   });
 
+  it("matches labels that use typographic apostrophes", () => {
+    const rulesForGame: ManagedTariffRule[] = [
+      { id: "game-lobby-wait", name: "Salle d’attente et parties", capabilityId: "game.matchmaking", domainIds: ["game"], unitPriceXof: 20000, billingMode: "fixed", unitLabel: "module", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+    ];
+    const items = buildAutomaticScopeItems({
+      domainIds: ["game"],
+      components: [{ id: "waiting-room", title: "Salle d'attente et parties", status: "accepted" }],
+      tariffRules: rulesForGame,
+    });
+    expect(items[0].tariffRuleId).toBe("game-lobby-wait");
+    expect(items[0].billingTreatment).toBe("billable");
+  });
+
   it("bills a shared game capability only once when labels overlap", () => {
     const gameRules: ManagedTariffRule[] = [
       { id: "sessions", name: "Sessions joueurs", capabilityId: "game.player_sessions", domainIds: ["game"], unitPriceXof: 25000, billingMode: "fixed", unitLabel: "module", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
