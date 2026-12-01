@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
     if (reserveError || !reservation) {
       return NextResponse.json({ error: "Impossible de réserver cette demande de paiement. Réessaie avec la même clé." }, { status: 409 });
     }
-    reservationId = reservationId;
+    reservationId = reservation.id;
   }
 
   const base = fedapayApiBase();
