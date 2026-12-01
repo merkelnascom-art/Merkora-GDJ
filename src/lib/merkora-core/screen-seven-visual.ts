@@ -19,7 +19,7 @@ export interface ScreenSevenVisualSection {
   id: string;
   title: string;
   description: string;
-  status: "accepted" | "proposed";
+  status: "accepted" | "modified" | "proposed";
   source: "client_definition" | "product_baseline" | "domain_catalog";
 }
 
@@ -147,7 +147,7 @@ function sectionsFor(proposal: SolutionProposal): ScreenSevenVisualSection[] {
       id: component.id,
       title: component.title,
       description: component.description,
-      status: component.status === "accepted" || component.status === "modified" ? "accepted" : "proposed",
+      status: component.status === "accepted" ? "accepted" : component.status === "modified" ? "modified" : "proposed",
       source: component.source === "validated_definition" || component.source === "project_evidence"
         ? "client_definition"
         : component.source === "catalog_suggestion" ? "domain_catalog" : "product_baseline",
