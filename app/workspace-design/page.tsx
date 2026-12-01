@@ -18,10 +18,6 @@ import type { ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven
 
 const PROPOSAL_KEY = "merkora-v2-solution-proposal";
 const PLAN_KEY = "merkora-v2-screen-seven-plan";
-const LAUNCH_KEY = "merkora-v2-screen-seven-launch";
-
-type LaunchState = "preview" | "validated" | "requested";
-
 const styles: Record<string, React.CSSProperties> = {
   panel: { background: "#ffffff", border: "1px solid #dce4ee", borderRadius: 18, padding: 20, color: "#1f2937" },
   muted: { color: "#536176", lineHeight: 1.6 },
@@ -36,7 +32,9 @@ export default function WorkspaceDesignPage() {
   const [visualPalette, setVisualPalette] = useState<ScreenSevenPalette>("blue");
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "tablet" | "mobile">("desktop");
   const [selectedRoleId, setSelectedRoleId] = useState("");
-  const [launchState, setLaunchState] = useState<LaunchState>("preview");
+  const [submission, setSubmission] = useState<{ id: string; project_title: string; admin_status: string; created_at: string } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [problem, setProblem] = useState("");
   const [newRoleLabel, setNewRoleLabel] = useState("");
@@ -67,8 +65,6 @@ export default function WorkspaceDesignPage() {
       if (savedPalette && ["blue", "violet", "emerald", "amber", "rose", "teal", "slate"].includes(savedPalette)) setVisualPalette(savedPalette);
       const savedDevice = window.sessionStorage.getItem("merkora-v2-screen-seven-device");
       if (savedDevice === "tablet" || savedDevice === "mobile" || savedDevice === "desktop") setPreviewDevice(savedDevice);
-      const savedLaunch = window.sessionStorage.getItem(LAUNCH_KEY) as LaunchState | null;
-      if (savedLaunch === "validated" || savedLaunch === "requested") setLaunchState(savedLaunch);
     } catch {
       setProblem("Les informations de conception n'ont pas pu être lues dans cette session.");
     }
@@ -131,12 +127,32 @@ export default function WorkspaceDesignPage() {
     setNotice("Simulation enregistrée. Consulte les espaces concernés pour voir où l'événement est visible.");
   }
 
-  function changeLaunchState(next: LaunchState) {
-    setLaunchState(next);
+  async function submitDesign() {
+    if (!proposal || !plan || isSubmitting || submission) return;
+    setIsSubmitting(true);
+    setSubmissionError("");
     try {
-      window.sessionStorage.setItem(LAUNCH_KEY, next);
-    } catch {
-      setNotice("Le statut est visible, mais n'a pas pu être conservé dans cette session.");
+      const response = await fetch("/api/client/design-submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ proposal, plan, palette: visualPalette, device: previewDevice }),
+      });
+      const body = await response.json().catch(() => ({})) as {
+        request?: { id: string; project_title: string; admin_status: string; created_at: string };
+        alreadySubmitted?: boolean;
+        error?: string;
+      };
+      if (!response.ok || !body.request) {
+        throw new Error(body.error ?? "La transmission du dossier au PCTD a échoué.");
+      }
+      setSubmission(body.request);
+      setNotice(body.alreadySubmitted
+        ? "Cette version de ta maquette avait déjà été transmise. Le suivi existant a été retrouvé."
+        : "Ta maquette validée et ton dossier ont été transmis au PCTD.");
+    } catch (error) {
+      setSubmissionError(error instanceof Error ? error.message : "Impossible de transmettre le dossier pour le moment.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -311,17 +327,27 @@ export default function WorkspaceDesignPage() {
             </section>
 
             <section style={styles.panel}>
-              <span className="mk-summary-kicker">PRÉVISUALISATION ET MISE EN SERVICE</span>
-              <h2 style={{ margin: "8px 0" }}>Tu gardes la main sur le lancement.</h2>
+              <span className="mk-summary-kicker">VALIDATION ET TRANSMISSION AU PCTD</span>
+              <h2 style={{ margin: "8px 0" }}>Ta maquette est-elle prête ?</h2>
+              <p style={styles.muted}>Quand tu valides, MerKora enregistre une version de ta proposition, des espaces, des rôles, des permissions et de tes choix visuels. Le dossier est alors transmis à l'équipe commerciale pour étude et préparation du devis.</p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10, margin: "18px 0" }}>
-                <div><strong>1. Prévisualisation privée</strong><p style={styles.muted}>MerKora prépare un lien de test lorsque le produit est construit.</p><span className="mk-solution-count">Étape de conception</span></div>
-                <div><strong>2. Validation du client</strong><p style={styles.muted}>Tu testes les profils et confirmes que le résultat te convient.</p><span className="mk-solution-count">{launchState === "preview" ? "En attente" : "Validée"}</span></div>
-                <div><strong>3. Contrôle et activation</strong><p style={styles.muted}>MerKora vérifie les conditions puis active la version officielle après confirmation.</p><span className="mk-solution-count">{launchState === "requested" ? "Demande transmise" : "Pas encore demandé"}</span></div>
+                <div><strong>1. Maquette validée</strong><p style={styles.muted}>Tes choix de conception sont figés dans une version datée.</p><span className="mk-solution-count">{submission ? "Enregistrée" : "À valider"}</span></div>
+                <div><strong>2. Dossier transmis au PCTD</strong><p style={styles.muted}>L'équipe reçoit le dossier et définit le périmètre commercial à partir des tarifs administrés.</p><span className="mk-solution-count">{submission ? "Transmis" : "En attente"}</span></div>
+                <div><strong>3. Devis et paiement</strong><p style={styles.muted}>Le devis sera préparé puis publié par l'administration. Tu pourras ensuite l'accepter ou le refuser.</p><span className="mk-solution-count">Après étude</span></div>
               </div>
-              {launchState === "preview" && <button type="button" className="mk-continue-button" onClick={() => changeLaunchState("validated")}>Je valide la maquette et les espaces <span>→</span></button>}
-              {launchState === "validated" && <div><p style={styles.muted}>Ta validation est enregistrée dans cette session. La demande de lancement ne publie rien automatiquement.</p><button type="button" className="mk-continue-button" onClick={() => changeLaunchState("requested")}>Confirmer ma demande de mise en service <span>→</span></button></div>}
-              {launchState === "requested" && <div role="status" style={{ border: "1px solid rgba(120,210,160,.35)", borderRadius: 12, padding: 14 }}><strong>Demande de mise en service préparée</strong><p style={styles.muted}>Cette confirmation est une simulation de parcours. L'activation réelle nécessitera les contrôles et l'action de MerKora. Aucun déploiement n'a été effectué.</p></div>}
-              <button type="button" style={{ ...styles.button, marginTop: 12, display: "block" }} onClick={() => changeLaunchState("preview")}>Revenir à l'état de prévisualisation</button>
+              {submission ? (
+                <div role="status" style={{ border: "1px solid #b8dfce", borderRadius: 12, padding: 14, background: "#f1faf5" }}>
+                  <strong>Dossier transmis au PCTD</strong>
+                  <p style={styles.muted}>Référence : {submission.id}</p>
+                  <p style={styles.muted}>Statut administratif : {submission.admin_status}. Tu retrouveras la suite dans ton espace Devis.</p>
+                </div>
+              ) : (
+                <button type="button" className="mk-continue-button" onClick={() => void submitDesign()} disabled={isSubmitting}>
+                  {isSubmitting ? "Transmission du dossier…" : "Je valide ma maquette et transmets mon dossier au PCTD"} <span>→</span>
+                </button>
+              )}
+              {submissionError && <p role="alert" style={{ color: "#a33a2b", marginTop: 12 }}>{submissionError}</p>}
+              <p style={{ ...styles.muted, marginTop: 14 }}>Important : cette validation ne lance pas la réalisation et ne déclenche aucun paiement. La Fabrique ne recevra le projet qu'après acceptation du devis, paiement GDJ confirmé et contrôles requis.</p>
             </section>
             {notice && <p className="mk-stage-notice" role="status">{notice}</p>}
           </div>
