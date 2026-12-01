@@ -26,7 +26,13 @@ export interface BuildAutomaticScopeInput {
 }
 
 function normalizeLabel(value: string): string {
-  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("fr").replace(/\s+/g, " ");
+  return value
+    .normalize("NFKD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[’‘]/g, "'")
+    .trim()
+    .toLocaleLowerCase("fr")
+    .replace(/\\s+/g, " ");
 }
 
 function matchesDomain(rule: ManagedTariffRule, domains: readonly string[]): boolean {
