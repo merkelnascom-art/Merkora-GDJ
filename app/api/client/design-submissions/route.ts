@@ -1,0 +1,141 @@
+import { createHash } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { buildScreenSevenSubmission } from "@/lib/merkora-core/screen-seven-submission";
+import type { SolutionProposal } from "@/lib/merkora-core/solution-proposal";
+import type { WorkspacePlan } from "@/lib/merkora-core/screen-seven";
+import type { ScreenSevenPalette } from "@/lib/merkora-core/screen-seven-visual";
+
+export const dynamic = "force-dynamic";
+
+const palettes: ScreenSevenPalette[] = ["blue", "violet", "emerald", "amber", "rose", "teal", "slate"];
+const devices = ["desktop", "tablet", "mobile"] as const;
+
+function stableRequestId(value: string): string {
+  const hex = createHash("sha256").update(value).digest("hex").slice(0, 32).split("");
+  hex[12] = "5";
+  hex[16] = ((Number.parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  const compact = hex.join("");
+  return `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function validProposal(value: unknown): value is SolutionProposal {
+  if (!isRecord(value) || !isRecord(value.productProfile)) return false;
+  return typeof value.id === "string" &&
+    typeof value.projectId === "string" &&
+    value.projectId.trim().length >= 3 &&
+    value.projectId.length <= 160 &&
+    typeof value.title === "string" &&
+    typeof value.version === "number" &&
+    Number.isSafeInteger(value.version) && value.version > 0 &&
+    Array.isArray(value.components) && value.components.length <= 150 &&
+    Array.isArray(value.unresolvedPoints) && value.unresolvedPoints.length <= 100 &&
+    typeof value.productProfile.projectName === "string";
+}
+
+function validPlan(value: unknown): value is WorkspacePlan {
+  return isRecord(value) &&
+    typeof value.projectName === "string" &&
+    typeof value.productTypeId === "string" &&
+    typeof value.version === "number" && Number.isSafeInteger(value.version) && value.version > 0 &&
+    Array.isArray(value.roles) && value.roles.length > 0 && value.roles.length <= 60 &&
+    Array.isArray(value.events) && value.events.length <= 100;
+}
+
+export async function POST(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("host");
+  let originHost = "";
+  try { originHost = origin ? new URL(origin).host : ""; } catch { originHost = ""; }
+  if (!originHost || !host || originHost !== host) {
+    return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 });
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 750_000) {
+    return NextResponse.json({ error: "Le dossier transmis est trop volumineux. Réduis les éléments importés puis réessaie." }, { status: 413 });
+  }
+
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return NextResponse.json({ error: "Connexion au service de dossiers indisponible." }, { status: 503 });
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) {
+    return NextResponse.json({ error: "Connecte-toi pour transmettre ton dossier au PCTD." }, { status: 401 });
+  }
+
+  let body: unknown;
+  try { body = await request.json(); }
+  catch { return NextResponse.json({ error: "Les données de validation sont invalides." }, { status: 400 }); }
+  if (!isRecord(body)) return NextResponse.json({ error: "Les données de validation sont invalides." }, { status: 400 });
+
+  const { proposal, plan, palette, device } = body;
+  if (!validProposal(proposal) || !validPlan(plan) ||
+      typeof palette !== "string" || !palettes.includes(palette as ScreenSevenPalette) ||
+      typeof device !== "string" || !devices.includes(device as typeof devices[number])) {
+    return NextResponse.json({ error: "La proposition, les espaces ou les choix visuels sont incomplets." }, { status: 422 });
+  }
+
+  let submission;
+  try {
+    submission = buildScreenSevenSubmission({
+      proposal,
+      plan,
+      palette: palette as ScreenSevenPalette,
+      device: device as typeof devices[number],
+      approvedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Le dossier ne peut pas être validé." }, { status: 422 });
+  }
+
+  const idempotencyKey = [
+    user.id,
+    submission.projectId,
+    String(proposal.version),
+    String(plan.version),
+    palette,
+    device,
+  ].join(":");
+  const requestId = stableRequestId(idempotencyKey);
+
+  const { data, error } = await supabase.from("client_requests").insert({
+    id: requestId,
+    user_id: user.id,
+    user_email: user.email ?? "non-renseigné",
+    project_id: submission.projectId,
+    project_title: submission.projectTitle,
+    payload: submission.payload,
+  }).select("id,project_id,project_title,admin_status,created_at").single();
+
+  if (error?.code === "23505") {
+    const { data: existing, error: existingError } = await supabase.from("client_requests")
+      .select("id,project_id,project_title,admin_status,created_at")
+      .eq("id", requestId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!existingError && existing) {
+      return NextResponse.json({ request: existing, alreadySubmitted: true }, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    return NextResponse.json({ error: "Cette version du dossier a déjà été transmise. Actualise le suivi avant de réessayer." }, { status: 409 });
+  }
+
+  if (error || !data) {
+    const missingSchema = error?.code === "42P01" || error?.code === "PGRST205";
+    return NextResponse.json({
+      error: missingSchema
+        ? "La file de demandes commerciales n'est pas disponible sur cet environnement."
+        : "La transmission au PCTD a échoué. Ta maquette reste disponible dans cette session.",
+    }, { status: missingSchema ? 503 : 500 });
+  }
+
+  return NextResponse.json({ request: data, alreadySubmitted: false }, {
+    status: 201,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
