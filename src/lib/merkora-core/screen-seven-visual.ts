@@ -236,7 +236,6 @@ export function buildScreenSevenVisualModel(
     domainLabels,
     navigationStyle: profile?.navigationStyle ?? "not_applicable",
     palette,
-    visualMood: mood,
     heroTitle: profile?.projectName.trim() || proposal.title || "Votre projet",
     heroDescription: proposal.description || proposal.objective || "Une proposition visuelle construite à partir du dossier.",
     heroAction: family === "education" ? "Découvrir le parcours" : defaultAction(productTypeId),
