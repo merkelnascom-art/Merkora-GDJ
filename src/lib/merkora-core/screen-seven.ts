@@ -162,14 +162,14 @@ export function simulateWorkspaceAction(
       : plan.roles.find((role) => role.enabled && role.scope !== "owner")?.id;
     const visibleToRoleIds = [...new Set(["project_owner_admin", actor].filter((id): id is string => Boolean(id && activeRoleIds.has(id))) )];
     const event: WorkspaceEvent = {
-      id: `demo-event-${plan.version + 1}`,
+      id: `demo-event-${plan.events.length + 1}`,
       kind,
       title,
       description: `Simulation de la fonctionnalité « ${title} » depuis l'espace sélectionné. Aucun enregistrement réel ni aucune opération externe ne sont déclenchés.`,
       visibleToRoleIds,
       createdAt: new Date().toISOString(),
     };
-    return { ...plan, events: [event, ...plan.events], version: plan.version + 1 };
+    return { ...plan, events: [event, ...plan.events] };
   }
 
   const targets: Record<Exclude<WorkspaceEvent["kind"], "project_action">, { title: string; description: string; roleIds: string[] }> = {
