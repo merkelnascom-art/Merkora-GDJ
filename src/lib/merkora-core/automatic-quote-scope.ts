@@ -30,7 +30,7 @@ function normalizeLabel(value: string): string {
 }
 
 function matchesDomain(rule: ManagedTariffRule, domains: readonly string[]): boolean {
-  return !rule.domainIds || domains.some((domain) => rule.domainIds?.includes(domain));
+  return !rule.domainIds?.length || domains.some((domain) => rule.domainIds?.includes(domain));
 }
 
 /**
