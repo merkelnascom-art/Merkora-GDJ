@@ -523,7 +523,7 @@ export default function WorkspaceDesignPage() {
                           {submission.quotePreview.lines.map((line) => (
                             <div key={line.itemId} style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid #dce9e2", paddingTop: 7, fontSize: 12 }}>
                               <span>{line.label} · {line.quantity} {line.unitLabel ?? "unité"} × {Number(line.unitPriceXof ?? 0).toLocaleString("fr-FR")} FCFA</span>
-                              <strong>{Number(line.amountXof ?? 0).toLocaleString("fr-FR")} FCFA</strong>
+                              <strong>{line.status === "requires_review" ? "À vérifier" : line.status === "included" ? "Inclus" : `${Number(line.amountXof ?? 0).toLocaleString("fr-FR")} FCFA`}</strong>
                             </div>
                           ))}
                         </div>
