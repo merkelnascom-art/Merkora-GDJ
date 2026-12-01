@@ -77,7 +77,6 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
       permissions: [...role.permissions],
       origin: role.origin,
     })),
-    simulations: plan.events,
   };
 
   return {
