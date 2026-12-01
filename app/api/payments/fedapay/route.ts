@@ -57,7 +57,12 @@ export async function POST(request: NextRequest) {
   }
 
   const base = fedapayApiBase();
-  const callback = new URL("/account/wallet?payment=fedapay", request.url).toString();
+  const appOrigin = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "");
+  if (!appOrigin) {
+    await admin.from("gdj_fedapay_checkouts").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", reservation.id);
+    return NextResponse.json({ error: "URL publique MerKora non configurée pour le retour de paiement." }, { status: 503 });
+  }
+  const callback = new URL("/account/wallet", appOrigin).toString();
   try {
     const createResponse = await fetch(base + "/transactions", {
       method: "POST",
