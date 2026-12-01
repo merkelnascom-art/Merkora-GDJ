@@ -17,6 +17,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm install
       - run: npm run typecheck
       - run: npx vitest run src/lib/merkora-core/screen-seven.test.ts src/lib/merkora-core/screen-seven-visual.test.ts
