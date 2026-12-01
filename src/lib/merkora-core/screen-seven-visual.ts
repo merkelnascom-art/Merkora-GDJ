@@ -49,6 +49,8 @@ export interface ScreenSevenVisualModel {
   assetBriefs: string[];
   brandingLabel: string;
   dataNotice: string;
+  visualPrompt: string;
+  projectContext: string;
 }
 
 const familyByProduct: Partial<Record<SolutionProductTypeId, ScreenSevenVisualFamily>> = {
@@ -207,9 +209,24 @@ export function buildScreenSevenVisualModel(
   const mood = family === "hybrid"
     ? [...new Set(domainIds.map((id) => domainFamily[id]).filter((item): item is ScreenSevenVisualFamily => Boolean(item)))].map((item) => visualMoods[item]).join(" ")
     : visualMoods[family];
+  const projectContext = [
+    proposal.description,
+    proposal.problem,
+    proposal.objective,
+    proposal.operatingPrinciple,
+    ...proposal.components.filter((component) => component.status !== "rejected").map((component) => component.title + " : " + component.description),
+  ].filter(Boolean).join(" ").slice(0, 5000);
+  const projectSpecificBrief = [
+    `Projet : ${profile?.projectName || proposal.title || "Projet du client"}.`,
+    `Nature : ${productType?.label || "à déduire du dossier"}.`,
+    `Contexte réel : ${projectContext || "à déduire des choix et composants du dossier"}.`,
+    "Créer une direction artistique originale qui représente précisément ce projet, ses utilisateurs, son environnement et ses usages. Ne pas le transformer en tableau de bord générique et ne pas ajouter de fonctions, chiffres, marques, textes ou objets non demandés.",
+  ].join(" ");
   const assets = family === "hybrid"
     ? [...new Set(domainIds.flatMap((id) => assetBriefs[domainFamily[id] ?? "general"]))]
-    : assetBriefs[family];
+    : family === "general"
+      ? [projectSpecificBrief, "Créer des visuels spécifiques au contexte décrit, avec des éléments visuels reconnaissables de cette activité ; si le domaine est inhabituel, privilégier une interprétation fidèle du brief plutôt que des images génériques."]
+      : assetBriefs[family];
   return {
     projectName: profile?.projectName.trim() || proposal.title || "Votre projet",
     productTypeId,
@@ -226,6 +243,9 @@ export function buildScreenSevenVisualModel(
     roles,
     assetBriefs: assets,
     brandingLabel,
+    projectContext,
+    visualPrompt: projectSpecificBrief,
+    visualMood: family === "general" ? projectSpecificBrief : mood,
     dataNotice: proposal.unresolvedPoints.length > 0
       ? "Des points restent à confirmer. Les éléments proposés ne deviennent pas des décisions tant que le client ne les a pas validés."
       : "Les fonctions acceptées proviennent du dossier. Les éléments proposés restent identifiés comme suggestions. Les données affichées sont des exemples de présentation, pas des données réelles.",
