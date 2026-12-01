@@ -50,11 +50,9 @@ export async function POST(request: NextRequest) {
 
   const status = String(transaction.status ?? "").toLowerCase();
   const amount = Number(transaction.amount);
-  const currency = transaction.currency && typeof transaction.currency === "object"
-    ? String((transaction.currency as Record<string, unknown>).iso ?? "") : "";
   if (status === "approved" || status === "transferred") {
-    if (!Number.isSafeInteger(amount) || currency.toUpperCase() !== "XOF") {
-      return NextResponse.json({ error: "Montant ou devise FedaPay invalide." }, { status: 400 });
+    if (!Number.isSafeInteger(amount)) {
+      return NextResponse.json({ error: "Montant FedaPay invalide." }, { status: 400 });
     }
     const { data, error } = await admin.rpc("gdj_settle_fedapay_wallet_topup", {
       p_fedapay_transaction_id: transactionId, p_amount_xof: amount,
