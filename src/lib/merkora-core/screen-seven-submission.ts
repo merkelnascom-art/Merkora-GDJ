@@ -1,6 +1,6 @@
 import type { SolutionProposal } from "./solution-proposal";
 import type { WorkspacePlan } from "./screen-seven";
-import type { ScreenSevenPalette } from "./screen-seven-visual";
+import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "./screen-seven-visual";
 
 export type ScreenSevenPreviewDevice = "desktop" | "tablet" | "mobile";
 
@@ -42,6 +42,8 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
   if (!Number.isFinite(Date.parse(input.approvedAt))) {
     throw new Error("La date de validation de la maquette est invalide.");
   }
+
+  const visualModel = buildScreenSevenVisualModel(proposal, plan, input.palette);
 
   const proposalSnapshot = {
     id: proposal.id,
@@ -95,6 +97,7 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
       projectDossier: {
         proposal: proposalSnapshot,
         workspaces: workspaceSnapshot,
+        visualModel,
       },
       pctdScopeItems: [],
       pctdPreparation: {
