@@ -62,6 +62,20 @@ export async function POST(request: NextRequest) {
     if (!Number.isSafeInteger(amount) || currency !== "XOF") {
       return NextResponse.json({ error: "Montant ou devise FedaPay invalide (XOF attendu)." }, { status: 400 });
     }
+    const customer = transaction.customer && typeof transaction.customer === "object"
+      ? transaction.customer as Record<string, unknown> : {};
+    const providerPayerName = [customer.firstname ?? customer.first_name, customer.lastname ?? customer.last_name]
+      .filter(value => typeof value === "string").join(" ").trim()
+      || (typeof customer.name === "string" ? customer.name : null);
+    const { error: observedError } = await admin.from("gdj_fedapay_observed_transactions").upsert({
+      fedapay_transaction_id: transactionId,
+      amount_xof: amount,
+      currency,
+      provider_status: status,
+      provider_payer_name: providerPayerName,
+      observed_at: new Date().toISOString(),
+    }, { onConflict: "fedapay_transaction_id" });
+    if (observedError) return NextResponse.json({ error: "La notification FedaPay vérifiée n'a pas pu être enregistrée." }, { status: 503 });
     const { data, error } = await admin.rpc("gdj_settle_fedapay_wallet_topup", {
       p_fedapay_transaction_id: transactionId, p_amount_xof: amount,
     });
