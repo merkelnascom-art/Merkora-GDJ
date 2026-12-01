@@ -41,6 +41,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Portefeuille GDJ actif introuvable." }, { status: 409 });
   }
 
+  const { data: webhookPayment, error: webhookError } = await admin.from("gdj_fedapay_observed_transactions")
+    .select("fedapay_transaction_id,amount_xof,currency,provider_status,provider_payer_name")
+    .eq("fedapay_transaction_id", transactionId).maybeSingle();
+  if (webhookError) return NextResponse.json({ error: "Le registre des notifications FedaPay est indisponible." }, { status: 503 });
+  if (!webhookPayment) return NextResponse.json({ error: "La notification sécurisée FedaPay n'est pas encore arrivée. Patiente quelques secondes puis réessaie.", webhookPending: true }, { status: 409 });
+
   const providerResponse = await fetch(fedapayApiBase() + "/transactions/" + encodeURIComponent(transactionId), {
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
     cache: "no-store",
@@ -65,8 +71,12 @@ export async function POST(request: NextRequest) {
 
   const customer = transaction.customer && typeof transaction.customer === "object"
     ? transaction.customer as Record<string, unknown> : {};
-  const providerName = [customer.firstname, customer.lastname].filter(v => typeof v === "string").join(" ").trim()
+  const providerName = [customer.firstname ?? customer.first_name, customer.lastname ?? customer.last_name].filter(v => typeof v === "string").join(" ").trim()
     || (typeof customer.name === "string" ? customer.name : "");
+  if (Number(webhookPayment.amount_xof) !== amountXof || webhookPayment.currency !== "XOF" ||
+      webhookPayment.provider_status !== status || normalizeName(String(webhookPayment.provider_payer_name ?? "")) !== normalizeName(providerName)) {
+    return NextResponse.json({ error: "Les données du webhook et la transaction FedaPay ne concordent pas. Recharge mise en attente.", manualReview: true }, { status: 409 });
+  }
   if (providerName && normalizeName(providerName) !== normalizeName(payerName)) {
     return NextResponse.json({ error: "Le nom saisi ne correspond pas au nom communiqué par FedaPay. Vérifie l'orthographe.", nameMismatch: true }, { status: 409 });
   }
