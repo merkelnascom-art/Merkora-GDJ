@@ -2,208 +2,142 @@
 
 import { useEffect, useState } from "react";
 
-const inputStyle: React.CSSProperties = {
-  width: "100%", boxSizing: "border-box", border: "1px solid #d8e2e5",
-  borderRadius: 9, padding: "11px 12px", color: "#173642", background: "#fff", fontSize: 13,
-};
+const inputStyle: React.CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid #d8e2e5", borderRadius: 9, padding: "11px 12px", color: "#173642", background: "#fff", fontSize: 13 };
 const labelStyle: React.CSSProperties = { display: "grid", gap: 6, color: "#526b74", fontSize: 12, fontWeight: 700 };
+const QR_PAYMENT_URL = "https://pos.fedapay.com/pay/51251";
+const USSD_CODE = "*601*14*51251*";
 
-function money(value: number) {
-  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value);
-}
+function money(value: number) { return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value); }
 
 export function WalletTopUpForm() {
-  const [paymentMethod, setPaymentMethod] = useState<"celtiis" | "mtn">("celtiis");
+  const [method, setMethod] = useState<"fedapay" | "qr" | "ussd">("fedapay");
   const [amount, setAmount] = useState("250");
   const [reference, setReference] = useState("");
-  const [proof, setProof] = useState<File | null>(null);
+  const [payerName, setPayerName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [submissionLocked, setSubmissionLocked] = useState(false);
-  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  const [fedapayIdempotencyKey, setFedapayIdempotencyKey] = useState(() => crypto.randomUUID());
-  const [fedapayBusy, setFedapayBusy] = useState(false);
-  const [fedapayError, setFedapayError] = useState("");
+  const [directBusy, setDirectBusy] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState<{ requestId: string; amountGdj: number; amountXof: number; status: string } | null>(null);
-  const [requests, setRequests] = useState<Array<{ id: string; payment_method: string; amount_xof: number; amount_gdj: number; status: string; review_note: string | null; created_at: string }>>([]);
-  const [historyError, setHistoryError] = useState("");
-
+  const [notice, setNotice] = useState("");
+  const [requests, setRequests] = useState<Array<{id:string; payment_method:string; amount_xof:number; amount_gdj:number; status:string; review_note:string|null; created_at:string}>>([]);
   const amountXof = Number(amount);
-  const validAmount = Number.isSafeInteger(amountXof) && amountXof >= 250 && Number.isSafeInteger(amountXof * 4);
+  const validAmount = Number.isSafeInteger(amountXof) && amountXof >= 250 && amountXof <= 1000000000;
   const amountGdj = validAmount ? amountXof * 4 : 0;
-  const phone = paymentMethod === "celtiis" ? "0192023534" : "0197731270";
-
 
   async function refreshRequests() {
     try {
       const response = await fetch("/api/wallet/topups", { cache: "no-store" });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error ?? "Historique indisponible.");
-      setRequests(Array.isArray(body.requests) ? body.requests : []);
-      setHistoryError("");
-    } catch (cause) {
-      setHistoryError(cause instanceof Error ? cause.message : "Historique indisponible.");
-    }
+      if (response.ok) setRequests(Array.isArray(body.requests) ? body.requests : []);
+    } catch { /* history remains non-blocking */ }
   }
-
   useEffect(() => { void refreshRequests(); }, []);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setSuccess(null);
-    if (!validAmount) {
-      setError("Le montant minimum est de 250 FCFA.");
-      return;
-    }
-    if (!reference.trim() && !proof) {
-      setError("Ajoute la référence de transaction ou une photo du reçu.");
-      return;
-    }
-    const form = new FormData();
-    form.set("paymentMethod", paymentMethod);
-    form.set("amountXof", String(amountXof));
-    form.set("idempotencyKey", idempotencyKey);
-    form.set("externalReference", reference.trim());
-    if (proof) form.set("proof", proof);
-    setBusy(true);
-    setSubmissionLocked(true);
-    let definitiveRejection = false;
-    try {
-      const response = await fetch("/api/wallet/topups", { method: "POST", body: form });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        definitiveRejection = response.status >= 400 && response.status < 500;
-        throw new Error(body.error ?? "La demande n'a pas pu être envoyée.");
-      }
-      setSuccess({
-        requestId: String(body.request?.request_id ?? ""),
-        amountGdj: Number(body.request?.amount_gdj ?? amountGdj),
-        amountXof: Number(body.request?.amount_xof ?? amountXof),
-        status: String(body.request?.status ?? "pending_review"),
-      });
-      setReference("");
-      setProof(null);
-      setIdempotencyKey(crypto.randomUUID());
-      setSubmissionLocked(false);
-      void refreshRequests();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "La demande n'a pas pu être envoyée.");
-      if (definitiveRejection) {
-        setSubmissionLocked(false);
-        setIdempotencyKey(crypto.randomUUID());
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function payWithFedaPay() {
-    setFedapayError("");
-    if (!validAmount) {
-      setFedapayError("Le montant minimum est de 250 FCFA.");
-      return;
-    }
-    setFedapayBusy(true);
+  async function payDirect() {
+    setError(""); setNotice("");
+    if (!validAmount) { setError("Le montant minimum est de 250 FCFA."); return; }
+    setDirectBusy(true);
     try {
       const response = await fetch("/api/payments/fedapay", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amountXof, idempotencyKey: fedapayIdempotencyKey }),
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountXof, idempotencyKey: crypto.randomUUID() }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Impossible de préparer le paiement FedaPay.");
-      if (body.alreadyPaid === true) {
-        setFedapayError("Ce paiement est déjà confirmé. Actualise ton portefeuille pour voir le crédit GDJ.");
-        setFedapayBusy(false);
-        return;
-      }
-      const checkoutUrl = String(body.checkoutUrl ?? "");
-      if (!/^https:\/\//i.test(checkoutUrl)) throw new Error("Le lien de paiement FedaPay reçu est invalide.");
-      window.location.assign(checkoutUrl);
-    } catch (cause) {
-      setFedapayError(cause instanceof Error ? cause.message : "Le paiement FedaPay est momentanément indisponible.");
-      setFedapayBusy(false);
-    }
+      if (body.alreadyPaid) { setNotice("Cette recharge est déjà confirmée. Actualise ton portefeuille."); return; }
+      if (!/^https:\/\//i.test(String(body.checkoutUrl ?? ""))) throw new Error("Lien de paiement FedaPay invalide.");
+      window.location.assign(body.checkoutUrl);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Paiement indisponible."); }
+    finally { setDirectBusy(false); }
+  }
+
+  async function submitMerchantPayment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); setNotice("");
+    if (!validAmount) { setError("Le montant minimum est de 250 FCFA."); return; }
+    if (reference.trim().length < 3 || payerName.trim().length < 2) { setError("La référence FedaPay et le nom du payeur sont obligatoires."); return; }
+    setBusy(true);
+    try {
+      const response = await fetch("/api/payments/fedapay/merchant-topup", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference: reference.trim(), payerName: payerName.trim() }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Le paiement n'a pas pu être rapproché.");
+      setNotice("Paiement vérifié. " + money(Number(body.amountXof)) + " FCFA · " + money(Number(body.amountGdj)) + " GDJ ont été crédités à ton portefeuille.");
+      setReference(""); setPayerName(""); void refreshRequests();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Vérification impossible."); }
+    finally { setBusy(false); }
   }
 
   return (
     <section style={{ maxWidth: 980, margin: "0 auto 2rem", padding: "clamp(18px,3vw,26px)", borderRadius: 18, border: "1px solid #dce6ec", background: "#fff", color: "#173b4b" }}>
-      <div style={{ color: "#b28c4e", fontSize: 10, fontWeight: 800, letterSpacing: 1.5 }}>RECHARGE MANUELLE</div>
+      <div style={{ color: "#b28c4e", fontSize: 10, fontWeight: 800, letterSpacing: 1.5 }}>PORTEFEUILLE · RECHARGEMENT SÉCURISÉ</div>
       <h2 style={{ margin: "7px 0", fontSize: 22 }}>Acheter des GDJ</h2>
-      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.65 }}>
-        Cette partie sert uniquement à ajouter des GDJ à ton portefeuille. Envoie d'abord l'argent depuis ton téléphone, puis transmets la référence ou le reçu. Le crédit sera ajouté uniquement après vérification par l'administrateur.
-      </p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,240px),1fr))", gap: 10, marginBottom: 18 }}>
-        <div style={{ border: "1px solid #cfe5d9", borderRadius: 12, padding: 13, background: "#f1f8f5" }}>
-          <strong style={{ display: "block", color: "#176b58", fontSize: 13 }}>1. Recharge = crédit (+ GDJ)</strong>
-          <p style={{ margin: "6px 0 0", color: "#58736a", fontSize: 12, lineHeight: 1.6 }}>Tu paies en FCFA par Celtiis ou MTN. Après contrôle du paiement, MerKora ajoute les GDJ à ton solde.</p>
-        </div>
-        <div style={{ border: "1px solid #e5d9c4", borderRadius: 12, padding: 13, background: "#fbf8f1" }}>
-          <strong style={{ display: "block", color: "#8a6936", fontSize: 13 }}>2. Dépense = débit (− GDJ)</strong>
-          <p style={{ margin: "6px 0 0", color: "#75664e", fontSize: 12, lineHeight: 1.6 }}>Ce n'est pas une recharge : une fonctionnalité payante affichera son prix en GDJ. Tu devras confirmer avant le débit. Si l'opération échoue après réservation des crédits, ceux-ci devront être libérés ou restaurés.</p>
-        </div>
-      </div>
-      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 11, lineHeight: 1.6 }}>
-        Important : les dépenses seront lancées depuis la fonctionnalité concernée, pas depuis ce formulaire de recharge.
-      </p>
+      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.65 }}>Choisis ton moyen de paiement. Pour QR et USSD, après paiement, indique la référence reçue et le nom exact du payeur. MerKora vérifie directement la transaction auprès de FedaPay avant tout crédit.</p>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 12, marginBottom: 18 }}>
-        <button type="button" onClick={() => setPaymentMethod("celtiis")} aria-pressed={paymentMethod === "celtiis"} disabled={submissionLocked} style={{ textAlign: "left", border: paymentMethod === "celtiis" ? "2px solid #176b58" : "1px solid #d8e2e5", borderRadius: 12, padding: 14, background: paymentMethod === "celtiis" ? "#f1f8f5" : "#fff", cursor: "pointer", color: "#173b4b" }}>
-          <span style={{ display: "block", fontSize: 11, color: "#70848b" }}>CELTIIS MONEY</span>
-          <strong style={{ display: "block", fontSize: 21, margin: "5px 0" }}>0192023534</strong>
-          <span style={{ fontSize: 11 }}>Compte de réception MerKora</span>
-        </button>
-        <button type="button" onClick={() => setPaymentMethod("mtn")} aria-pressed={paymentMethod === "mtn"} disabled={submissionLocked} style={{ textAlign: "left", border: paymentMethod === "mtn" ? "2px solid #176b58" : "1px solid #d8e2e5", borderRadius: 12, padding: 14, background: paymentMethod === "mtn" ? "#f1f8f5" : "#fff", cursor: "pointer", color: "#173b4b" }}>
-          <span style={{ display: "block", fontSize: 11, color: "#70848b" }}>MTN MOBILE MONEY</span>
-          <strong style={{ display: "block", fontSize: 21, margin: "5px 0" }}>0197731270</strong>
-          <span style={{ fontSize: 11 }}>Compte de réception MerKora</span>
-        </button>
+      <label style={labelStyle}>Montant à recharger (FCFA)
+        <input required type="number" min="250" max="1000000000" step="1" value={amount} onChange={e => setAmount(e.target.value)} style={inputStyle}/>
+      </label>
+      <div style={{ margin: "10px 0 18px", padding: 12, borderRadius: 10, background: "#f1f8f5" }}>
+        <span style={{ display: "block", color: "#688078", fontSize: 10 }}>CRÉDIT GDJ PRÉVU</span>
+        <strong style={{ fontSize: 20, color: "#176b58" }}>{validAmount ? money(amountGdj) : "—"} GDJ</strong>
+        <span style={{ display: "block", color: "#688078", fontSize: 10 }}>1 FCFA = 4 GDJ</span>
       </div>
 
-      <div style={{ padding: 14, borderRadius: 12, background: "#f5f7f9", marginBottom: 18, fontSize: 12, lineHeight: 1.7 }}>
-        <strong>Étapes à suivre</strong>
-        <ol style={{ margin: "7px 0 0", paddingLeft: 20 }}>
-          <li>Choisis {paymentMethod === "celtiis" ? "Celtiis" : "MTN"} et envoie le montant exact au <strong>{phone}</strong>.</li>
-          <li>Conserve la référence de transaction ou fais une capture du reçu.</li>
-          <li>Remplis le formulaire ci-dessous et envoie ta demande.</li>
-          <li>Après vérification, l'administrateur valide le paiement et tes GDJ sont crédités.</li>
-        </ol>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,190px),1fr))", gap: 10, marginBottom: 16 }}>
+        {([
+          ["fedapay","FedaPay direct","MTN · Moov · Celtiis · cartes selon disponibilité"],
+          ["qr","QR marchand","Scanner le QR FedaPay marchand"],
+          ["ussd","Code USSD","Paiement depuis le téléphone"],
+        ] as const).map(([key,title,description]) => (
+          <button key={key} type="button" onClick={() => {setMethod(key);setError("");setNotice("");}} aria-pressed={method===key} style={{ textAlign:"left", border:method===key?"2px solid #176b58":"1px solid #d8e2e5", borderRadius:12, padding:13, background:method===key?"#f1f8f5":"#fff", color:"#173b4b", cursor:"pointer" }}>
+            <strong style={{display:"block",fontSize:14}}>{title}</strong><span style={{display:"block",marginTop:5,fontSize:11,color:"#70848b"}}>{description}</span>
+          </button>
+        ))}
       </div>
 
-      <form onSubmit={submit} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))", gap: 13, alignItems: "end" }}>
-        <label style={labelStyle}>Montant envoyé (FCFA)
-          <input required type="number" min="250" step="1" disabled={submissionLocked} value={amount} onChange={event => setAmount(event.target.value)} style={inputStyle} />
+      {method === "fedapay" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9"}}>
+        <strong>Paiement sécurisé FedaPay</strong>
+        <p style={{fontSize:12,lineHeight:1.6,color:"#687f8d"}}>Tu seras redirigé vers la page FedaPay. Choisis l'opérateur disponible, saisis ton propre numéro et valide sur ton téléphone. Le portefeuille est crédité uniquement après confirmation serveur.</p>
+        <button type="button" disabled={!validAmount||directBusy} onClick={()=>void payDirect()} style={{width:"100%",border:0,borderRadius:9,padding:13,background:"#176b58",color:"#fff",fontWeight:800,cursor:"pointer"}}>{directBusy?"Préparation…":"Continuer avec FedaPay"}</button>
+      </div>}
+
+      {method === "qr" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9",textAlign:"center"}}>
+        <strong>QR code marchand FedaPay</strong>
+        <p style={{fontSize:12,color:"#687f8d",lineHeight:1.6}}>Scanne le QR marchand bleu fourni par MerKora, puis règle exactement {validAmount?money(amountXof):"—"} FCFA. Tu peux aussi ouvrir directement la page de paiement marchand.</p>
+        <a href={QR_PAYMENT_URL} target="_blank" rel="noreferrer" style={{display:"inline-block",padding:"12px 18px",borderRadius:9,background:"#176b58",color:"#fff",fontWeight:800,fontSize:12,textDecoration:"none"}}>Ouvrir le paiement QR marchand ↗</a>
+        <p style={{fontSize:10,color:"#71848b",marginBottom:0}}>Après paiement, reviens ici et saisis la référence FedaPay et le nom du payeur.</p>
+      </div>}
+
+      {method === "ussd" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9"}}>
+        <strong>Paiement par code USSD</strong>
+        <p style={{fontSize:12,color:"#687f8d",lineHeight:1.6}}>Compose le code ci-dessous depuis le téléphone associé au moyen de paiement, puis suis les instructions de l'opérateur.</p>
+        <div style={{padding:12,borderRadius:9,background:"#fff",fontSize:18,fontWeight:800,textAlign:"center",letterSpacing:1}}>{USSD_CODE}{validAmount?amountXof:"MONTANT"}#</div>
+        <a href={validAmount?"tel:"+encodeURIComponent(USSD_CODE+amountXof+"#"):undefined} style={{display:"block",marginTop:10,textAlign:"center",padding:11,borderRadius:9,background:"#176b58",color:"#fff",fontWeight:800,fontSize:12,textDecoration:"none",opacity:validAmount?1:.5}}>Composer le code USSD</a>
+        <p style={{fontSize:10,color:"#71848b",marginBottom:0}}>Ne valide pas un montant différent de celui affiché dans ta demande de recharge.</p>
+      </div>}
+
+      {(method === "qr" || method === "ussd") && <form onSubmit={submitMerchantPayment} style={{display:"grid",gap:12,marginTop:16}}>
+        <div style={{fontSize:12,fontWeight:800,color:"#176b58"}}>Confirmer mon paiement</div>
+        <label style={labelStyle}>Référence exacte de la transaction FedaPay
+          <input required value={reference} onChange={e=>setReference(e.target.value)} maxLength={120} placeholder="Référence reçue par SMS" style={inputStyle}/>
         </label>
-        <div style={{ borderRadius: 10, padding: 12, background: "#f1f8f5", minHeight: 43 }}>
-          <span style={{ display: "block", color: "#688078", fontSize: 10 }}>TU RECEVRAS</span>
-          <strong style={{ fontSize: 20, color: "#176b58" }}>{validAmount ? money(amountGdj) : "—"} GDJ</strong>
-          <span style={{ display: "block", color: "#688078", fontSize: 10 }}>Conversion : 1 FCFA = 4 GDJ</span>
-        </div>
-        <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>Référence de transaction (facultatif si tu joins une photo)
-          <input disabled={submissionLocked} value={reference} onChange={event => setReference(event.target.value)} maxLength={200} placeholder="Ex. référence indiquée par Celtiis ou MTN" style={inputStyle} />
+        <label style={labelStyle}>Nom du payeur tel qu'affiché lors du paiement
+          <input required value={payerName} onChange={e=>setPayerName(e.target.value)} maxLength={160} placeholder="Nom et prénom du payeur" style={inputStyle}/>
         </label>
-        <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>Photo du reçu (facultatif si tu saisis la référence)
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={submissionLocked} onChange={event => setProof(event.target.files?.[0] ?? null)} style={{ ...inputStyle, padding: 9 }} />
-          <span style={{ color: "#7b8d94", fontSize: 10, fontWeight: 400 }}>JPG, PNG ou WebP · 5 Mo maximum · image conservée en privé</span>
-        </label>
-        {submissionLocked && <p role="status" style={{ gridColumn: "1 / -1", margin: 0, color: "#8a6936", fontSize: 11 }}>Une tentative peut déjà avoir été enregistrée. Réessaie avec les mêmes informations : la même clé empêchera une demande en double.</p>}
-        {error && <p role="alert" style={{ gridColumn: "1 / -1", margin: 0, color: "#a33a2b", fontSize: 12 }}>{error}</p>}
-        {success && <div role="status" style={{ gridColumn: "1 / -1", padding: 13, borderRadius: 10, background: "#eaf6ef", color: "#176b58", fontSize: 12, lineHeight: 1.6 }}>
-          <strong>{success.status === "approved" ? "Recharge déjà validée." : success.status === "rejected" ? "Cette demande a été refusée." : "Demande envoyée, en attente de vérification."}</strong><br />
-          {money(success.amountXof)} FCFA · {money(success.amountGdj)} GDJ. {success.status === "approved" ? "Le crédit a déjà été ajouté à ton portefeuille." : success.status === "rejected" ? "Consulte le motif dans l'historique de tes demandes." : "Aucun crédit n'a encore été ajouté à ton portefeuille."} Référence de demande : {success.requestId}
+        <button type="submit" disabled={busy||!validAmount} style={{border:0,borderRadius:9,padding:13,background:"#176b58",color:"#fff",fontWeight:800,cursor:"pointer"}}>{busy?"Vérification FedaPay…":"Vérifier et créditer mon portefeuille"}</button>
+      </form>}
+
+      {error && <p role="alert" style={{margin:"12px 0 0",padding:12,borderRadius:9,background:"#fff0ee",color:"#a33a2b",fontSize:12}}>{error}</p>}
+      {notice && <p role="status" style={{margin:"12px 0 0",padding:12,borderRadius:9,background:"#eaf6ef",color:"#176b58",fontSize:12}}>{notice}</p>}
+
+      <div style={{marginTop:22,paddingTop:16,borderTop:"1px solid #e5ecef"}}>
+        <strong style={{fontSize:13}}>Historique de mes demandes</strong>
+        {requests.length===0 ? <p style={{fontSize:11,color:"#71848b"}}>Aucune demande récente.</p> : <div style={{display:"grid",gap:8,marginTop:10}}>
+          {requests.map(item=><div key={item.id} style={{display:"flex",justifyContent:"space-between",gap:10,padding:10,borderRadius:9,background:"#f5f7f9",fontSize:11}}>
+            <span>{new Date(item.created_at).toLocaleString("fr-FR")} · {money(item.amount_xof)} FCFA</span><strong>{item.status}</strong>
+          </div>)}
         </div>}
-        <button type="submit" disabled={busy || !validAmount} style={{ gridColumn: "1 / -1", border: 0, borderRadius: 9, padding: "13px 18px", background: "#176b58", color: "#fff", fontWeight: 800, cursor: busy ? "wait" : "pointer", opacity: busy || !validAmount ? .6 : 1 }}>
-          {busy ? "Envoi de la demande…" : submissionLocked ? "Réessayer la même demande" : "J'ai effectué le paiement — envoyer la preuve"}
-        </button>
-        {fedapayError && <p role="alert" style={{ gridColumn: "1 / -1", margin: 0, color: "#a33a2b", fontSize: 12 }}>{fedapayError}</p>}
-        <button type="button" onClick={() => void payWithFedaPay()} disabled={fedapayBusy || busy || !validAmount} style={{ gridColumn: "1 / -1", border: "1px solid #b28c4e", borderRadius: 9, padding: "13px 18px", background: "#fffaf0", color: "#795b2b", fontWeight: 800, cursor: fedapayBusy ? "wait" : "pointer", opacity: fedapayBusy || busy || !validAmount ? .6 : 1 }}>
-          {fedapayBusy ? "Préparation du paiement sécurisé…" : "Payer automatiquement avec FedaPay"}
-        </button>
-        <p style={{ gridColumn: "1 / -1", margin: 0, color: "#71848b", fontSize: 10, lineHeight: 1.6 }}>
-          FedaPay ouvre sa page de paiement sécurisée. Le portefeuille GDJ ne sera crédité qu'après confirmation vérifiée par le serveur.
-        </p>
-      </form>
+      </div>
     </section>
   );
 }
