@@ -194,7 +194,12 @@ export async function POST(request: NextRequest) {
     }, { status: missingSchema ? 503 : 500 });
   }
 
-  return NextResponse.json({ request: data, alreadySubmitted: false }, {
+  return NextResponse.json({
+    request: data,
+    alreadySubmitted: false,
+    quotePreview: submission.payload.pctdQuotePreview,
+    pricingStatus: submission.payload.pctdPreparation,
+  }, {
     status: 201,
     headers: { "Cache-Control": "no-store" },
   });
