@@ -57,9 +57,11 @@ export function buildAutomaticScopeItems(input: BuildAutomaticScopeInput): Quote
       const domainId = resolved?.domainIds?.find((domain) => domains.includes(domain))
         ?? domains[0]
         ?? "general";
+      const missingVariableQuantity = resolved?.billingMode === "variable"
+        && (!Number.isSafeInteger(pricing.quantity) || (pricing.quantity ?? 0) < 1 || (pricing.quantity ?? 0) > 100000);
       const billingTreatment = pricing.billingTreatment === "included"
         ? "included"
-        : pricing.billingTreatment === "manual_review" || !resolved || candidates.length !== 1
+        : pricing.billingTreatment === "manual_review" || missingVariableQuantity || !resolved || candidates.length !== 1
           ? "manual_review"
           : resolved.billingMode === "included"
             ? "included"
