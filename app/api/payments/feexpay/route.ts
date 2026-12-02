@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
   const admin = adminClient();
   const apiKey = process.env.FEEXPAY_API_KEY;
   const shop = process.env.FEEXPAY_SHOP_ID;
+  const apiBase = process.env.FEEXPAY_API_BASE_URL === "https://sandbox-api.feexpay.me" ? "https://sandbox-api.feexpay.me" : "https://api-v2.feexpay.me";
 
   if (!session || !admin) return NextResponse.json({ error: "Service de paiement indisponible." }, { status: 503 });
   if (!apiKey || !shop) return NextResponse.json({ error: "FeexPay n'est pas encore configuré côté serveur." }, { status: 503 });
@@ -123,23 +124,31 @@ export async function POST(request: NextRequest) {
         amountXof: Number(existing.amount_xof), replayed: true,
       }, { headers: { "Cache-Control": "no-store" } });
     }
-    return NextResponse.json({ error: "Cette demande est en préparation ou doit être rapprochée avant toute nouvelle tentative." }, { status: 409 });
+    if (!["CREATING", "REQUEST_UNKNOWN"].includes(existing.provider_status)) {
+      return NextResponse.json({ error: "Cette demande est déjà enregistrée. Utilise la même clé pour la réconcilier." }, { status: 409 });
+    }
   }
 
-  const { data: payin, error: reserveError } = await admin.from("gdj_feexpay_payins").insert({
-    user_id: user.id, purpose, wallet_account_id: walletAccountId, invoice_id: invoiceId,
-    amount_xof: amountXof, amount_gdj: amountGdj, phone_number: phoneNumber,
-    idempotency_key: idempotencyKey, provider_status: "CREATING",
-  }).select("id").single();
-  if (reserveError || !payin) {
-    return NextResponse.json({ error: "Impossible de réserver cette demande de paiement. Réessaie avec la même clé." }, { status: 409 });
+  let payinId: string;
+  if (existing) {
+    payinId = String(existing.id);
+  } else {
+    const { data: reserved, error: reserveError } = await admin.from("gdj_feexpay_payins").insert({
+      user_id: user.id, purpose, wallet_account_id: walletAccountId, invoice_id: invoiceId,
+      amount_xof: amountXof, amount_gdj: amountGdj, phone_number: phoneNumber,
+      idempotency_key: idempotencyKey, provider_status: "CREATING",
+    }).select("id").single();
+    if (reserveError || !reserved) {
+      return NextResponse.json({ error: "Impossible de réserver cette demande de paiement. Réessaie avec la même clé." }, { status: 409 });
+    }
+    payinId = String(reserved.id);
   }
 
   try {
-    const callbackInfo = "merkora_feexpay_payin:" + payin.id;
-    const response = await fetch("https://api-v2.feexpay.me/api/transactions/public/requesttopay/mtn", {
+    const callbackInfo = "merkora_feexpay_payin:" + payinId;
+    const response = await fetch(apiBase + "/api/transactions/public/requesttopay/mtn", {
       method: "POST",
-      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
       body: JSON.stringify({
         phoneNumber, amount: amountXof, shop,
         first_name: cleanName(input.firstName),
@@ -156,13 +165,20 @@ export async function POST(request: NextRequest) {
     const reference = typeof provider.reference === "string" ? provider.reference : "";
     const providerStatus = typeof provider.status === "string" ? provider.status.toUpperCase() : "";
     if (!response.ok || !reference || !["PENDING", "SUCCESSFUL", "FAILED"].includes(providerStatus)) {
+      const retryableIdempotency = response.status === 409 &&
+        String(provider.code ?? "").toUpperCase() === "IDEMPOTENCY_IN_PROGRESS";
       await admin.from("gdj_feexpay_payins").update({
-        provider_status: "REQUEST_FAILED",
-        provider_message: "FeexPay request rejected or malformed response",
+        provider_status: retryableIdempotency || response.status >= 500 ? "REQUEST_UNKNOWN" : "REQUEST_FAILED",
+        provider_message: typeof provider.code === "string" ? provider.code.slice(0, 300) : "FeexPay request rejected or malformed response",
         provider_response: providerJson,
         updated_at: new Date().toISOString(),
-      }).eq("id", payin.id);
-      return NextResponse.json({ error: "FeexPay n'a pas accepté la demande. Aucun portefeuille ni facture n'a été crédité." }, { status: 502 });
+      }).eq("id", payinId);
+      return NextResponse.json({
+        error: retryableIdempotency
+          ? "FeexPay traite encore cette même demande. Attends quelques secondes puis réessaie avec exactement la même clé."
+          : "FeexPay n'a pas accepté la demande. Aucun portefeuille ni facture n'a été crédité.",
+        code: typeof provider.code === "string" ? provider.code : undefined,
+      }, { status: retryableIdempotency ? 409 : 502 });
     }
 
     const { error: updateError } = await admin.from("gdj_feexpay_payins").update({
@@ -178,7 +194,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       reference, status: providerStatus, message: typeof provider.message === "string" ? provider.message : "Accepted",
-      amountXof, phoneNumber, purpose, payinId: payin.id,
+      amountXof, phoneNumber, purpose, payinId,
       settlement: "awaiting_verified_final_status",
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch {
