@@ -1,3 +1,4 @@
+import { ProjectDeletionButton } from "@/components/projects/project-deletion-button";
 "use client";
 
 import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
@@ -146,7 +147,7 @@ export default function ProjectsPage() {
         <h2>Dossiers sur cet appareil ({local.length})</h2>
         {local.length === 0 ? <p>Aucun dossier local enregistré pour le moment. Commence une conversation pour créer ton premier dossier.</p> : <div style={{ display: "grid", gap: 12 }}>{local.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>Mis à jour : {new Date(item.updatedAt).toLocaleString("fr-FR")} · {(item.journey ?? "drt").toUpperCase()} · Version locale {item.version}{item.syncedVersion !== undefined ? ` · Version cloud synchronisée ${item.syncedVersion}` : " · Non synchronisé"}</p></article>)}</div>}
         <h2 style={{ marginTop: 32 }}>Dossiers synchronisés ({cloud.length})</h2>
-        {cloud.length === 0 ? <p>Aucun dossier cloud chargé. Connecte-toi et configure la synchronisation pour les retrouver sur d'autres appareils.</p> : <div style={{ display: "grid", gap: 12 }}>{cloud.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>{item.journey.toUpperCase()} · Version cloud {item.version} · {new Date(item.updated_at).toLocaleString("fr-FR")}</p><button className="mk-secondary-button" onClick={() => restoreCloud(item)}>Restaurer sur cet appareil</button></article>)}</div>}
+        {cloud.length === 0 ? <p>Aucun dossier cloud chargé. Connecte-toi et configure la synchronisation pour les retrouver sur d'autres appareils.</p> : <div style={{ display: "grid", gap: 12 }}>{cloud.map(item => <article key={item.id} style={{ padding: 18, borderRadius: 16, background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)" }}><strong>{item.title}</strong><p style={{ opacity: .65, fontSize: ".8rem" }}>{item.journey.toUpperCase()} · Version cloud {item.version} · {new Date(item.updated_at).toLocaleString("fr-FR")}</p><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button className="mk-secondary-button" onClick={() => restoreCloud(item)}>Restaurer sur cet appareil</button><ProjectDeletionButton projectId={item.id} title={item.title} onDeleted={() => {setCloud(current=>current.filter(entry=>entry.id!==item.id));setStatus("Projet placé dans la corbeille pour 7 jours.");}} /></div></article>)}</div>}
       </section>
     </main>
   );
