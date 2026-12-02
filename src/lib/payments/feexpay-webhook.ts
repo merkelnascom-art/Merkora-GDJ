@@ -15,8 +15,7 @@ export function verifyFeexpayWebhookSignature(
   nowSeconds = Math.floor(Date.now() / 1000),
 ): boolean {
   const { timestamp, deliveryId, signature } = headers;
-  if (!timestamp || !/^\\d+$/.test(timestamp) || !deliveryId || !signature || secrets.length === 0) return false;
-
+  if (!timestamp || !/^\d+$/.test(timestamp) || !deliveryId || !signature || secrets.length === 0) return false;
   const sentAt = Number(timestamp);
   if (!Number.isSafeInteger(sentAt) || Math.abs(nowSeconds - sentAt) > TOLERANCE_SECONDS) return false;
 
