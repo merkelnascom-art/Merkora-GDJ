@@ -20,7 +20,7 @@ type SubscriptionRow = {
   expires_at: string | null;
   grace_until: string | null;
   project_order_quota?: { limit: number; used: number; remaining: number; period_started_at: string };
-  mockup_quota?: { limit: number; used: number; remaining: number; tier: string; maxProjectComplexity: string; period_started_at: string };
+  mockup_quota?: { limit: number; used: number; remaining: number; perProjectLimit: number; totalUsed: number; projects: Array<{ project_id: string; used: number; remaining: number; limit: number }>; tier: string; maxProjectComplexity: string; modificationsPerProject: number; period_started_at: string };
 };
 
 const money = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
