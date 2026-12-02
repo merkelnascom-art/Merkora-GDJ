@@ -1,8 +1,15 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { evaluateGdjInvoicePayment } from "@/lib/merkora-core/gdj-invoice-payment";
 
 export const dynamic = "force-dynamic";
+
+function adminClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+}
 
 export async function GET() {
   const supabase = await getSupabaseServerClient();
@@ -15,7 +22,8 @@ export async function GET() {
     return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
   }
 
-  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult, monnizRequestResult] = await Promise.all([
+  const admin = adminClient();
+  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult, monnizRequestResult, feexpayPayinResult] = await Promise.all([
     supabase.from("client_invoices")
       .select("id,invoice_number,description,currency,total_amount,due_date,created_at,gdj_payment_enabled,payment_status,paid_at")
       .eq("client_user_id", user.id)
@@ -48,7 +56,7 @@ export async function GET() {
       .order("created_at", { ascending: false }).limit(100),
   ]);
 
-  if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error || fedapayPaymentResult.error || monnizPaymentResult.error || monnizRequestResult.error) {
+  if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error || fedapayPaymentResult.error || monnizPaymentResult.error || monnizRequestResult.error || feexpayPayinResult.error) {
     return NextResponse.json({
       error: "La facturation GDJ n'est pas encore activée sur cette base. Les migrations de facturation doivent d'abord être validées et appliquées.",
     }, { status: 503 });
@@ -126,7 +134,7 @@ export async function GET() {
     }
   }
 
-  const latestMonnizRequestByInvoice = new Map<string, (typeof monnizRequestResult.data)[number]>();
+  const latestFeexpayPayinByInvoice = new Map<string, { id:string; reference:string|null; amount_xof:number; provider_status:string; settlement_status:string; created_at:string }>();\n  for (const payin of feexpayPayinResult.data ?? []) {\n    const key = String(payin.invoice_id);\n    if (!latestFeexpayPayinByInvoice.has(key)) latestFeexpayPayinByInvoice.set(key, { id:String(payin.id), reference:payin.feexpay_reference ? String(payin.feexpay_reference) : null, amount_xof:Number(payin.amount_xof), provider_status:String(payin.provider_status), settlement_status:String(payin.settlement_status), created_at:String(payin.created_at) });\n  }\n\n  const latestMonnizRequestByInvoice = new Map<string, (typeof monnizRequestResult.data)[number]>();
   for (const request of monnizRequestResult.data ?? []) {
     const key = String(request.invoice_id);
     if (!latestMonnizRequestByInvoice.has(key)) latestMonnizRequestByInvoice.set(key, request);
@@ -149,7 +157,7 @@ export async function GET() {
       availableGdj,
       paymentEvaluation: evaluation,
       payment: paymentByInvoice.get(String(invoice.id)) ?? null,
-      monnizPaymentRequest: latestMonnizRequestByInvoice.get(String(invoice.id)) ?? null,
+      monnizPaymentRequest: latestMonnizRequestByInvoice.get(String(invoice.id)) ?? null,\n      feexpayPayin: latestFeexpayPayinByInvoice.get(String(invoice.id)) ?? null,
     };
   });
 
