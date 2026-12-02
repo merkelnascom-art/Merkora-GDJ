@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { NextResponse, type NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +33,13 @@ export async function POST(request: NextRequest) {
  const latest=[...safe].reverse().find(m=>m.role==="user");
  if(!latest) return NextResponse.json({error:"Écris une question pour commencer."},{status:400});
  const key=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
+ const supabase=await getSupabaseServerClient();
+ if(!supabase)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
+ const forwarded=request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+ const quotaHash=createHmac("sha256",key || process.env.NEXT_PUBLIC_SITE_URL || "merkora-public-assistant").update(forwarded).digest("hex");
+ const {data:allowed,error:quotaError}=await supabase.rpc("merkora_consume_assistant_quota",{p_ip_hash:quotaHash});
+ if(quotaError)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
+ if(allowed!==true)return NextResponse.json({error:"Tu as atteint la limite temporaire de questions. Réessaie dans un moment."},{status:429});
  if(key){
    try {
      const model=process.env.MERKORA_ASSISTANT_MODEL || "openai/gpt-4.1-mini";
