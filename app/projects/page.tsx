@@ -1,5 +1,6 @@
-import { ProjectDeletionButton } from "@/components/projects/project-deletion-button";
 "use client";
+
+import { ProjectDeletionButton } from "@/components/projects/project-deletion-button";
 
 import { AccountWorkspaceNav } from "@/components/account/account-workspace-nav";
 
