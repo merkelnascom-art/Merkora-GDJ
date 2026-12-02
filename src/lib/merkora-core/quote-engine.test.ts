@@ -45,7 +45,7 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.lines[0]).toMatchObject({ amountXof: 20000, status: "priced" });
   });
 
-  it("does not charge a feature already included in the selected offer", () => {
+  it("does not publish a zero-total project quote when every selected feature is included", () => {
     const quote = buildAutomaticQuote({
       quoteId: "quote-2",
       journey: "catalogue",
@@ -57,7 +57,30 @@ describe("PCTD automatic quote engine", () => {
 
     expect(quote.totalXof).toBe(0);
     expect(quote.lines[0]).toMatchObject({ amountXof: 0, status: "included" });
-    expect(quote.status).toBe("ready");
+    expect(quote.status).toBe("provisional");
+    expect(quote.customerCanAccept).toBe(false);
+    expect(quote.reviewReasons).toEqual([
+      expect.objectContaining({ itemId: "__quote__", code: "missing_primary_line" }),
+    ]);
+  });
+
+  it("does not accept a project quote whose only billable service is priced at zero", () => {
+    const zeroRule = { ...rule, unitPriceXof: 0 };
+    const quote = buildAutomaticQuote({
+      quoteId: "quote-zero-tariff",
+      journey: "drt",
+      commercialMode: "custom_modular",
+      tariffVersion: "2026-11",
+      items: [item()],
+      tariffRules: [zeroRule],
+    });
+
+    expect(quote.totalXof).toBe(0);
+    expect(quote.status).toBe("provisional");
+    expect(quote.customerCanAccept).toBe(false);
+    expect(quote.reviewReasons).toEqual([
+      expect.objectContaining({ itemId: "__quote__", code: "missing_primary_line" }),
+    ]);
   });
 
   it("uses the configured complexity multiplier for the actual scope", () => {
