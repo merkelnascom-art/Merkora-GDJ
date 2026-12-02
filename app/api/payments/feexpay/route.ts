@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getFeexpayPayinEndpoint, type FeexpayBeninNetwork } from "@/lib/payments/feexpay-v2";
 
 export const dynamic = "force-dynamic";
 
@@ -82,11 +83,13 @@ export async function POST(request: NextRequest) {
   const purpose: Purpose = input.purpose === "invoice" ? "invoice" : "wallet_topup";
   const amountXof = Number(input.amountXof);
   const phoneNumber = normalizeBeninPhone(input.phoneNumber, feexpayEnv === "sandbox");
+  const network = (typeof input.network === "string" ? input.network.toUpperCase() : "MTN") as FeexpayBeninNetwork;
+  const supportedNetwork = ["MTN", "MOOV", "CELTIIS BJ"].includes(network);
   const idempotencyKey = input.idempotencyKey;
   const invoiceId = purpose === "invoice" ? input.invoiceId : null;
 
   if (!Number.isSafeInteger(amountXof) || amountXof < (purpose === "wallet_topup" ? 250 : 100) || amountXof > 1_000_000 ||
-      !phoneNumber || !validUuid(idempotencyKey) || (purpose === "invoice" && !validUuid(invoiceId))) {
+      !phoneNumber || !supportedNetwork || !validUuid(idempotencyKey) || (purpose === "invoice" && !validUuid(invoiceId))) {
     return NextResponse.json({ error: "Montant minimum 250 FCFA pour une recharge GDJ (100 FCFA pour une facture), numéro béninois ou clé de paiement invalide." }, { status: 400 });
   }
 
@@ -148,7 +151,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const callbackInfo = "merkora_feexpay_payin:" + payinId;
-    const response = await fetch(apiBase + "/api/transactions/public/requesttopay/mtn", {
+    const response = await fetch(apiBase + getFeexpayPayinEndpoint(network), {
       method: "POST",
       headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
       body: JSON.stringify({
@@ -196,7 +199,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       reference, status: providerStatus, message: typeof provider.message === "string" ? provider.message : "Accepted",
-      amountXof, phoneNumber, purpose, payinId,
+      amountXof, phoneNumber, purpose, payinId, network,
       settlement: "awaiting_verified_final_status",
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch {
