@@ -23,6 +23,8 @@ type SubscriptionRow = {
   mockup_quota?: { limit: number; used: number; remaining: number; perProjectLimit: number; totalUsed: number; projects: Array<{ project_id: string; used: number; remaining: number; limit: number }>; tier: string; maxProjectComplexity: string; modificationsPerProject: number; period_started_at: string };
 };
 
+type PlanRuleRow = { plan_id: string; project_order_quota: number; mockups_per_project: number; modifications_per_project: number; is_active: boolean };
+
 const money = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
 const planName: Record<SubscriptionPlanId, string> = {
   decouverte: "Découverte",
@@ -33,6 +35,7 @@ const planName: Record<SubscriptionPlanId, string> = {
 
 export function ClientSubscriptionCheckout() {
   const [subscription, setSubscription] = useState<SubscriptionRow | null>(null);
+  const [planRules, setPlanRules] = useState<Record<string, PlanRuleRow>>({});
   const [planId, setPlanId] = useState<Exclude<SubscriptionPlanId, "decouverte">>("essentiel");
   const [period, setPeriod] = useState<BillingPeriod>("monthly");
   const [organizationName, setOrganizationName] = useState("");
@@ -56,6 +59,7 @@ export function ClientSubscriptionCheckout() {
     if (!response.ok) throw new Error(body.error ?? "État de l'abonnement indisponible.");
     setAuthenticated(true);
     setSubscription(body.subscription as SubscriptionRow | null);
+    setPlanRules(Object.fromEntries((Array.isArray(body.plan_rules) ? body.plan_rules : []).map((row: PlanRuleRow) => [row.plan_id, row])));
   }
 
   useEffect(() => {
@@ -71,6 +75,7 @@ export function ClientSubscriptionCheckout() {
         if (active) {
           setAuthenticated(true);
           setSubscription(body.subscription as SubscriptionRow | null);
+          setPlanRules(Object.fromEntries((Array.isArray(body.plan_rules) ? body.plan_rules : []).map((row: PlanRuleRow) => [row.plan_id, row])));
         }
       })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Erreur de chargement."); })
@@ -79,6 +84,10 @@ export function ClientSubscriptionCheckout() {
   }, []);
 
   const plan = SUBSCRIPTION_PLANS[planId];
+  const planRule = planRules[planId];
+  const projectOrderLimit = planRule?.project_order_quota ?? plan.projectOrdersPerPeriod;
+  const mockupsPerProject = planRule?.mockups_per_project ?? plan.mockupsPerProject;
+  const modificationsPerProject = planRule?.modifications_per_project ?? plan.includedModificationsPerProject;
   const priceXof = plan.priceXof[period];
   const priceGdj = priceXof * 4;
   const initialBonus = plan.initialBonusGdj;
@@ -99,13 +108,14 @@ export function ClientSubscriptionCheckout() {
     ["Débit portefeuille", money(priceGdj) + " GDJ"],
     ["Bonus initial crédité après paiement", money(initialBonus) + " GDJ"],
     ["Bonus au renouvellement", renewalBonus ? money(renewalBonus) + " GDJ" : "Non appliqué à l'annuel"],
-    ["Maquettes incluses", money(plan.mockupsPerProject) + " par projet"],
-    ["Modifications incluses", money(plan.includedModificationsPerProject) + " par projet"],
+    ["Projets commandables inclus", money(projectOrderLimit)],
+    ["Maquettes incluses", money(mockupsPerProject) + " par projet"],
+    ["Modifications incluses", money(modificationsPerProject) + " par projet"],
     ["Niveau de maquette", plan.mockupTier === "simple" ? "Simple" : plan.mockupTier === "creator" ? "Créateur" : "Organisation"],
     ["Complexité projet", plan.maxProjectComplexity === "simple" ? "Simple" : plan.maxProjectComplexity === "standard" ? "Standard" : plan.maxProjectComplexity === "complex" ? "Complexe" : "Très complexe"],
     ["Commandes de réalisation incluses", String(plan.projectOrdersPerPeriod)],
     ["Renouvellement automatique", "Désactivé"],
-  ], [priceXof, priceGdj, initialBonus, renewalBonus, plan.mockupsPerProject, plan.includedModificationsPerProject, plan.mockupTier, plan.maxProjectComplexity, plan.projectOrdersPerPeriod]);
+  ], [priceXof, priceGdj, initialBonus, renewalBonus, mockupsPerProject, modificationsPerProject, projectOrderLimit, plan.mockupTier, plan.maxProjectComplexity]);
 
   async function submit(action: "purchase" | "renew") {
     if (walletPin.length !== 6) { setError("Saisis le code portefeuille à six chiffres."); return; }
