@@ -80,6 +80,7 @@ export default function HomePage() {
           <Link href="/catalogue">Catalogue</Link>
           <Link href="/idp">Assistance humaine</Link>
           <Link href="/conversation">Conception intelligente</Link>
+          <Link href="/docs">Documentation</Link>
         </nav>
         <div className="mk2-header-actions">
           <Link className="mk2-login" href="/auth">Connexion</Link>
@@ -154,7 +155,7 @@ export default function HomePage() {
       <footer className="mk2-footer">
         <Link className="mk2-brand" href="/"><BrandMark /><span><strong>MerKora GDJ</strong><small>DES IDÉES AUX SOLUTIONS</small></span></Link>
         <span>L'intelligence pour comprendre. La technologie pour réaliser.</span>
-        <span>© {new Date().getFullYear()} MerKora GDJ · Tes idées restent les tiennes.</span>
+        <span><Link href="/legal/terms">Conditions</Link> · <Link href="/legal/privacy">Confidentialité</Link> · © {new Date().getFullYear()} MerKora GDJ</span>
       </footer>
       <MerkoraAssistant />
     </main>
