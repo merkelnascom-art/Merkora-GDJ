@@ -31,10 +31,10 @@ export async function GET() {
       remaining: number;
       period_started_at: string;
     };
-    mockup_quota: { limit: number; used: number; remaining: number; tier: string; period_started_at: string };
+    mockup_quota: { limit: number; used: number; remaining: number; tier: string; maxProjectComplexity: string; period_started_at: string };
   };
   let subscription: SubscriptionWithOrderQuota | null = subscriptionRecord
-    ? { ...subscriptionRecord, project_order_quota: { limit: 0, used: 0, remaining: 0, period_started_at: subscriptionRecord.period_started_at }, mockup_quota: { limit: 0, used: 0, remaining: 0, tier: "simple", period_started_at: subscriptionRecord.period_started_at } }
+    ? { ...subscriptionRecord, project_order_quota: { limit: 0, used: 0, remaining: 0, period_started_at: subscriptionRecord.period_started_at }, mockup_quota: { limit: 0, used: 0, remaining: 0, tier: "simple", maxProjectComplexity: "simple", period_started_at: subscriptionRecord.period_started_at } }
     : null;
   if (subscriptionRecord) {
     const planId = subscriptionRecord.plan_id as SubscriptionPlanId;
@@ -69,6 +69,7 @@ export async function GET() {
         used: mockupUsed,
         remaining: Math.max(0, mockupLimit - mockupUsed),
         tier: SUBSCRIPTION_PLANS[planId]?.mockupTier ?? "simple",
+        maxProjectComplexity: SUBSCRIPTION_PLANS[planId]?.maxProjectComplexity ?? "simple",
         period_started_at: periodStartedAt,
       },
     };
