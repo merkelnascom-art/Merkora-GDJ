@@ -75,6 +75,8 @@ export function ClientGdjInvoicesPanel() {
   const [shortfalls, setShortfalls] = useState<Record<string, { amountGdj: number; amountXof: number; surplusGdj: number }>>({});
   const [idempotencyKeys, setIdempotencyKeys] = useState<Record<string, string>>({});
   const [walletPin, setWalletPin] = useState("");
+  const [monnizOpen, setMonnizOpen] = useState<Record<string, boolean>>({});
+  const [monnizDetails, setMonnizDetails] = useState<Record<string, { payerName: string; reference: string }>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -111,6 +113,34 @@ export function ClientGdjInvoicesPanel() {
       setError(cause instanceof Error ? cause.message : "Le paiement FedaPay est indisponible.");
       setBusy("");
     }
+  }
+
+  async function submitMonnizInvoice(invoice: Invoice) {
+    const details = monnizDetails[invoice.id] ?? { payerName: "", reference: "" };
+    if (details.payerName.trim().length < 2 || details.reference.trim().length < 3) {
+      setError("Saisis le nom du payeur et la référence Monniz.");
+      return;
+    }
+    setBusy("monniz:" + invoice.id);
+    setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/payments/monniz", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purpose: "invoice", invoiceId: invoice.id, amountXof: invoice.amountXof,
+          payerName: details.payerName.trim(), reference: details.reference.trim(),
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "La demande Monniz n'a pas pu être envoyée.");
+      setNotice("Demande Monniz reçue pour la facture " + invoice.invoice_number + ". Elle reste en attente : un administrateur vérifiera le paiement avant de valider la facture.");
+      setMonnizOpen(current => ({ ...current, [invoice.id]: false }));
+      setMonnizDetails(current => ({ ...current, [invoice.id]: { payerName: "", reference: "" } }));
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Envoi de la demande impossible.");
+    } finally { setBusy(""); }
   }
 
   async function pay(invoice: Invoice) {
@@ -225,6 +255,19 @@ export function ClientGdjInvoicesPanel() {
                   {busy === "fedapay:" + invoice.id ? "Ouverture de FedaPay…" : "Payer directement avec FedaPay"}
                 </button>
                 <div style={{ color: "#aaa5ba", fontSize: 11 }}>FedaPay affichera les moyens de paiement disponibles pour ton compte : Mobile Money et autres options proposées par le prestataire.</div>
+                <button type="button" onClick={() => setMonnizOpen(current => ({ ...current, [invoice.id]: !current[invoice.id] }))} style={{ ...buttonStyle, background: "rgba(18,107,250,.16)", border: "1px solid rgba(95,153,255,.55)", color: "#d9e7ff" }}>Payer avec Monniz · validation manuelle</button>
+                {monnizOpen[invoice.id] && <div style={{ display: "grid", gap: 10, padding: 13, borderRadius: 12, background: "rgba(18,107,250,.08)", border: "1px solid rgba(95,153,255,.3)" }}>
+                  <p style={{ margin: 0, color: "#d5e2ff", fontSize: 12, lineHeight: 1.6 }}>Règle exactement {formatXof(invoice.amountXof)} via ton lien Monniz sécurisé, puis indique le nom du payeur et la référence. La facture ne sera acquittée qu'après contrôle manuel par un administrateur.</p>
+                  <img src="/images/monniz-merchant-qr.png" alt="QR code Monniz MerKora GDJ" width="220" height="220" style={{ width: "min(100%,220px)", height: "auto", margin: "0 auto", background: "#fff", borderRadius: 10, padding: 6 }} />
+                  <a href="https://monniz.com/p/paiement-securise-via-merkora-gdj-37f24k" target="_blank" rel="noreferrer" style={{ color: "#b9d2ff", fontSize: 12, fontWeight: 800, textAlign: "center" }}>Ouvrir le paiement sécurisé Monniz ↗</a>
+                  <label style={{ display: "grid", gap: 5, color: "#d5d0e2", fontSize: 11 }}>Nom du payeur
+                    <input value={monnizDetails[invoice.id]?.payerName ?? ""} onChange={event => setMonnizDetails(current => ({ ...current, [invoice.id]: { payerName: event.target.value, reference: current[invoice.id]?.reference ?? "" } }))} maxLength={160} placeholder="Nom et prénom du payeur" />
+                  </label>
+                  <label style={{ display: "grid", gap: 5, color: "#d5d0e2", fontSize: 11 }}>Référence Monniz
+                    <input value={monnizDetails[invoice.id]?.reference ?? ""} onChange={event => setMonnizDetails(current => ({ ...current, [invoice.id]: { payerName: current[invoice.id]?.payerName ?? "", reference: event.target.value } }))} maxLength={200} placeholder="Référence reçue après paiement" />
+                  </label>
+                  <button type="button" disabled={busy === "monniz:" + invoice.id} onClick={() => void submitMonnizInvoice(invoice)} style={{ ...buttonStyle, background: "#126bfa", color: "#fff" }}>{busy === "monniz:" + invoice.id ? "Envoi…" : "Envoyer la preuve pour vérification"}</button>
+                </div>}
               </div>}
               {!paid && !enabled && <p style={{ color: "#aaa5ba", fontSize: 12 }}>Le paiement par portefeuille GDJ n'est pas activé pour cette facture. Le règlement direct FedaPay reste disponible si la facture est à régler.</p>}
               {!paid && enabled && evaluation.status === "ready" && <button type="button" disabled={busy === invoice.id} onClick={() => void pay(invoice)} style={buttonStyle}>{busy === invoice.id ? "Paiement en cours…" : "Payer la facture en GDJ"}</button>}
