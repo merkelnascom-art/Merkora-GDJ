@@ -24,6 +24,8 @@ const navigation = [
   { label: "Portefeuille GDJ", href: "/account/wallet", icon: "◉" },
   { label: "Mon organisation", href: "/account/organization", icon: "▥" },
   { label: "Abonnement", href: "/subscriptions", icon: "◇" },
+  { label: "Documentation", href: "/docs", icon: "▤" },
+  { label: "Demander de l'aide", href: "/account/support", icon: "?" },
   { label: "Paramètres", href: "/account/settings", icon: "⚙" },
 ];
 
