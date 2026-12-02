@@ -31,6 +31,7 @@ export async function GET() {
     .from("user_project_dossiers")
     .select("id,title,journey,payload,version,updated_at")
     .eq("user_id", auth.user.id)
+    .is("archived_at", null)
     .order("updated_at", { ascending: false });
   if (error) return NextResponse.json({ error: missingDossierSchema(error.code) ? "La synchronisation cloud attend la migration des dossiers sur cet environnement." : "Unable to load project dossiers." }, { status: missingDossierSchema(error.code) ? 503 : 500 });
   return NextResponse.json({ dossiers: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
