@@ -51,6 +51,10 @@ export async function updateSubscriptionPlanRules(formData: FormData) {
     updated_at: new Date().toISOString(),
   }).eq("plan_id", planId);
   if (error) redirect("/admin/subscriptions?error=rules");
+  const { error: syncError } = await supabase.from("client_subscriptions")
+    .update({ prototypes_per_project: mockupsPerProject })
+    .eq("plan_id", planId);
+  if (syncError) redirect("/admin/subscriptions?error=rules-sync");
   revalidatePath("/admin/subscriptions");
   revalidatePath("/subscriptions");
   redirect("/admin/subscriptions?rulesUpdated=1");
