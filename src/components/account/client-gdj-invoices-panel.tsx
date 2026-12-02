@@ -346,11 +346,16 @@ export function ClientGdjInvoicesPanel() {
                   ) : (
                     <>
                       {feexpayPayin?.status === "FAILED" && <span style={{ color: "#ffc2bb", fontSize: 11 }}>La demande précédente a échoué. Tu peux en démarrer une nouvelle.</span>}
-                      <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Réseau Mobile Money Bénin\n                        <select value={feexpayNetworks[invoice.id] ?? "MTN"} onChange={event => setFeexpayNetworks(current => ({ ...current, [invoice.id]: event.target.value as "MTN" | "MOOV" | "CELTIIS BJ" }))}>\n                          <option value="MTN">MTN Bénin</option><option value="MOOV">Moov Bénin</option><option value="CELTIIS BJ">Celtiis Bénin</option>\n                        </select>\n                      </label>\n                      <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Numéro béninois
+                      <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Réseau Mobile Money Bénin
+                        <select value={feexpayNetworks[invoice.id] ?? "MTN"} onChange={event => setFeexpayNetworks(current => ({ ...current, [invoice.id]: event.target.value as "MTN" | "MOOV" | "CELTIIS BJ" }))}>
+                          <option value="MTN">MTN Bénin</option><option value="MOOV">Moov Bénin</option><option value="CELTIIS BJ">Celtiis Bénin</option>
+                        </select>
+                      </label>
+                      <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Numéro béninois
                         <input value={feexpayPhones[invoice.id] ?? ""} onChange={event => setFeexpayPhones(current => ({ ...current, [invoice.id]: event.target.value }))} inputMode="tel" placeholder="01XXXXXXXX ou 22901XXXXXXXX" />
                       </label>
                       <button type="button" disabled={feexpayBusy === "start:" + invoice.id} onClick={() => void startFeexpayInvoice(invoice)} style={{ ...buttonStyle, background: "#176b58", color: "#fff" }}>
-                        {feexpayBusy === "start:" + invoice.id ? "Envoi de la demande…" : {"Payer par " + (feexpayNetworks[invoice.id] ?? "MTN") + " avec FeexPay"}}
+                        {feexpayBusy === "start:" + invoice.id ? "Envoi de la demande…" : "Payer par " + (feexpayNetworks[invoice.id] ?? "MTN") + " avec FeexPay"}
                       </button>
                     </>
                   )}
