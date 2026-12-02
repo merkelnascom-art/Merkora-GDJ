@@ -22,7 +22,7 @@ export default async function AdminSubscriptionsPage({
   let error = "";
   if (!supabase) error = "Connexion à Supabase indisponible.";
   else {
-    const [subResult, eventResult] = await Promise.all([
+    const [subResult, eventResult, planRuleResult] = await Promise.all([
       supabase.from("client_subscriptions")
         .select("id,user_id,organization_id,plan_id,billing_period,status,price_xof,price_gdj,grace_days,auto_renew_enabled,started_at,expires_at,grace_until")
         .order("created_at", { ascending: false }).limit(500),
