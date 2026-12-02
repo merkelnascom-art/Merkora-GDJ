@@ -109,8 +109,8 @@ export function ClientQuotesPanel() {
                 </div>)}
               </div>}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, margin: "15px 0", padding: 13, borderRadius: 12, background: "rgba(0,0,0,.16)" }}>
-                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Total à régler</div><strong style={{ display: "block", marginTop: 5, color: "#e4c78f" }}>{moneyGdj(totalGdj)}</strong></div>
-                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Équivalent</div><strong style={{ display: "block", marginTop: 5 }}>{moneyXof(totalXof)}</strong></div>
+                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Montant réel du projet</div><strong style={{ display: "block", marginTop: 5, color: "#e4c78f" }}>{moneyXof(totalXof)}</strong></div>
+                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Débit portefeuille GDJ</div><strong style={{ display: "block", marginTop: 5 }}>{moneyGdj(totalGdj)}</strong></div>
               </div>
               {accepted && <div style={{ color: "#a8edce", fontSize: 12 }}>Ton accord est enregistré. La facture correspondante est disponible dans <Link href="/account/invoices" style={{ color: "#a8edce", fontWeight: 800 }}>Mes factures</Link>.</div>}
               {!accepted && decision && <p style={{ color: "#c2bfd0", fontSize: 12 }}>Ta réponse a été enregistrée. Une nouvelle version sera nécessaire pour modifier cette décision.</p>}
