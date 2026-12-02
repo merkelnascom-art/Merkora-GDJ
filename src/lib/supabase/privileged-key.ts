@@ -13,7 +13,7 @@ export interface SupabasePrivilegedKeyEnvironment {
 export function resolveSupabasePrivilegedKey(env: SupabasePrivilegedKeyEnvironment): string | null {
   const candidate = env.VERCEL_ENV === "production"
     ? env.SUPABASE_PROD_SECRET_KEY
-    : env.SUPABASE_TEST_SERVICE_ROLE_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY;
+    : (env.SUPABASE_TEST_SERVICE_ROLE_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY);
   const key = candidate?.trim();
   return key ? key : null;
 }
