@@ -54,11 +54,18 @@ export function buildAutomaticScopeItems(input: BuildAutomaticScopeInput): Quote
       const tariffDomains = expandTariffDomainIds(domains);
       const capabilityId = pricing.capabilityId?.trim();
       const requestedRuleId = pricing.tariffRuleId?.trim();
+      const normalizedTitle = normalizeLabel(component.title);
+      const labelMatches = (rule: ManagedTariffRule) => {
+        const normalizedRuleName = normalizeLabel(rule.name);
+        const singularTitle = normalizedTitle.endsWith("s") ? normalizedTitle.slice(0, -1) : normalizedTitle;
+        const singularRuleName = normalizedRuleName.endsWith("s") ? normalizedRuleName.slice(0, -1) : normalizedRuleName;
+        return normalizedRuleName === normalizedTitle || singularRuleName === singularTitle;
+      };
       const candidates = input.tariffRules.filter((rule) => {
-        if (rule.status !== "active" || !matchesDomain(rule, tariffDomains)) return false;
-        if (requestedRuleId) return rule.id === requestedRuleId;
-        if (capabilityId) return rule.capabilityId === capabilityId;
-        return normalizeLabel(rule.name) === normalizeLabel(component.title);
+        if (rule.status !== "active" || !matchesDomain(rule, tariffDomains) || !labelMatches(rule)) return false;
+        if (requestedRuleId && rule.id !== requestedRuleId) return false;
+        if (capabilityId && rule.capabilityId !== capabilityId) return false;
+        return true;
       });
 
       const resolved = candidates.length === 1 ? candidates[0] : undefined;
@@ -68,27 +75,27 @@ export function buildAutomaticScopeItems(input: BuildAutomaticScopeInput): Quote
         ?? "general";
       const missingVariableQuantity = resolved?.billingMode === "variable"
         && (!Number.isSafeInteger(pricing.quantity) || (pricing.quantity ?? 0) < 1 || (pricing.quantity ?? 0) > 100000);
-      const billingTreatment = pricing.billingTreatment === "included"
-        ? "included"
-        : pricing.billingTreatment === "manual_review" || missingVariableQuantity || !resolved || candidates.length !== 1
-          ? "manual_review"
-          : resolved.billingMode === "included"
-            ? "included"
-            : resolved.billingMode === "manual_review"
-              ? "manual_review"
-              : "billable";
+      // Commercial treatment, role and billing key come from the trusted tariff registry,
+      // never from client-editable proposal metadata.
+      const billingTreatment = missingVariableQuantity || !resolved || candidates.length !== 1
+        ? "manual_review"
+        : resolved.billingMode === "included"
+          ? "included"
+          : resolved.billingMode === "manual_review"
+            ? "manual_review"
+            : "billable";
 
       return {
         id: component.id,
         label: component.title,
         domainId,
         capabilityId: resolved?.capabilityId ?? capabilityId ?? `unmapped:${component.id}`,
-        ...(pricing.moduleId ? { moduleId: pricing.moduleId } : {}),
-        ...((pricing.billingKey ?? resolved?.capabilityId) ? { billingKey: pricing.billingKey ?? resolved?.capabilityId } : {}),
+        ...(resolved?.moduleIds?.length === 1 ? { moduleId: resolved.moduleIds[0] } : {}),
+        ...(resolved?.capabilityId ? { billingKey: resolved.capabilityId } : {}),
         billingTreatment,
-        commercialRole: pricing.commercialRole ?? "module",
+        commercialRole: "module",
         ...(resolved ? { tariffRuleId: resolved.id, unitLabel: resolved.unitLabel } : {}),
-        quantity: pricing.quantity ?? 1,
+        quantity: resolved?.billingMode === "variable" ? (pricing.quantity ?? 1) : 1,
         complexity: pricing.complexity ?? "standard",
       };
     });
