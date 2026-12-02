@@ -42,6 +42,9 @@ export function ScreenSevenVisualStudio({
   const [assetNotice, setAssetNotice] = useState("");
   const [generatedHero, setGeneratedHero] = useState("");
   const [isGeneratingHero, setIsGeneratingHero] = useState(false);
+  const [paymentRequired, setPaymentRequired] = useState(false);
+  const [walletPin, setWalletPin] = useState("");
+  const [operationId, setOperationId] = useState("");
 
   useEffect(() => {
     try {
@@ -61,12 +64,17 @@ export function ScreenSevenVisualStudio({
 
   async function generateProjectVisual() {
     setIsGeneratingHero(true);
-    setAssetNotice("MerKora prépare un visuel à partir de ton dossier…");
+    const activeOperationId = operationId || globalThis.crypto.randomUUID();
+    setOperationId(activeOperationId);
+    setAssetNotice("MerKora vérifie ton quota de maquettes…");
     try {
       const response = await fetch("/api/visual-studio/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          projectId: proposal.projectId,
+          operationId: activeOperationId,
+          walletPin: paymentRequired ? walletPin : null,
           projectName: model.projectName,
           productType: model.productTypeLabel,
           projectContext: model.projectContext,
@@ -76,13 +84,23 @@ export function ScreenSevenVisualStudio({
           device,
         }),
       });
-      const payload = await response.json() as { image?: string; error?: string };
+      const payload = await response.json() as { image?: string; error?: string; paymentRequired?: boolean; priceXof?: number; amountGdj?: number; billing?: { included?: boolean; priceXof?: number; amountGdj?: number } };
+      if (response.status === 402 && payload.paymentRequired) {
+        setPaymentRequired(true);
+        setAssetNotice("Quota atteint : génération supplémentaire à " + new Intl.NumberFormat("fr-FR").format(payload.priceXof ?? 500) + " FCFA (" + new Intl.NumberFormat("fr-FR").format(payload.amountGdj ?? 2000) + " GDJ). Saisis ton code portefeuille pour confirmer.");
+        return;
+      }
       if (!response.ok || !payload.image) throw new Error(payload.error || "La génération n'a pas abouti.");
       setGeneratedHero(payload.image);
       setHeroImage("");
-      setAssetNotice("Visuel original généré à partir du dossier de ton projet.");
+      setPaymentRequired(false);
+      setWalletPin("");
+      setOperationId("");
+      setAssetNotice(payload.billing?.included ? "Visuel généré. Une maquette de ton quota d’abonnement a été utilisée." : "Visuel généré et débité : " + new Intl.NumberFormat("fr-FR").format(payload.billing?.priceXof ?? 0) + " FCFA.");
     } catch (error) {
-      setAssetNotice(error instanceof Error ? error.message : "Impossible de générer ce visuel pour le moment.");
+      const message = error instanceof Error ? error.message : "Impossible de générer ce visuel pour le moment.";
+      setAssetNotice(message);
+      if (!message.toLowerCase().includes("code portefeuille incorrect")) { setOperationId(""); setPaymentRequired(false); setWalletPin(""); }
     } finally {
       setIsGeneratingHero(false);
     }
@@ -134,7 +152,8 @@ export function ScreenSevenVisualStudio({
         <strong>Images et identité</strong>
         <label className="mk7-upload-button">Importer un logo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => importVisualAsset("logo", event.target.files?.[0])} /></label>
         <label className="mk7-upload-button">Importer un visuel principal<input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => importVisualAsset("hero", event.target.files?.[0])} /></label>
-        <button type="button" className="mk7-upload-button" onClick={generateProjectVisual} disabled={isGeneratingHero}>{isGeneratingHero ? "Génération en cours…" : "Générer un visuel avec l’IA"}</button>
+        <button type="button" className="mk7-upload-button" onClick={generateProjectVisual} disabled={isGeneratingHero || (paymentRequired && walletPin.length !== 6)}>{isGeneratingHero ? "Génération en cours…" : paymentRequired ? "Confirmer le paiement et générer" : "Générer un visuel avec l’IA"}</button>
+        {paymentRequired && <label className="mk7-upload-button">Code portefeuille GDJ<input aria-label="Code portefeuille GDJ" inputMode="numeric" autoComplete="off" maxLength={6} value={walletPin} onChange={(event) => setWalletPin(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6 chiffres" /></label>}
         {assetNotice && <span role="status">{assetNotice}</span>}
       </div>
 
