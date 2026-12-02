@@ -200,7 +200,7 @@ export function WalletTopUpForm() {
         <label style={labelStyle}>Réseau Mobile Money Bénin\n          <select value={feexpayNetwork} disabled={!!feexpayPayinId || directBusy} onChange={e=>setFeexpayNetwork(e.target.value as "MTN" | "MOOV" | "CELTIIS BJ")} style={inputStyle}>\n            <option value="MTN">MTN Bénin</option>\n            <option value="MOOV">Moov Bénin</option>\n            <option value="CELTIIS BJ">Celtiis Bénin</option>\n          </select>\n        </label>\n        <label style={labelStyle}>Numéro béninois
           <input value={feexpayPhone} onChange={e=>setFeexpayPhone(e.target.value)} inputMode="tel" placeholder="01XXXXXXXX ou 22901XXXXXXXX" style={inputStyle}/>
         </label>
-        <button type="button" disabled={!validAmount||directBusy||!!feexpayPayinId} onClick={()=>void startFeexpayTopup()} style={{width:"100%",border:0,borderRadius:9,padding:13,background:"#176b58",color:"#fff",fontWeight:800,cursor:"pointer"}}>{directBusy?"Préparation…":"Envoyer la demande {feexpayNetwork}"}</button>
+        <button type="button" disabled={!validAmount||directBusy||!!feexpayPayinId} onClick={()=>void startFeexpayTopup()} style={{width:"100%",border:0,borderRadius:9,padding:13,background:"#176b58",color:"#fff",fontWeight:800,cursor:"pointer"}}>{directBusy?"Préparation…":{"Envoyer la demande " + feexpayNetwork}}</button>
         {feexpayPayinId && <div style={{padding:12,borderRadius:10,background:"#fff",border:"1px solid #dce6ec"}}>
           <div style={{fontSize:11,color:"#687f8d"}}>Référence FeexPay : <strong>{feexpayReference || "en cours d'attribution"}</strong></div>
           <div style={{fontSize:12,marginTop:5,color:"#173b4b"}}>Statut : <strong>{feexpayStatus || "PENDING"}</strong></div>
