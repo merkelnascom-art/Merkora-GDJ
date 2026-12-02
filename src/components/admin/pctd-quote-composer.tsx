@@ -41,6 +41,7 @@ type QuoteResult = {
     customerTotalGdj: number;
     lines: QuoteLine[];
     reviewReasons: { itemId: string; code: string; message: string }[];
+    subscriptionCoverage?: { planId: string; projectOrderLimit: number; projectOrdersUsed: number; projectCreationCreditXof: number; coveredLineCount: number };
   };
 };
 
@@ -280,6 +281,10 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
                 <div><small style={{ color: "#70848b" }}>Équivalent FCFA</small><strong style={{ display: "block", color: "#173642", fontSize: 20 }}>{money(quote.customerTotalXof)} FCFA</strong></div>
                 <div><small style={{ color: "#70848b" }}>Coûts externes inclus</small><strong style={{ display: "block", color: "#173642", fontSize: 16 }}>{money(quote.externalCostsXof)} FCFA</strong></div>
               </div>
+              {quote.subscriptionCoverage && <div style={{ margin: "8px 0 12px", padding: 12, border: "1px solid #b8dfce", borderRadius: 9, background: "#f1faf5", color: "#176b58", fontSize: 11 }}>
+                <strong>Prise en charge par abonnement · {quote.subscriptionCoverage.planId}</strong>
+                <p style={{ margin: "5px 0 0" }}>Crédit appliqué sur la création du projet : {money(quote.subscriptionCoverage.projectCreationCreditXof)} FCFA. {quote.subscriptionCoverage.projectOrdersUsed} droit(s) de commande déjà consommé(s) sur {quote.subscriptionCoverage.projectOrderLimit}.</p>
+              </div>}
               <div style={{ display: "grid", gap: 6 }}>
                 {quote.lines.map(line => <div key={line.itemId} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "7px 0", borderBottom: "1px solid #e2e9e9", fontSize: 11 }}>
                   <span style={{ color: "#526b74" }}>{line.label} · {line.status}</span><strong style={{ color: "#173642", whiteSpace: "nowrap" }}>{money(line.amountXof)} FCFA</strong>
