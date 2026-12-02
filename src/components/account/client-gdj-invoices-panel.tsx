@@ -23,6 +23,7 @@ type Invoice = {
   payment_status: string;
   paymentEvaluation: PaymentEvaluation;
   monnizPaymentRequest?: null | { id:string; external_reference:string; payer_name:string; status:string; review_note:string|null; amount_xof:number; created_at:string };
+  feexpayPayin?: null | { id:string; reference:string|null; amount_xof:number; provider_status:string; settlement_status:string; created_at:string };
   payment: null | {
     payment_reference: string;
     amount_gdj: number;
@@ -147,7 +148,7 @@ export function ClientGdjInvoicesPanel() {
   }
 
   async function checkFeexpayInvoice(invoice: Invoice) {
-    const payin = feexpayPayins[invoice.id];
+    const payin = feexpayPayins[invoice.id] ?? (invoice.feexpayPayin ? { payinId: invoice.feexpayPayin.id, reference: invoice.feexpayPayin.reference ?? "", status: invoice.feexpayPayin.provider_status } : undefined);
     if (!payin?.payinId) return;
     setFeexpayBusy("check:" + invoice.id); setError("");
     try {
@@ -277,6 +278,7 @@ export function ClientGdjInvoicesPanel() {
           const shortfall = shortfalls[invoice.id];
           const paid = invoice.payment_status === "paid" || evaluation.status === "already_paid";
           const enabled = invoice.gdj_payment_enabled;
+          const feexpayPayin = feexpayPayins[invoice.id] ?? (invoice.feexpayPayin ? { payinId: invoice.feexpayPayin.id, reference: invoice.feexpayPayin.reference ?? "", status: invoice.feexpayPayin.provider_status } : undefined);
           return (
             <article key={invoice.id} style={{ padding: 17, border: "1px solid rgba(255,255,255,.12)", borderRadius: 16, background: "rgba(255,255,255,.035)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
@@ -304,6 +306,11 @@ export function ClientGdjInvoicesPanel() {
                 <div style={{ marginTop: 4 }}>Motif : {invoice.monnizPaymentRequest.review_note || "Le paiement n'a pas pu être validé."}</div>
                 <div style={{ marginTop: 4 }}>Tu peux effectuer un nouveau paiement et soumettre une nouvelle référence.</div>
               </div>}
+              {paid && invoice.feexpayPayin?.settlement_status === "settled" && <div style={{ padding: 12, borderRadius: 10, background: "rgba(40,140,100,.12)", color: "#b5ead0", fontSize: 12 }}>
+                <strong>Reçu FeexPay · MTN Mobile Money</strong>
+                <div style={{ marginTop: 4 }}>Référence : {invoice.feexpayPayin.reference ?? "—"} · {formatXof(invoice.feexpayPayin.amount_xof)}</div>
+                <div style={{ marginTop: 4 }}>Confirmé le {new Date(invoice.feexpayPayin.created_at).toLocaleString("fr-FR")}</div>
+              </div>}
               {paid && invoice.payment && <div style={{ padding: 12, borderRadius: 10, background: "rgba(40,140,100,.12)", color: "#b5ead0", fontSize: 12 }}>
                 <strong>Reçu : {invoice.payment.payment_reference}</strong>
                 <div style={{ marginTop: 4 }}>{formatGdj(invoice.payment.amount_gdj)} · {new Date(invoice.payment.created_at).toLocaleString("fr-FR")}</div>
@@ -323,20 +330,23 @@ export function ClientGdjInvoicesPanel() {
               {!paid && invoice.payment_status === "unpaid" && <div style={{ display: "grid", gap: 9, marginTop: 12 }}>
                 <div style={{ display: "grid", gap: 9, padding: 13, borderRadius: 12, background: "rgba(40,130,90,.08)", border: "1px solid rgba(80,180,130,.28)" }}>
                   <strong style={{ color: "#b5ead0", fontSize: 12 }}>MTN Mobile Money · FeexPay</strong>
-                  <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Numéro MTN Bénin
-                    <input value={feexpayPhones[invoice.id] ?? ""} onChange={event => setFeexpayPhones(current => ({ ...current, [invoice.id]: event.target.value }))} inputMode="tel" placeholder="01XXXXXXXX ou 22901XXXXXXXX" />
-                  </label>
-                  {!feexpayPayins[invoice.id] ? (
-                    <button type="button" disabled={feexpayBusy === "start:" + invoice.id} onClick={() => void startFeexpayInvoice(invoice)} style={{ ...buttonStyle, background: "#176b58", color: "#fff" }}>
-                      {feexpayBusy === "start:" + invoice.id ? "Envoi de la demande…" : "Payer par MTN avec FeexPay"}
-                    </button>
-                  ) : (
+                  {feexpayPayin && feexpayPayin.status !== "FAILED" ? (
                     <div style={{ display: "grid", gap: 7, color: "#d7eadf", fontSize: 11 }}>
-                      <span>Référence : {feexpayPayins[invoice.id].reference || "en cours d'attribution"} · Statut : {feexpayPayins[invoice.id].status}</span>
+                      <span>Référence : {feexpayPayin.reference || "en cours d'attribution"} · Statut : {feexpayPayin.status}</span>
                       <button type="button" disabled={feexpayBusy === "check:" + invoice.id} onClick={() => void checkFeexpayInvoice(invoice)} style={{ ...buttonStyle, background: "#176b58", color: "#fff" }}>
                         {feexpayBusy === "check:" + invoice.id ? "Vérification…" : "Vérifier le statut FeexPay"}
                       </button>
                     </div>
+                  ) : (
+                    <>
+                      {feexpayPayin?.status === "FAILED" && <span style={{ color: "#ffc2bb", fontSize: 11 }}>La demande précédente a échoué. Tu peux en démarrer une nouvelle.</span>}
+                      <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Numéro MTN Bénin
+                        <input value={feexpayPhones[invoice.id] ?? ""} onChange={event => setFeexpayPhones(current => ({ ...current, [invoice.id]: event.target.value }))} inputMode="tel" placeholder="01XXXXXXXX ou 22901XXXXXXXX" />
+                      </label>
+                      <button type="button" disabled={feexpayBusy === "start:" + invoice.id} onClick={() => void startFeexpayInvoice(invoice)} style={{ ...buttonStyle, background: "#176b58", color: "#fff" }}>
+                        {feexpayBusy === "start:" + invoice.id ? "Envoi de la demande…" : "Payer par MTN avec FeexPay"}
+                      </button>
+                    </>
                   )}
                   <span style={{ color: "#aaa5ba", fontSize: 10 }}>Confirme la demande sur le téléphone associé. La facture ne sera marquée payée qu'après confirmation officielle de FeexPay.</span>
                 </div>
