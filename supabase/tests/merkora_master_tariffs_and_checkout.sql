@@ -120,6 +120,36 @@ begin
     raise exception 'The default Découverte subscription is not created with the wallet.';
   end if;
 
-  raise notice 'MerKora GDJ tariff catalogue, Organization subscription, automatic quote publication and checkout smoke test passed.';
+
+  if to_regclass('public.client_mockup_generation_usage') is null
+    or not has_function_privilege('authenticated', 'public.gdj_reserve_mockup_generation(uuid,text,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.gdj_complete_mockup_generation(uuid)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.gdj_cancel_mockup_generation(uuid)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.gdj_reserve_mockup_generation(uuid,text,text)', 'EXECUTE') then
+    raise exception 'Mockup quota ledger or authenticated-only generation RPCs are incomplete.';
+  end if;
+
+  select relrowsecurity into v_rls
+  from pg_class where oid = 'public.client_mockup_generation_usage'::regclass;
+  if v_rls is distinct from true then
+    raise exception 'RLS must be enabled on mockup generation usage.';
+  end if;
+
+  if not exists (
+    select 1 from public.pctd_tariff_rules
+    where rule_key = 'VIS-001' and status = 'active'
+      and unit_price_xof = 500 and unit_label = 'maquette'
+      and billing_mode = 'fixed' and module_ids is null
+  ) then
+    raise exception 'The VIS-001 extra mockup generation tariff must be active at 500 FCFA.';
+  end if;
+
+  select pg_get_functiondef('public.gdj_consume_project_order_entitlement_on_accept()'::regprocedure)
+  into v_definition;
+  if position('invoice payment remains available' in v_definition) = 0 then
+    raise exception 'Project orders beyond subscription quotas must remain available through invoice payment.';
+  end if;
+
+  raise notice 'MerKora GDJ tariff catalogue, subscriptions, mockup quotas, project orders and checkout smoke test passed.';
 end;
 $$;
