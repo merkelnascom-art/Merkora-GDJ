@@ -1,4 +1,5 @@
 -- Read-only integration smoke test for the MerKora GDJ commercial catalogue and checkout.
+-- Includes the original master catalogue plus the game and publishing tariff expansions.
 
 do $$
 declare
@@ -9,15 +10,32 @@ begin
   select count(*) into v_count
   from public.pctd_tariff_rules
   where status = 'active';
-  if v_count <> 200 then
-    raise exception 'Expected 200 active customer tariff rules, found %.', v_count;
+  if v_count < 215 then
+    raise exception 'Expected at least 215 active customer tariff rules, found %.', v_count;
   end if;
 
   if exists (
     select 1 from public.pctd_tariff_rules
-    where status = 'active' and (capability_id <> rule_key or module_ids is not null)
+    where status = 'active'
+      and rule_key not like 'GAME-%'
+      and rule_key not like 'PUB-%'
+      and (capability_id <> rule_key or module_ids is not null)
   ) then
-    raise exception 'PCTD tariff rules must use stable unique capability codes and unrestricted module scope.';
+    raise exception 'Master catalogue rules must retain stable capability codes and unrestricted module scope.';
+  end if;
+
+  select count(*) into v_count
+  from public.pctd_tariff_rules
+  where status = 'active' and rule_key like 'GAME-%';
+  if v_count <> 12 then
+    raise exception 'Expected 12 active game tariff rules, found %.', v_count;
+  end if;
+
+  select count(*) into v_count
+  from public.pctd_tariff_rules
+  where status = 'active' and rule_key like 'PUB-%';
+  if v_count <> 3 then
+    raise exception 'Expected 3 active publishing tariff rules, found %.', v_count;
   end if;
 
   if exists (
@@ -84,13 +102,15 @@ begin
 
   if to_regclass('public.client_subscriptions') is null
     or to_regclass('public.client_subscription_events') is null
-    or not has_function_privilege('authenticated', 'public.gdj_purchase_subscription(text,text,uuid,text)', 'EXECUTE')
-    or not has_function_privilege('authenticated', 'public.gdj_renew_subscription(uuid)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.gdj_purchase_subscription(text,text,uuid,text,text)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.gdj_renew_subscription(uuid,text)', 'EXECUTE')
     or not has_function_privilege('authenticated', 'public.gdj_refresh_subscription_state()', 'EXECUTE')
     or not has_function_privilege('authenticated', 'public.gdj_admin_set_subscription_status(uuid,text,text)', 'EXECUTE')
-    or has_function_privilege('anon', 'public.gdj_purchase_subscription(text,text,uuid,text)', 'EXECUTE')
-    or has_function_privilege('authenticated', 'public.gdj_wallet_credit_subscription(uuid,bigint,text,text,text,uuid)', 'EXECUTE') then
-    raise exception 'Client subscription purchase/renewal RPCs or access policies are incomplete.';
+    or has_function_privilege('anon', 'public.gdj_purchase_subscription(text,text,uuid,text,text)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.gdj_wallet_credit_subscription(uuid,bigint,text,text,text,uuid)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.pctd_publish_auto_quote_from_request(uuid)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.pctd_publish_auto_quote_from_request(uuid)', 'EXECUTE') then
+    raise exception 'Client subscription, automatic quote publication RPCs or access policies are incomplete.';
   end if;
 
   if not exists (
@@ -100,6 +120,6 @@ begin
     raise exception 'The default Découverte subscription is not created with the wallet.';
   end if;
 
-  raise notice 'MerKora GDJ master tariff, Organization subscription and line-level checkout smoke test passed.';
+  raise notice 'MerKora GDJ tariff catalogue, Organization subscription, automatic quote publication and checkout smoke test passed.';
 end;
 $$;
