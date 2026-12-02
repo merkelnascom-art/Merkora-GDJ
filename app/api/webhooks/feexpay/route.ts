@@ -1,0 +1,108 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { verifyFeexpayWebhookSignature } from "@/lib/payments/feexpay-webhook";
+
+export const dynamic = "force-dynamic";
+
+function adminClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return url && key
+    ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+    : null;
+}
+
+function optionalText(value: unknown, maxLength = 500): string | null {
+  return typeof value === "string" && value.trim()
+    ? value.trim().slice(0, maxLength)
+    : null;
+}
+
+export async function POST(request: NextRequest) {
+  const secrets = [
+    process.env.FEEXPAY_WEBHOOK_SECRET,
+    process.env.FEEXPAY_WEBHOOK_SECRET_PREVIOUS,
+  ].filter((value): value is string => Boolean(value));
+  const admin = adminClient();
+
+  if (secrets.length === 0 || !admin) {
+    return NextResponse.json({ error: "Webhook FeexPay non configuré." }, { status: 503 });
+  }
+
+  const rawBody = Buffer.from(await request.arrayBuffer());
+  if (rawBody.length === 0 || rawBody.length > 256_000) {
+    return NextResponse.json({ error: "Payload vide ou trop volumineux." }, { status: 413 });
+  }
+
+  const headers = {
+    timestamp: request.headers.get("x-feexpay-timestamp"),
+    deliveryId: request.headers.get("x-feexpay-delivery-id"),
+    signature: request.headers.get("x-feexpay-signature"),
+  };
+  if (!verifyFeexpayWebhookSignature(rawBody, headers, secrets)) {
+    return NextResponse.json({ error: "Signature FeexPay invalide ou expirée." }, { status: 401 });
+  }
+
+  let event: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(rawBody.toString("utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
+    event = parsed as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Événement JSON invalide." }, { status: 400 });
+  }
+
+  const reference = optionalText(event.reference, 160);
+  const status = optionalText(event.status, 40)?.toUpperCase();
+  const eventType = optionalText(request.headers.get("x-feexpay-event"), 100);
+  const amount = Number(event.amount);
+  if (!reference || !status || !eventType || !Number.isSafeInteger(amount) || amount <= 0) {
+    return NextResponse.json({ error: "Référence, statut, événement ou montant invalide." }, { status: 400 });
+  }
+  if (!headers.deliveryId || headers.deliveryId.length > 160) {
+    return NextResponse.json({ error: "Identifiant de livraison invalide." }, { status: 400 });
+  }
+
+  let callbackInfo: unknown = event.callback_info ?? null;
+  if (typeof callbackInfo === "string") {
+    try { callbackInfo = callbackInfo ? JSON.parse(callbackInfo) : null; } catch { /* preserve as text below */ }
+  }
+  const providerDate = optionalText(event.date, 80);
+  const parsedProviderDate = providerDate ? new Date(providerDate) : null;
+
+  const { error } = await admin.from("gdj_feexpay_webhook_events").insert({
+    delivery_id: headers.deliveryId,
+    reference,
+    order_id: optionalText(event.order_id, 160),
+    event_type: eventType,
+    status,
+    amount_xof: amount,
+    callback_info: callbackInfo,
+    first_name: optionalText(event.first_name, 120),
+    last_name: optionalText(event.last_name, 120),
+    email: optionalText(event.email, 254),
+    phone_number: optionalText(event.phoneNumber, 40),
+    network: optionalText(event.reseau, 80),
+    provider_date: parsedProviderDate && Number.isFinite(parsedProviderDate.getTime())
+      ? parsedProviderDate.toISOString() : null,
+    reason: optionalText(event.reason, 500),
+    raw_payload: event,
+  });
+
+  if (error?.code === "23505") {
+    // FeexPay may retry the same delivery or manually resend the same final event.
+    return NextResponse.json({ received: true, duplicate: true }, { headers: { "Cache-Control": "no-store" } });
+  }
+  if (error) {
+    return NextResponse.json({ error: "Notification FeexPay vérifiée mais impossible à enregistrer." }, { status: 503 });
+  }
+
+  // A verified webhook is recorded only. It does not credit a wallet or settle an
+  // invoice until a FeexPay Payin checkout is explicitly linked to this reference.
+  return NextResponse.json({
+    received: true,
+    recorded: true,
+    status,
+    settlement: "pending_reference_reconciliation",
+  }, { headers: { "Cache-Control": "no-store" } });
+}
