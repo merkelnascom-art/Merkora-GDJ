@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { buildScreenSevenSubmission } from "@/lib/merkora-core/screen-seven-submission";
 import type { SolutionProposal } from "@/lib/merkora-core/solution-proposal";
 import type { WorkspacePlan } from "@/lib/merkora-core/screen-seven";
@@ -155,6 +156,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Connecte-toi pour transmettre ton dossier au PCTD." }, { status: 401 });
   }
 
+  // The request payload contains a server-calculated quote snapshot. Insert it
+  // with the privileged server client; authenticated clients must not forge it.
+  const adminSupabase = getSupabaseAdminClient();
+  if (!adminSupabase) {
+    return NextResponse.json({ error: "Le service sécurisé de transmission n'est pas configuré pour cet environnement." }, { status: 503 });
+  }
+
   let body: unknown;
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: "Les données de validation sont invalides." }, { status: 400 }); }
@@ -216,7 +224,7 @@ export async function POST(request: NextRequest) {
   ].join(":");
   const requestId = stableRequestId(idempotencyKey);
 
-  const { data, error } = await supabase.from("client_requests").insert({
+  const { data, error } = await adminSupabase.from("client_requests").insert({
     id: requestId,
     user_id: user.id,
     user_email: user.email ?? "non-renseigné",
@@ -226,7 +234,7 @@ export async function POST(request: NextRequest) {
   }).select("id,project_id,project_title,admin_status,created_at").single();
 
   if (error?.code === "23505") {
-    const { data: existing, error: existingError } = await supabase.from("client_requests")
+    const { data: existing, error: existingError } = await adminSupabase.from("client_requests")
       .select("id,project_id,project_title,admin_status,created_at,payload")
       .eq("id", requestId)
       .eq("user_id", user.id)
