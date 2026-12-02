@@ -17,8 +17,12 @@ export type SubscriptionPlan = {
   mockupTier: "simple" | "creator" | "organization";
   /** Legacy simple mockup allowance retained for existing UI compatibility. */
   simpleMockupsPerPeriod: number;
-  /** Total generated mockups included in one paid billing period. */
+  /** Included mockup generations available independently for each project. */
+  mockupsPerProject: number;
+  /** Legacy compatibility field; mirrors the per-project quota, not a period-wide pool. */
   mockupsPerPeriod: number;
+  /** Included evolution changes available for each ordered project. */
+  includedModificationsPerProject: number;
   /** Highest project complexity available without upgrading. */
   maxProjectComplexity: ProjectComplexity;
   users: number | null;
@@ -34,28 +38,28 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlan> = 
   decouverte: {
     id: "decouverte", label: "Découverte", priceXof: { monthly: 0, yearly: 0 },
     gdjEquivalentMonthly: 0, initialBonusGdj: 0, renewalBaseGdj: 0, renewalLoyaltyGdj: 0,
-    activeProjects: 1, projectOrdersPerPeriod: 0, mockupTier: "simple", simpleMockupsPerPeriod: 1, mockupsPerPeriod: 1, maxProjectComplexity: "simple",
+    activeProjects: 1, projectOrdersPerPeriod: 0, mockupTier: "simple", simpleMockupsPerPeriod: 1, mockupsPerProject: 1, mockupsPerPeriod: 1, includedModificationsPerProject: 0, maxProjectComplexity: "simple",
     users: 1, prototypesPerProject: 1, workspaces: 1, invitedClients: 0,
     organizationGraceDays: 0, graceDays: 0, autoRenewDefault: false,
   },
   essentiel: {
     id: "essentiel", label: "Essentiel", priceXof: { monthly: 2500, yearly: 25000 },
     gdjEquivalentMonthly: 10000, initialBonusGdj: 5000, renewalBaseGdj: 5000, renewalLoyaltyGdj: 2500,
-    activeProjects: 3, projectOrdersPerPeriod: 2, mockupTier: "simple", simpleMockupsPerPeriod: 3, mockupsPerPeriod: 3, maxProjectComplexity: "standard",
+    activeProjects: 3, projectOrdersPerPeriod: 2, mockupTier: "simple", simpleMockupsPerPeriod: 2, mockupsPerProject: 2, mockupsPerPeriod: 2, includedModificationsPerProject: 0, maxProjectComplexity: "standard",
     users: 1, prototypesPerProject: 2, workspaces: 1, invitedClients: 3,
     organizationGraceDays: 0, graceDays: 15, autoRenewDefault: false,
   },
   createur: {
     id: "createur", label: "Créateur", priceXof: { monthly: 7500, yearly: 75000 },
     gdjEquivalentMonthly: 30000, initialBonusGdj: 15000, renewalBaseGdj: 15000, renewalLoyaltyGdj: 7500,
-    activeProjects: 6, projectOrdersPerPeriod: 4, mockupTier: "creator", simpleMockupsPerPeriod: 0, mockupsPerPeriod: 10, maxProjectComplexity: "complex",
+    activeProjects: 6, projectOrdersPerPeriod: 3, mockupTier: "creator", simpleMockupsPerPeriod: 0, mockupsPerProject: 3, mockupsPerPeriod: 3, includedModificationsPerProject: 1, maxProjectComplexity: "complex",
     users: 4, prototypesPerProject: 5, workspaces: 3, invitedClients: 5,
     organizationGraceDays: 0, graceDays: 15, autoRenewDefault: false,
   },
   organisation: {
     id: "organisation", label: "Organisation", priceXof: { monthly: 20000, yearly: 200000 },
     gdjEquivalentMonthly: 80000, initialBonusGdj: 40000, renewalBaseGdj: 40000, renewalLoyaltyGdj: 20000,
-    activeProjects: 10, projectOrdersPerPeriod: 7, mockupTier: "organization", simpleMockupsPerPeriod: 0, mockupsPerPeriod: 30, maxProjectComplexity: "very_complex",
+    activeProjects: 10, projectOrdersPerPeriod: 5, mockupTier: "organization", simpleMockupsPerPeriod: 0, mockupsPerProject: 4, mockupsPerPeriod: 4, includedModificationsPerProject: 3, maxProjectComplexity: "very_complex",
     users: null, prototypesPerProject: 5, workspaces: null, invitedClients: null,
     organizationGraceDays: 20, graceDays: 20, autoRenewDefault: false,
   },
@@ -96,7 +100,7 @@ export function evaluateMockupGeneration(input: {
     throw new Error("Le nombre de maquettes utilisées doit être un entier positif ou nul.");
   }
   const plan = SUBSCRIPTION_PLANS[input.planId];
-  const limit = plan.mockupsPerPeriod;
+  const limit = plan.mockupsPerProject;
   const remaining = Math.max(0, limit - input.used);
   if (!input.subscriptionActive) {
     return { allowed: false, included: false, limit, used: input.used, remaining: 0, tier: plan.mockupTier, reason: "subscription_inactive", overagePriceXof: MOCKUP_OVERAGE_PRICE_XOF[input.planId] };
@@ -221,7 +225,7 @@ export type ProjectOrderDecision =
   | { allowed: true; limit: number; remainingBeforeOrder: number; remainingAfterOrder: number }
   | { allowed: false; limit: number; remainingBeforeOrder: number; reason: "subscription_inactive" | "quota_exhausted" };
 
-/** Pure policy only. The authoritative counter must be consumed atomically by the database when a project order is confirmed. */
+/** Pure policy only. The authoritative counter is consumed atomically by the database when a project order is confirmed. */
 export function evaluateProjectOrder(input: {
   planId: SubscriptionPlanId;
   used: number;
