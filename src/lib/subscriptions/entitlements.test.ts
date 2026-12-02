@@ -44,9 +44,12 @@ describe("MerKora subscription entitlements", () => {
 
   it("sets explicit mockup quotas and progressively higher project complexity by plan", () => {
     expect(SUBSCRIPTION_PLANS.decouverte.mockupsPerPeriod).toBe(1);
-    expect(SUBSCRIPTION_PLANS.essentiel.mockupsPerPeriod).toBe(3);
-    expect(SUBSCRIPTION_PLANS.createur.mockupsPerPeriod).toBe(10);
-    expect(SUBSCRIPTION_PLANS.organisation.mockupsPerPeriod).toBe(30);
+    expect(SUBSCRIPTION_PLANS.essentiel.mockupsPerProject).toBe(2);
+    expect(SUBSCRIPTION_PLANS.createur.mockupsPerProject).toBe(3);
+    expect(SUBSCRIPTION_PLANS.organisation.mockupsPerProject).toBe(4);
+    expect(SUBSCRIPTION_PLANS.essentiel.includedModificationsPerProject).toBe(0);
+    expect(SUBSCRIPTION_PLANS.createur.includedModificationsPerProject).toBe(1);
+    expect(SUBSCRIPTION_PLANS.organisation.includedModificationsPerProject).toBe(3);
     expect(canUseProjectComplexity("essentiel", "standard")).toBe(true);
     expect(canUseProjectComplexity("essentiel", "complex")).toBe(false);
     expect(canUseProjectComplexity("createur", "complex")).toBe(true);
@@ -54,9 +57,9 @@ describe("MerKora subscription entitlements", () => {
   });
 
   it("allows included mockups only within the current active subscription quota", () => {
-    expect(evaluateMockupGeneration({ planId: "essentiel", used: 2, subscriptionActive: true }))
-      .toMatchObject({ allowed: true, included: true, limit: 3, remainingAfterGeneration: 0, tier: "simple" });
-    expect(evaluateMockupGeneration({ planId: "createur", used: 10, subscriptionActive: true }))
+    expect(evaluateMockupGeneration({ planId: "essentiel", used: 1, subscriptionActive: true }))
+      .toMatchObject({ allowed: true, included: true, limit: 2, remainingAfterGeneration: 0, tier: "simple" });
+    expect(evaluateMockupGeneration({ planId: "createur", used: 3, subscriptionActive: true }))
       .toMatchObject({ allowed: false, reason: "quota_exhausted", overagePriceXof: 500, tier: "creator" });
     expect(evaluateMockupGeneration({ planId: "organisation", used: 0, subscriptionActive: false }))
       .toMatchObject({ allowed: false, reason: "subscription_inactive" });
@@ -110,13 +113,26 @@ describe("MerKora subscription entitlements", () => {
 });
 
 
+
+  it("keeps mockup counters independent for each project", () => {
+    expect(evaluateMockupGeneration({ planId: "createur", used: 0, subscriptionActive: true }))
+      .toMatchObject({ allowed: true, limit: 3, remainingAfterGeneration: 2 });
+    expect(evaluateMockupGeneration({ planId: "createur", used: 2, subscriptionActive: true }))
+      .toMatchObject({ allowed: true, limit: 3, remainingAfterGeneration: 0 });
+    expect(evaluateMockupGeneration({ planId: "createur", used: 3, subscriptionActive: true }))
+      .toMatchObject({ allowed: false, reason: "quota_exhausted" });
+    // A new project has its own counter, so it starts at zero rather than inheriting the previous project's usage.
+    expect(evaluateMockupGeneration({ planId: "createur", used: 0, subscriptionActive: true }))
+      .toMatchObject({ allowed: true, remainingAfterGeneration: 2 });
+  });
+
 describe("MerKora included project orders", () => {
-  it("grants exactly 2, 4 and 7 project orders per paid subscription period", async () => {
+  it("grants exactly 2, 3 and 5 project orders per paid subscription period", async () => {
     const { getProjectOrderLimit } = await import("./entitlements");
     expect(getProjectOrderLimit("decouverte")).toBe(0);
     expect(getProjectOrderLimit("essentiel")).toBe(2);
-    expect(getProjectOrderLimit("createur")).toBe(4);
-    expect(getProjectOrderLimit("organisation")).toBe(7);
+    expect(getProjectOrderLimit("createur")).toBe(3);
+    expect(getProjectOrderLimit("organisation")).toBe(5);
   });
 
   it("consumes a project right at confirmed order, never during drafting", async () => {
