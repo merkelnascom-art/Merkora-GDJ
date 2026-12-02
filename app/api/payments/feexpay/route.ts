@@ -80,11 +80,11 @@ export async function POST(request: NextRequest) {
 
   const purpose: Purpose = input.purpose === "invoice" ? "invoice" : "wallet_topup";
   const amountXof = Number(input.amountXof);
-  const phoneNumber = normalizeBeninPhone(input.phoneNumber);
+  const phoneNumber = normalizeBeninPhone(input.phoneNumber, feexpayEnv === "sandbox");
   const idempotencyKey = input.idempotencyKey;
   const invoiceId = purpose === "invoice" ? input.invoiceId : null;
 
-  if (!Number.isSafeInteger(amountXof) || amountXof < (purpose === "wallet_topup" ? 250 : 100) || amountXof > 1_000_000_000 ||
+  if (!Number.isSafeInteger(amountXof) || amountXof < (purpose === "wallet_topup" ? 250 : 100) || amountXof > 1_000_000 ||
       !phoneNumber || !validUuid(idempotencyKey) || (purpose === "invoice" && !validUuid(invoiceId))) {
     return NextResponse.json({ error: "Montant minimum 250 FCFA pour une recharge GDJ (100 FCFA pour une facture), numéro béninois ou clé de paiement invalide." }, { status: 400 });
   }
@@ -154,7 +154,7 @@ export async function POST(request: NextRequest) {
         phoneNumber, amount: amountXof, shop,
         first_name: cleanName(input.firstName),
         last_name: cleanName(input.lastName),
-        description: description.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120),
+        description: description.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40),
         callback_info: callbackInfo,
       }),
       cache: "no-store",
