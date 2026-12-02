@@ -58,9 +58,9 @@ export async function POST(request: NextRequest) {
   const idempotencyKey = input.idempotencyKey;
   const invoiceId = purpose === "invoice" ? input.invoiceId : null;
 
-  if (!Number.isSafeInteger(amountXof) || amountXof < 100 || amountXof > 1_000_000_000 ||
+  if (!Number.isSafeInteger(amountXof) || amountXof < 250 || amountXof > 1_000_000_000 ||
       !phoneNumber || !validUuid(idempotencyKey) || (purpose === "invoice" && !validUuid(invoiceId))) {
-    return NextResponse.json({ error: "Montant, numéro béninois, facture ou clé de paiement invalide." }, { status: 400 });
+    return NextResponse.json({ error: "Montant minimum 250 FCFA, numéro béninois, facture ou clé de paiement invalide." }, { status: 400 });
   }
 
   let walletAccountId: string | null = null;
