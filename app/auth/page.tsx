@@ -55,7 +55,7 @@ export default function AuthPage() {
           <label style={{ display: "grid", gap: 6 }}>Mot de passe<input required type="password" minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={e => setPassword(e.target.value)} /></label>
           {mode === "signup" && <label style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, lineHeight: 1.6 }}>
             <input type="checkbox" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.target.checked)} required style={{ marginTop: 4 }} />
-            <span>J'ai lu et j'accepte les <Link href="/legal/terms" target="_blank" style={{ color: "#a9c7ff", textDecoration: "underline" }}>Conditions et politiques d'utilisation de MerKora GDJ</Link> (version 1.0), ainsi que la politique de confidentialité.</span>
+            <span>J'ai lu et j'accepte les <Link href="/legal/terms" target="_blank" style={{ color: "#a9c7ff", textDecoration: "underline" }}>Conditions et politiques d'utilisation de MerKora GDJ</Link> (version 1.0), ainsi que la <Link href="/legal/privacy" target="_blank" style={{ color: "#a9c7ff", textDecoration: "underline" }}>Politique de confidentialité</Link>.</span>
           </label>}
           <button className="mk-continue-button" type="submit" disabled={isPending || (mode === "signup" && !acceptedTerms)}>{isPending ? "Patiente un instant…" : mode === "signin" ? "Me connecter" : "Créer mon compte"} <span>→</span></button>
         </form>}
