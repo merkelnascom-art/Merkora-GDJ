@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 const inputStyle: React.CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid #d8e2e5", borderRadius: 9, padding: "11px 12px", color: "#173642", background: "#fff", fontSize: 13 };
 const labelStyle: React.CSSProperties = { display: "grid", gap: 6, color: "#526b74", fontSize: 12, fontWeight: 700 };
 const QR_PAYMENT_URL = "https://pos.fedapay.com/pay/51251";
-const USSD_CODE = "*601*14*51251*";
 
 function money(value: number) { return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value); }
 
@@ -102,18 +101,19 @@ export function WalletTopUpForm() {
       </div>}
 
       {method === "qr" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9",textAlign:"center"}}>
-        <strong>QR code marchand FedaPay</strong>
-        <p style={{fontSize:12,color:"#687f8d",lineHeight:1.6}}>Scanne le QR marchand bleu fourni par MerKora, puis règle exactement {validAmount?money(amountXof):"—"} FCFA. Tu peux aussi ouvrir directement la page de paiement marchand.</p>
-        <a href={QR_PAYMENT_URL} target="_blank" rel="noreferrer" style={{display:"inline-block",padding:"12px 18px",borderRadius:9,background:"#176b58",color:"#fff",fontWeight:800,fontSize:12,textDecoration:"none"}}>Ouvrir le paiement QR marchand ↗</a>
+        <strong>QR marchand FedaPay · GDJ</strong>
+        <p style={{fontSize:12,color:"#687f8d",lineHeight:1.6}}>Scanne ce QR bleu avec ton téléphone ou un autre appareil, puis règle exactement {validAmount?money(amountXof):"—"} FCFA sur la page marchande FedaPay.</p>
+        <img src="/images/fedapay-merchant-qr.svg" alt="QR code bleu du compte marchand FedaPay MerKora" width="260" height="260" style={{display:"block",width:"min(100%,260px)",height:"auto",margin:"12px auto",borderRadius:12,background:"#fff",padding:8}}/>
+        <a href={QR_PAYMENT_URL} target="_blank" rel="noreferrer" style={{display:"inline-block",padding:"12px 18px",borderRadius:9,background:"#176b58",color:"#fff",fontWeight:800,fontSize:12,textDecoration:"none"}}>Ouvrir la page de paiement marchand ↗</a>
         <p style={{fontSize:10,color:"#71848b",marginBottom:0}}>Après paiement, reviens ici et saisis la référence FedaPay et le nom du payeur.</p>
       </div>}
 
       {method === "ussd" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9"}}>
-        <strong>Paiement par code USSD</strong>
-        <p style={{fontSize:12,color:"#687f8d",lineHeight:1.6}}>Compose le code ci-dessous depuis le téléphone associé au moyen de paiement, puis suis les instructions de l'opérateur.</p>
-        <div style={{padding:12,borderRadius:9,background:"#fff",fontSize:18,fontWeight:800,textAlign:"center",letterSpacing:1}}>{USSD_CODE}{validAmount?amountXof:"MONTANT"}#</div>
-        <a href={validAmount?"tel:"+encodeURIComponent(USSD_CODE+amountXof+"#"):undefined} style={{display:"block",marginTop:10,textAlign:"center",padding:11,borderRadius:9,background:"#176b58",color:"#fff",fontWeight:800,fontSize:12,textDecoration:"none",opacity:validAmount?1:.5}}>Composer le code USSD</a>
-        <p style={{fontSize:10,color:"#71848b",marginBottom:0}}>Ne valide pas un montant différent de celui affiché dans ta demande de recharge.</p>
+        <strong>Mobile Money · Instructions USSD FedaPay</strong>
+        <p style={{fontSize:12,color:"#687f8d",lineHeight:1.6}}>Ouvre la page marchande FedaPay. Sélectionne l'opérateur proposé (MTN, Moov, Celtiis selon disponibilité), saisis le numéro du payeur et suis la demande USSD ou la confirmation affichée par ton opérateur.</p>
+        <div style={{padding:12,borderRadius:9,background:"#fff",fontSize:13,fontWeight:700,textAlign:"center"}}>Montant à payer : {validAmount?money(amountXof):"—"} FCFA</div>
+        <a href={QR_PAYMENT_URL} target="_blank" rel="noreferrer" style={{display:"block",marginTop:10,textAlign:"center",padding:11,borderRadius:9,background:"#176b58",color:"#fff",fontWeight:800,fontSize:12,textDecoration:"none"}}>Continuer vers FedaPay Mobile Money ↗</a>
+        <p style={{fontSize:10,color:"#71848b",marginBottom:0}}>MerKora ne fabrique pas de code USSD opérateur : il est fourni par FedaPay / l'opérateur au moment du paiement.</p>
       </div>}
 
       {(method === "qr" || method === "ussd") && <form onSubmit={submitMerchantPayment} style={{display:"grid",gap:12,marginTop:16}}>
