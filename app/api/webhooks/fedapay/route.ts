@@ -87,6 +87,14 @@ export async function POST(request: NextRequest) {
       if (error || !data) return NextResponse.json({ error: "Le règlement de la facture MerKora n'a pas pu être confirmé." }, { status: 409 });
       return NextResponse.json({ received: true, paymentType: "invoice", settlement: data }, { headers: { "Cache-Control": "no-store" } });
     }
+    const { data: walletCheckout, error: walletCheckoutError } = await admin.from("gdj_fedapay_checkouts")
+      .select("id").eq("fedapay_transaction_id", transactionId).maybeSingle();
+    if (walletCheckoutError) return NextResponse.json({ error: "Impossible de rapprocher la recharge GDJ." }, { status: 503 });
+    if (!walletCheckout) {
+      // Merchant POS QR/USSD payments have no pre-created checkout. Record the signed,
+      // provider-verified transaction; the authenticated customer must claim its reference.
+      return NextResponse.json({ received: true, paymentType: "merchant_reference_pending" }, { headers: { "Cache-Control": "no-store" } });
+    }
     const { data, error } = await admin.rpc("gdj_settle_fedapay_wallet_topup", {
       p_fedapay_transaction_id: transactionId, p_amount_xof: amount,
     });
