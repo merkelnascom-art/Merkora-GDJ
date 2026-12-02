@@ -34,6 +34,7 @@ describe("tariff registry", () => {
       domainIds: ["commerce"],
       moduleIds: ["public-site"],
       unitPriceXof: 75000,
+      unitLabel: "projet",
       complexityMultipliers: configured.complexityMultipliers,
     });
     expect(toQuoteBillingTreatment(configured)).toBe("billable");
