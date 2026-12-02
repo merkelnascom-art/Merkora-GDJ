@@ -10,10 +10,14 @@ const QR_PAYMENT_URL = "https://pos.fedapay.com/pay/51251";
 function money(value: number) { return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value); }
 
 export function WalletTopUpForm() {
-  const [method, setMethod] = useState<"fedapay" | "qr" | "ussd" | "monniz">("fedapay");
+  const [method, setMethod] = useState<"fedapay" | "feexpay" | "qr" | "ussd" | "monniz">("fedapay");
   const [amount, setAmount] = useState("250");
   const [reference, setReference] = useState("");
   const [payerName, setPayerName] = useState("");
+  const [feexpayPhone, setFeexpayPhone] = useState("");
+  const [feexpayPayinId, setFeexpayPayinId] = useState("");
+  const [feexpayReference, setFeexpayReference] = useState("");
+  const [feexpayStatus, setFeexpayStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [directBusy, setDirectBusy] = useState(false);
   const [error, setError] = useState("");
@@ -60,6 +64,56 @@ export function WalletTopUpForm() {
     finally { setDirectBusy(false); }
   }
 
+  async function startFeexpayTopup() {
+    setError(""); setNotice("");
+    if (!validAmount) { setError("Le montant minimum est de 250 FCFA."); return; }
+    if (!/^((01\\d{8})|(22901\\d{8}))$/.test(feexpayPhone.replace(/[\\s().+-]/g, ""))) {
+      setError("Saisis un numéro MTN Bénin au format 01XXXXXXXX ou 22901XXXXXXXX.");
+      return;
+    }
+    setDirectBusy(true);
+    try {
+      const response = await fetch("/api/payments/feexpay", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purpose: "wallet_topup", amountXof, phoneNumber: feexpayPhone, idempotencyKey: crypto.randomUUID() }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Impossible de démarrer le paiement FeexPay.");
+      setFeexpayPayinId(String(body.payinId ?? ""));
+      setFeexpayReference(String(body.reference ?? ""));
+      setFeexpayStatus(String(body.status ?? "PENDING"));
+      setNotice("Demande MTN envoyée. Confirme le paiement sur ton téléphone, puis vérifie son statut ici.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Paiement FeexPay indisponible.");
+    } finally { setDirectBusy(false); }
+  }
+
+  async function checkFeexpayTopup() {
+    if (!feexpayPayinId) return;
+    setDirectBusy(true); setError("");
+    try {
+      const response = await fetch("/api/payments/feexpay/status", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payinId: feexpayPayinId }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Le statut FeexPay n'a pas pu être vérifié.");
+      setFeexpayStatus(String(body.status ?? "PENDING"));
+      if (body.settlement === "settled") {
+        setNotice("Paiement confirmé par FeexPay. Ton portefeuille a été crédité de " + money(amountGdj) + " GDJ.");
+        setFeexpayPayinId(""); setFeexpayReference(""); setFeexpayPhone("");
+        window.location.reload();
+      } else if (body.status === "FAILED") {
+        setNotice("Le paiement a échoué. Aucun GDJ n'a été crédité. Tu peux recommencer avec une nouvelle demande.");
+        setFeexpayPayinId("");
+      } else {
+        setNotice("Paiement toujours en attente. Valide la demande sur ton téléphone MTN, puis vérifie à nouveau.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Vérification du statut impossible.");
+    } finally { setDirectBusy(false); }
+  }
+
   async function submitMerchantPayment(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setNotice("");
     if (!validAmount) { setError("Le montant minimum est de 250 FCFA."); return; }
@@ -100,7 +154,7 @@ export function WalletTopUpForm() {
     <section style={{ maxWidth: 980, margin: "0 auto 2rem", padding: "clamp(18px,3vw,26px)", borderRadius: 18, border: "1px solid #dce6ec", background: "#fff", color: "#173b4b" }}>
       <div style={{ color: "#b28c4e", fontSize: 10, fontWeight: 800, letterSpacing: 1.5 }}>PORTEFEUILLE · RECHARGEMENT SÉCURISÉ</div>
       <h2 style={{ margin: "7px 0", fontSize: 22 }}>Acheter des GDJ</h2>
-      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.65 }}>Choisis FedaPay ou Monniz. FedaPay confirme automatiquement les transactions prises en charge. Monniz demande la référence et le nom du payeur ; un administrateur vérifie le paiement avant tout crédit.</p>
+      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.65 }}>Choisis FedaPay, FeexPay MTN ou Monniz. FeexPay demande une confirmation sur ton téléphone MTN et vérifie ensuite le statut directement auprès du prestataire avant tout crédit.</p>
 
       <label style={labelStyle}>Montant à recharger (FCFA)
         <input required type="number" min="250" max="1000000000" step="1" value={amount} onChange={e => setAmount(e.target.value)} style={inputStyle}/>
@@ -114,6 +168,7 @@ export function WalletTopUpForm() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,190px),1fr))", gap: 10, marginBottom: 16 }}>
         {([
           ["fedapay","FedaPay direct","MTN · Moov · Celtiis · cartes selon disponibilité"],
+          ["feexpay","FeexPay MTN","MTN Mobile Money Bénin · confirmation sur téléphone"],
           ["qr","QR marchand","Scanner le QR FedaPay marchand"],
           ["ussd","Code USSD","Paiement depuis le téléphone"],
           ["monniz","Monniz sécurisé","QR marchand · validation manuelle"],
@@ -123,6 +178,20 @@ export function WalletTopUpForm() {
           </button>
         ))}
       </div>
+
+      {method === "feexpay" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9",display:"grid",gap:12}}>
+        <strong>Paiement MTN Mobile Money · FeexPay</strong>
+        <p style={{fontSize:12,lineHeight:1.6,color:"#687f8d",margin:0}}>Saisis ton numéro MTN Bénin. FeexPay enverra une demande de paiement sur ton téléphone. Tu dois la confirmer avant que MerKora crédite les GDJ.</p>
+        <label style={labelStyle}>Numéro MTN Bénin
+          <input value={feexpayPhone} onChange={e=>setFeexpayPhone(e.target.value)} inputMode="tel" placeholder="01XXXXXXXX ou 22901XXXXXXXX" style={inputStyle}/>
+        </label>
+        <button type="button" disabled={!validAmount||directBusy||!!feexpayPayinId} onClick={()=>void startFeexpayTopup()} style={{width:"100%",border:0,borderRadius:9,padding:13,background:"#176b58",color:"#fff",fontWeight:800,cursor:"pointer"}}>{directBusy?"Préparation…":"Envoyer la demande MTN"}</button>
+        {feexpayPayinId && <div style={{padding:12,borderRadius:10,background:"#fff",border:"1px solid #dce6ec"}}>
+          <div style={{fontSize:11,color:"#687f8d"}}>Référence FeexPay : <strong>{feexpayReference || "en cours d'attribution"}</strong></div>
+          <div style={{fontSize:12,marginTop:5,color:"#173b4b"}}>Statut : <strong>{feexpayStatus || "PENDING"}</strong></div>
+          <button type="button" disabled={directBusy} onClick={()=>void checkFeexpayTopup()} style={{marginTop:10,width:"100%",border:0,borderRadius:9,padding:12,background:"#176b58",color:"#fff",fontWeight:800,cursor:"pointer"}}>{directBusy?"Vérification…":"Vérifier le paiement"}</button>
+        </div>}
+      </div>}
 
       {method === "fedapay" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9"}}>
         <strong>Paiement sécurisé FedaPay</strong>
