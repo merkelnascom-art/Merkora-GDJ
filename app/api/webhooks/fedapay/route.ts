@@ -76,8 +76,9 @@ export async function POST(request: NextRequest) {
       observed_at: new Date().toISOString(),
     }, { onConflict: "fedapay_transaction_id" });
     if (observedError) return NextResponse.json({ error: "La notification FedaPay vérifiée n'a pas pu être enregistrée." }, { status: 503 });
-    const metadata = transaction.custom_metadata && typeof transaction.custom_metadata === "object"
-      ? transaction.custom_metadata as Record<string, unknown> : {};
+    const metadataValue = transaction.custom_metadata ?? transaction.metadata;
+    const metadata = metadataValue && typeof metadataValue === "object"
+      ? metadataValue as Record<string, unknown> : {};
     if (metadata.merkora_payment_type === "invoice" && typeof metadata.merkora_invoice_checkout_id === "string") {
       const { data, error } = await admin.rpc("gdj_settle_fedapay_invoice_payment", {
         p_checkout_id: metadata.merkora_invoice_checkout_id,
