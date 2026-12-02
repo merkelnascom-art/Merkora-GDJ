@@ -31,6 +31,30 @@ function cleanName(value: unknown, max = 80): string | undefined {
   return result || undefined;
 }
 
+export async function GET() {
+  const session = await getSupabaseServerClient();
+  const admin = adminClient();
+  if (!session || !admin) return NextResponse.json({ error: "Service FeexPay indisponible." }, { status: 503 });
+  const { data: { user }, error } = await session.auth.getUser();
+  if (error || !user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+  const { data, error: readError } = await admin.from("gdj_feexpay_payins")
+    .select("id,feexpay_reference,amount_xof,provider_status,settlement_status,created_at")
+    .eq("user_id", user.id).eq("purpose", "wallet_topup")
+    .neq("settlement_status", "settled")
+    .not("provider_status", "in", '("FAILED","REQUEST_FAILED")')
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (readError) return NextResponse.json({ error: "Impossible de charger le suivi FeexPay." }, { status: 503 });
+  return NextResponse.json({
+    payin: data ? {
+      payinId: data.id,
+      reference: data.feexpay_reference,
+      amountXof: Number(data.amount_xof),
+      status: data.provider_status,
+      settlement: data.settlement_status,
+    } : null,
+  }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(request: NextRequest) {
   const session = await getSupabaseServerClient();
   const admin = adminClient();
