@@ -5,6 +5,7 @@ const items = [
   ["Organisations", "/admin/organizations"],
   ["Abonnements", "/admin/subscriptions"],
   ["Demandes clients", "/admin/requests"],
+  ["Évolutions", "/admin/evolutions"],
   ["Tarifs PCTD", "/admin/pctd"],
   ["Composer un devis", "/admin/pctd/quotes"],
   ["Portefeuilles GDJ", "/admin/wallet"],
