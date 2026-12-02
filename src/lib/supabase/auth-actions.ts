@@ -19,11 +19,12 @@ export async function signInWithPassword(form: { email: string; password: string
   return { ok: true, message: "Connexion réussie." };
 }
 
-export async function signUpWithPassword(form: { email: string; password: string; displayName: string }): Promise<AuthActionResult> {
+export async function signUpWithPassword(form: { email: string; password: string; displayName: string; acceptedTerms: boolean }): Promise<AuthActionResult> {
   const email = form.email.trim();
   const displayName = form.displayName.trim();
   if (!email || !form.password) return { ok: false, error: "Renseigne ton adresse e-mail et un mot de passe." };
   if (form.password.length < 8) return { ok: false, error: "Choisis un mot de passe d'au moins 8 caractères." };
+  if (form.acceptedTerms !== true) return { ok: false, error: "Tu dois lire et accepter les conditions et la politique de confidentialité." };
   const supabase = await getSupabaseServerClient();
   if (!supabase) return { ok: false, error: "La création de compte n'est pas encore configurée. Le mode local reste disponible." };
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -31,7 +32,13 @@ export async function signUpWithPassword(form: { email: string; password: string
     email,
     password: form.password,
     options: {
-      data: { display_name: displayName },
+      data: {
+        display_name: displayName,
+        merkora_terms_accepted: true,
+        merkora_terms_version: "1.0",
+        merkora_privacy_version: "1.0",
+        merkora_terms_accepted_at: new Date().toISOString(),
+      },
       emailRedirectTo: new URL("/auth/callback", baseUrl).toString(),
     },
   });
