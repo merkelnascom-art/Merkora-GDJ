@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { buildFedaPayMerchantUssdCode } from "@/lib/payments/fedapay-ussd";
 
 const inputStyle: React.CSSProperties = { width: "100%", boxSizing: "border-box", border: "1px solid #d8e2e5", borderRadius: 9, padding: "11px 12px", color: "#173642", background: "#fff", fontSize: 13 };
 const labelStyle: React.CSSProperties = { display: "grid", gap: 6, color: "#526b74", fontSize: 12, fontWeight: 700 };
@@ -21,6 +22,7 @@ export function WalletTopUpForm() {
   const amountXof = Number(amount);
   const validAmount = Number.isSafeInteger(amountXof) && amountXof >= 250 && amountXof <= 1000000000;
   const amountGdj = validAmount ? amountXof * 4 : 0;
+  const ussdCode = validAmount ? buildFedaPayMerchantUssdCode(amountXof) : "";
 
   async function refreshRequests() {
     try {
@@ -30,6 +32,15 @@ export function WalletTopUpForm() {
     } catch { /* history remains non-blocking */ }
   }
   useEffect(() => { void refreshRequests(); }, []);
+
+  async function copyUssdCode() {
+    try {
+      await navigator.clipboard.writeText(ussdCode);
+      setNotice("Code USSD copié. Ouvre le composeur téléphonique pour le composer.");
+    } catch {
+      setNotice("Copie indisponible sur cet appareil. Tu peux composer le code affiché manuellement.");
+    }
+  }
 
   async function payDirect() {
     setError(""); setNotice("");
@@ -109,13 +120,19 @@ export function WalletTopUpForm() {
       </div>}
 
       {method === "ussd" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9"}}>
-        <strong>Mobile Money · Instructions USSD FedaPay</strong>
-        <p style={{fontSize:12,color:"#687f8d",lineHeight:1.6}}>Ouvre la page marchande FedaPay. Sélectionne l'opérateur proposé (MTN, Moov, Celtiis selon disponibilité), saisis le numéro du payeur et suis la demande USSD ou la confirmation affichée par ton opérateur.</p>
-        <div style={{padding:12,borderRadius:9,background:"#fff",fontSize:13,fontWeight:700,textAlign:"center"}}>Montant à payer : {validAmount?money(amountXof):"—"} FCFA</div>
-        <a href={QR_PAYMENT_URL} target="_blank" rel="noreferrer" style={{display:"block",marginTop:10,textAlign:"center",padding:11,borderRadius:9,background:"#176b58",color:"#fff",fontWeight:800,fontSize:12,textDecoration:"none"}}>Continuer vers FedaPay Mobile Money ↗</a>
-        <p style={{fontSize:10,color:"#71848b",marginBottom:0}}>MerKora ne fabrique pas de code USSD opérateur : il est fourni par FedaPay / l'opérateur au moment du paiement.</p>
+        <strong>Code USSD marchand FedaPay</strong>
+        <p style={{fontSize:12,color:"#687f8d",lineHeight:1.6}}>Le montant choisi est automatiquement inséré dans le code marchand. Vérifie le montant avant de composer le code sur ton téléphone.</p>
+        <div style={{padding:14,borderRadius:10,background:"#fff",textAlign:"center",border:"1px solid #dce6ec"}}>
+          <div style={{fontSize:10,color:"#71848b",fontWeight:800,letterSpacing:1}}>CODE À COMPOSER</div>
+          <code style={{display:"block",marginTop:8,fontSize:"clamp(17px,4vw,22px)",fontWeight:900,color:"#176b58",overflowWrap:"anywhere"}}>{validAmount ? ussdCode : "Montant invalide"}</code>
+          <div style={{marginTop:8,fontSize:12,fontWeight:700,color:"#173b4b"}}>Montant : {validAmount?money(amountXof):"—"} FCFA</div>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:9,marginTop:10}}>
+          <button type="button" disabled={!validAmount} onClick={() => void copyUssdCode()} style={{border:"1px solid #176b58",borderRadius:9,padding:11,background:"#fff",color:"#176b58",fontWeight:800,fontSize:12,cursor:"pointer"}}>Copier le code USSD</button>
+          <a href={validAmount ? `tel:${ussdCode.replace("#","%23")}` : undefined} aria-disabled={!validAmount} style={{display:"block",textAlign:"center",padding:11,borderRadius:9,background:validAmount?"#176b58":"#aab6c2",color:"#fff",fontWeight:800,fontSize:12,textDecoration:"none",pointerEvents:validAmount?"auto":"none"}}>Ouvrir le composeur</a>
+        </div>
+        <p style={{fontSize:10,color:"#71848b",marginBottom:0}}>Après validation du paiement, reviens ici et saisis la référence FedaPay ainsi que le nom du payeur. MerKora vérifie la transaction avant tout crédit GDJ.</p>
       </div>}
-
       {(method === "qr" || method === "ussd") && <form onSubmit={submitMerchantPayment} style={{display:"grid",gap:12,marginTop:16}}>
         <div style={{fontSize:12,fontWeight:800,color:"#176b58"}}>Confirmer mon paiement</div>
         <label style={labelStyle}>Référence exacte de la transaction FedaPay
