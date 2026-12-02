@@ -54,6 +54,7 @@ const settingGroups: SettingGroup[] = [
     title: "Confidentialité et données",
     description: "Garde le contrôle sur tes informations et les accès à ton compte.",
     items: [
+      { label: "Mes projets et suppressions", detail: "Choisir un projet précis, demander sa suppression avec double confirmation et retrouver la corbeille pendant 7 jours.", href: "/projects", action: "Gérer mes projets" },
       { label: "Données personnelles", detail: "Consulter les informations du compte et les identités liées.", href: "#privacy-controls", action: "Consulter" },
       { label: "Exporter mes données", detail: "Télécharger une copie JSON des dossiers et informations accessibles.", href: "/api/account/export", action: "Exporter mes données" },
       { label: "Gestion des autorisations", detail: "Consulter les méthodes d’identité associées au compte.", href: "#privacy-controls", action: "Consulter" },
