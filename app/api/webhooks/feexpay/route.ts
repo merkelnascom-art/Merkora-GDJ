@@ -115,6 +115,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Notification enregistrée, mais mise à jour du Payin impossible." }, { status: 503 });
     }
     linked = true;
+  } else if (typeof callbackInfo === "string") {
+    const callbackMatch = callbackInfo.match(/^merkora_feexpay_payin:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i);
+    if (callbackMatch) {
+      const { data: callbackPayin, error: callbackLookupError } = await admin.from("gdj_feexpay_payins")
+        .select("id,amount_xof,feexpay_reference")
+        .eq("id", callbackMatch[1])
+        .maybeSingle();
+      if (callbackLookupError) {
+        return NextResponse.json({ error: "Notification enregistrée, mais rapprochement par callback_info indisponible." }, { status: 503 });
+      }
+      if (callbackPayin && Number(callbackPayin.amount_xof) === amount &&
+          (!callbackPayin.feexpay_reference || callbackPayin.feexpay_reference === reference)) {
+        const { error: callbackUpdateError } = await admin.from("gdj_feexpay_payins").update({
+          feexpay_reference: reference,
+          provider_status: status,
+          provider_message: optionalText(event.reason, 300),
+          updated_at: new Date().toISOString(),
+        }).eq("id", callbackPayin.id);
+        if (callbackUpdateError) {
+          return NextResponse.json({ error: "Notification reçue, mais enregistrement de la référence Payin impossible." }, { status: 503 });
+        }
+        linked = true;
+      }
+    }
   }
 
   return NextResponse.json({
