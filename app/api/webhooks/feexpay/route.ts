@@ -97,12 +97,34 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Notification FeexPay vérifiée mais impossible à enregistrer." }, { status: 503 });
   }
 
-  // A verified webhook is recorded only. It does not credit a wallet or settle an
-  // invoice until a FeexPay Payin checkout is explicitly linked to this reference.
+  // Link the provider notification to the exact GDJ Payin reference and amount.
+  // This records the provider state but deliberately does not credit a wallet or
+  // mark an invoice paid until the provider's dedicated status API is verified.
+  const { data: matchingPayin, error: matchError } = await admin.from("gdj_feexpay_payins")
+    .select("id,amount_xof")
+    .eq("feexpay_reference", reference)
+    .maybeSingle();
+  if (matchError) {
+    return NextResponse.json({ error: "Notification enregistrée, mais rapprochement GDJ indisponible." }, { status: 503 });
+  }
+  let linked = false;
+  if (matchingPayin && Number(matchingPayin.amount_xof) === amount) {
+    const { error: updateError } = await admin.from("gdj_feexpay_payins").update({
+      provider_status: status,
+      provider_message: optionalText(event.reason, 300),
+      updated_at: new Date().toISOString(),
+    }).eq("id", matchingPayin.id);
+    if (updateError) {
+      return NextResponse.json({ error: "Notification enregistrée, mais mise à jour du Payin impossible." }, { status: 503 });
+    }
+    linked = true;
+  }
+
   return NextResponse.json({
     received: true,
     recorded: true,
+    linkedToPayin: linked,
     status,
-    settlement: "pending_reference_reconciliation",
+    settlement: "awaiting_provider_status_verification",
   }, { headers: { "Cache-Control": "no-store" } });
 }
