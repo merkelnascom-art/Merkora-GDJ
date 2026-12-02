@@ -93,6 +93,26 @@ export function ClientGdjInvoicesPanel() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function payWithFedaPay(invoice: Invoice) {
+    setBusy("fedapay:" + invoice.id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/payments/fedapay/invoice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invoiceId: invoice.id }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Impossible de préparer le règlement FedaPay.");
+      if (!/^https:\\/\\//i.test(String(body.checkoutUrl ?? ""))) throw new Error("Lien de paiement FedaPay invalide.");
+      window.location.assign(body.checkoutUrl);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Le paiement FedaPay est indisponible.");
+      setBusy("");
+    }
+  }
+
   async function pay(invoice: Invoice) {
     if (walletPin.length !== 6) { setError("Saisis le code portefeuille à six chiffres."); return; }
     const key = idempotencyKeys[invoice.id] ?? crypto.randomUUID();
@@ -200,7 +220,13 @@ export function ClientGdjInvoicesPanel() {
                 {invoice.payment.factory_job_id && <div style={{ marginTop: 4 }}>Référence Fabrique : {invoice.payment.factory_job_id}</div>}
               </div>}
 
-              {!paid && !enabled && <p style={{ color: "#aaa5ba", fontSize: 12 }}>Cette facture appartient à l'ancien circuit ou attend la publication du parcours GDJ. Elle n'est pas encore payable depuis le portefeuille.</p>}
+              {!paid && invoice.payment_status === "unpaid" && <div style={{ display: "grid", gap: 9, marginTop: 12 }}>
+                <button type="button" disabled={busy === "fedapay:" + invoice.id} onClick={() => void payWithFedaPay(invoice)} style={{ ...buttonStyle, background: "linear-gradient(135deg,#2864f0,#1747b8)", color: "#fff" }}>
+                  {busy === "fedapay:" + invoice.id ? "Ouverture de FedaPay…" : "Payer directement avec FedaPay"}
+                </button>
+                <div style={{ color: "#aaa5ba", fontSize: 11 }}>FedaPay affichera les moyens de paiement disponibles pour ton compte : Mobile Money et autres options proposées par le prestataire.</div>
+              </div>}
+              {!paid && !enabled && <p style={{ color: "#aaa5ba", fontSize: 12 }}>Le paiement par portefeuille GDJ n'est pas activé pour cette facture. Le règlement direct FedaPay reste disponible si la facture est à régler.</p>}
               {!paid && enabled && evaluation.status === "ready" && <button type="button" disabled={busy === invoice.id} onClick={() => void pay(invoice)} style={buttonStyle}>{busy === invoice.id ? "Paiement en cours…" : "Payer la facture en GDJ"}</button>}
               {!paid && enabled && evaluation.status === "insufficient_balance" && <div style={{ color: "#e4c78f", fontSize: 12 }}>Il manque {formatGdj(evaluation.shortfallGdj)}. Recharge au moins {formatXof(evaluation.topUpXof)} pour pouvoir régler la facture. <Link href="/account/wallet" style={{ color: "#f0d7a8", fontWeight: 800 }}>Recharger le complément →</Link></div>}
               {shortfall && <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: "rgba(214,183,122,.1)", color: "#f0d7a8", fontSize: 12 }}>
