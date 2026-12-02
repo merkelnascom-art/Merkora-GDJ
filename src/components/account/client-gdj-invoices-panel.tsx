@@ -80,6 +80,7 @@ export function ClientGdjInvoicesPanel() {
   const [monnizOpen, setMonnizOpen] = useState<Record<string, boolean>>({});
   const [monnizDetails, setMonnizDetails] = useState<Record<string, { payerName: string; reference: string }>>({});
   const [feexpayPhones, setFeexpayPhones] = useState<Record<string, string>>({});
+  const [feexpayNetworks, setFeexpayNetworks] = useState<Record<string, "MTN" | "MOOV" | "CELTIIS BJ">>({});
   const [feexpayIdempotencyKeys, setFeexpayIdempotencyKeys] = useState<Record<string, string>>({});
   const [feexpayPayins, setFeexpayPayins] = useState<Record<string, { payinId: string; reference: string; status: string }>>({});
   const [feexpayBusy, setFeexpayBusy] = useState("");
@@ -123,8 +124,9 @@ export function ClientGdjInvoicesPanel() {
 
   async function startFeexpayInvoice(invoice: Invoice) {
     const phoneNumber = feexpayPhones[invoice.id] ?? "";
+    const network = feexpayNetworks[invoice.id] ?? "MTN";
     if (!/^((01\\d{8})|(22901\\d{8})|(229\\d{8}))$/.test(phoneNumber.replace(/[\\s().+-]/g, ""))) {
-      setError("Saisis un numéro MTN Bénin valide. En sandbox, utilise un numéro de test se terminant par 00 à 06.");
+      setError("Saisis un numéro béninois valide. En sandbox, utilise le numéro de test fourni pour le réseau choisi.");
       return;
     }
     setFeexpayBusy("start:" + invoice.id); setError(""); setNotice("");
@@ -135,16 +137,16 @@ export function ClientGdjInvoicesPanel() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           purpose: "invoice", invoiceId: invoice.id, amountXof: invoice.amountXof,
-          phoneNumber, idempotencyKey,
+          phoneNumber, network, idempotencyKey,
         }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error ?? "Impossible de démarrer le paiement MTN.");
+      if (!response.ok) throw new Error(body.error ?? "Impossible de démarrer le paiement FeexPay.");
       setFeexpayPayins(current => ({
         ...current,
         [invoice.id]: { payinId: String(body.payinId ?? ""), reference: String(body.reference ?? ""), status: String(body.status ?? "PENDING") },
       }));
-      setNotice("Demande MTN envoyée pour la facture " + invoice.invoice_number + ". Confirme le paiement sur ton téléphone, puis vérifie son statut.");
+      setNotice("Demande " + network + " envoyée pour la facture " + invoice.invoice_number + ". Confirme le paiement sur ton téléphone, puis vérifie son statut.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Paiement FeexPay indisponible.");
     } finally { setFeexpayBusy(""); }
@@ -344,11 +346,11 @@ export function ClientGdjInvoicesPanel() {
                   ) : (
                     <>
                       {feexpayPayin?.status === "FAILED" && <span style={{ color: "#ffc2bb", fontSize: 11 }}>La demande précédente a échoué. Tu peux en démarrer une nouvelle.</span>}
-                      <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Numéro MTN Bénin
+                      <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Réseau Mobile Money Bénin\n                        <select value={feexpayNetworks[invoice.id] ?? "MTN"} onChange={event => setFeexpayNetworks(current => ({ ...current, [invoice.id]: event.target.value as "MTN" | "MOOV" | "CELTIIS BJ" }))}>\n                          <option value="MTN">MTN Bénin</option><option value="MOOV">Moov Bénin</option><option value="CELTIIS BJ">Celtiis Bénin</option>\n                        </select>\n                      </label>\n                      <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Numéro béninois
                         <input value={feexpayPhones[invoice.id] ?? ""} onChange={event => setFeexpayPhones(current => ({ ...current, [invoice.id]: event.target.value }))} inputMode="tel" placeholder="01XXXXXXXX ou 22901XXXXXXXX" />
                       </label>
                       <button type="button" disabled={feexpayBusy === "start:" + invoice.id} onClick={() => void startFeexpayInvoice(invoice)} style={{ ...buttonStyle, background: "#176b58", color: "#fff" }}>
-                        {feexpayBusy === "start:" + invoice.id ? "Envoi de la demande…" : "Payer par MTN avec FeexPay"}
+                        {feexpayBusy === "start:" + invoice.id ? "Envoi de la demande…" : {"Payer par " + (feexpayNetworks[invoice.id] ?? "MTN") + " avec FeexPay"}}
                       </button>
                     </>
                   )}
