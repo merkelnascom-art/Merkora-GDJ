@@ -36,12 +36,14 @@ describe("buildScreenSevenVisualModel", () => {
     const proposal = makeProposal(ecommerceProfile, [
       { id: "catalogue", title: "Catalogue de gâteaux", description: "Photos et détails des créations.", status: "accepted", source: "validated_definition", sourceIds: [] },
       { id: "delivery", title: "Suivi des livraisons", description: "Suivre les commandes.", status: "suggested", source: "catalog_suggestion", sourceIds: [] },
+      { id: "custom-rules", title: "Règles personnalisées", description: "Règles révisées par le client.", status: "modified", source: "validated_definition", sourceIds: [] },
     ]);
     const model = buildScreenSevenVisualModel(proposal, buildWorkspacePlan(ecommerceProfile), "rose");
     expect(model.productTypeLabel).toMatch(/boutique/i);
     expect(model.navigationStyle).toBe("topbar");
     expect(model.sections.find((item) => item.id === "catalogue")?.status).toBe("accepted");
     expect(model.sections.find((item) => item.id === "delivery")?.status).toBe("proposed");
+    expect(model.sections.find((item) => item.id === "custom-rules")?.status).toBe("modified");
     expect(model.assetBriefs.join(" ")).toMatch(/produit|pâtisserie|gâteau/i);
   });
 
