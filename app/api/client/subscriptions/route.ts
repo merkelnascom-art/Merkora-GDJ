@@ -46,7 +46,6 @@ export async function GET() {
     if (usageError) {
       return NextResponse.json({ error: "Impossible de lire les droits de réalisation de cette période." }, { status: 503 });
     }
-    const limit = SUBSCRIPTION_PLANS[planId]?.projectOrdersPerPeriod ?? 0;
     const used = count ?? 0;
     const { data: planRule, error: planRuleError } = await supabase.from("pctd_subscription_plan_rules")
       .select("project_order_quota,mockups_per_project,modifications_per_project,is_active")
@@ -58,8 +57,8 @@ export async function GET() {
       .eq("period_started_at", periodStartedAt)
       .in("status", ["reserved", "completed"]);
     if (mockupUsageError) return NextResponse.json({ error: "Impossible de lire les droits de maquette par projet." }, { status: 503 });
-    const effectiveOrderLimit = planRule?.is_active ? Number(planRule.project_order_quota) : (SUBSCRIPTION_PLANS[planId]?.projectOrdersPerPeriod ?? 0);
-    const mockupLimit = planRule?.is_active ? Number(planRule.mockups_per_project) : (SUBSCRIPTION_PLANS[planId]?.mockupsPerProject ?? 0);
+    const effectiveOrderLimit = planRule ? (planRule.is_active ? Number(planRule.project_order_quota) : 0) : (SUBSCRIPTION_PLANS[planId]?.projectOrdersPerPeriod ?? 0);
+    const mockupLimit = planRule ? (planRule.is_active ? Number(planRule.mockups_per_project) : 0) : (SUBSCRIPTION_PLANS[planId]?.mockupsPerProject ?? 0);
     const projectsUsage = new Map<string, number>();
     for (const row of mockupRows ?? []) projectsUsage.set(row.project_id, (projectsUsage.get(row.project_id) ?? 0) + 1);
     const projects = [...projectsUsage.entries()].map(([project_id, projectUsed]) => ({
@@ -88,7 +87,11 @@ export async function GET() {
       },
     };
   }
-  return NextResponse.json({ subscription, state }, { headers: { "Cache-Control": "no-store" } });
+  const { data: planRules, error: planRulesError } = await supabase.from("pctd_subscription_plan_rules")
+    .select("plan_id,project_order_quota,mockups_per_project,modifications_per_project,is_active")
+    .eq("is_active", true);
+  if (planRulesError) return NextResponse.json({ error: "Impossible de lire les avantages des formules." }, { status: 503 });
+  return NextResponse.json({ subscription, state, plan_rules: planRules ?? [] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: NextRequest) {
