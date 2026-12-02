@@ -57,7 +57,7 @@ describe("MerKora subscription entitlements", () => {
     expect(evaluateMockupGeneration({ planId: "essentiel", used: 2, subscriptionActive: true }))
       .toMatchObject({ allowed: true, included: true, limit: 3, remainingAfterGeneration: 0, tier: "simple" });
     expect(evaluateMockupGeneration({ planId: "createur", used: 10, subscriptionActive: true }))
-      .toMatchObject({ allowed: false, reason: "quota_exhausted", overagePriceXof: 1000, tier: "creator" });
+      .toMatchObject({ allowed: false, reason: "quota_exhausted", overagePriceXof: 500, tier: "creator" });
     expect(evaluateMockupGeneration({ planId: "organisation", used: 0, subscriptionActive: false }))
       .toMatchObject({ allowed: false, reason: "subscription_inactive" });
     expect(() => evaluateMockupGeneration({ planId: "essentiel", used: -1, subscriptionActive: true })).toThrow();
