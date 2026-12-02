@@ -9,6 +9,7 @@ export default function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [mfaStep, setMfaStep] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
   const [message, setMessage] = useState("");
@@ -28,7 +29,7 @@ export default function AuthPage() {
     startTransition(async () => {
       const result = mode === "signin"
         ? await signInWithPassword({ email, password })
-        : await signUpWithPassword({ email, password, displayName });
+        : await signUpWithPassword({ email, password, displayName, acceptedTerms });
       if (result.ok) {
         setMessage(result.message ?? "Opération terminée.");
         if (mode === "signin" && result.requiresMfa) setMfaStep(true);
@@ -52,7 +53,11 @@ export default function AuthPage() {
           {mode === "signup" && <label style={{ display: "grid", gap: 6 }}>Nom ou prénom<input required autoComplete="name" value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>}
           <label style={{ display: "grid", gap: 6 }}>Adresse e-mail<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
           <label style={{ display: "grid", gap: 6 }}>Mot de passe<input required type="password" minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={e => setPassword(e.target.value)} /></label>
-          <button className="mk-continue-button" type="submit" disabled={isPending}>{isPending ? "Patiente un instant…" : mode === "signin" ? "Me connecter" : "Créer mon compte"} <span>→</span></button>
+          {mode === "signup" && <label style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, lineHeight: 1.6 }}>
+            <input type="checkbox" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.target.checked)} required style={{ marginTop: 4 }} />
+            <span>J'ai lu et j'accepte les <Link href="/legal/terms" target="_blank" style={{ color: "#a9c7ff", textDecoration: "underline" }}>Conditions et politiques d'utilisation de MerKora GDJ</Link> (version 1.0), ainsi que la politique de confidentialité.</span>
+          </label>}
+          <button className="mk-continue-button" type="submit" disabled={isPending || (mode === "signup" && !acceptedTerms)}>{isPending ? "Patiente un instant…" : mode === "signin" ? "Me connecter" : "Créer mon compte"} <span>→</span></button>
         </form>}
         {mfaStep && <form onSubmit={event => { event.preventDefault(); startTransition(async () => {
           const result = await verifyMfaSignIn(mfaCode);
