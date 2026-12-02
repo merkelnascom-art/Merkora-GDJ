@@ -60,7 +60,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await getSupabaseServerClient();
   const admin = adminClient();
-  const apiKey = process.env.FEEXPAY_API_KEY;
+  const apiKey = process.env.FEEXPAY_API_KEY || (process.env.FEEXPAY_API_ID?.startsWith("test_key_") ? process.env.FEEXPAY_API_ID : undefined);
   const shop = process.env.FEEXPAY_SHOP_ID;
   const feexpayEnv = process.env.FEEXPAY_ENV === "sandbox" ? "sandbox" : "production";
   const apiBase = feexpayEnv === "sandbox" ? "https://sandbox-api.feexpay.me" : "https://api-v2.feexpay.me";
