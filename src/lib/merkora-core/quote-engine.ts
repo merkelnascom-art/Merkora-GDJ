@@ -26,6 +26,7 @@ export interface QuoteTariffRule {
   moduleIds?: readonly string[];
   /** Administratively configured price in FCFA/XOF. */
   unitPriceXof: number;
+  unitLabel?: string;
   complexityMultipliers?: Partial<Record<QuoteComplexity, number>>;
 }
 
@@ -40,6 +41,7 @@ export interface QuoteScopeItem {
   billingTreatment: QuoteBillingTreatment;
   commercialRole: QuoteCommercialRole;
   tariffRuleId?: string;
+  unitLabel?: string;
   quantity?: number;
   complexity?: QuoteComplexity;
 }
@@ -90,6 +92,7 @@ export interface AutomaticQuoteLine {
   status: QuoteLineStatus;
   reason?: string;
   tariffRuleId?: string;
+  unitLabel?: string;
 }
 
 export interface AutomaticQuote {
@@ -294,6 +297,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
         amountGdj: 0,
         status: "included",
         reason: "Inclus dans le périmètre validé.",
+        unitLabel: item.unitLabel,
       });
       continue;
     }
@@ -436,6 +440,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       amountGdj,
       status: "priced",
       tariffRuleId: rule.id,
+      unitLabel: rule.unitLabel ?? item.unitLabel,
     });
   }
 
