@@ -93,22 +93,24 @@ begin
     );
   end if;
 
-  perform public.gdj_create_default_subscription_for_wallet();
   select * into v_subscription from public.client_subscriptions
   where user_id = v_user_id for update;
-  if not found or v_subscription.status <> 'active'
-     or (v_subscription.plan_id <> 'decouverte' and
-         (v_subscription.expires_at is null or v_subscription.expires_at <= now())) then
+  if not found then
     return jsonb_build_object('status','subscription_required');
   end if;
-
-  v_plan_id := v_subscription.plan_id;
   v_period_started_at := coalesce(v_subscription.period_started_at, date_trunc('month', now()));
+  if v_subscription.status = 'active'
+    and (v_subscription.plan_id = 'decouverte'
+      or (v_subscription.expires_at is not null and v_subscription.expires_at > now())) then
+    v_plan_id := v_subscription.plan_id;
+  else
+    v_plan_id := 'decouverte';
+  end if;
   select r.mockups_per_project into v_limit
   from public.pctd_subscription_plan_rules r
   where r.plan_id = v_plan_id and r.is_active = true;
   if v_limit is null then
-    v_limit := case v_plan_id when 'decouverte' then 1 when 'essentiel' then 2 when 'createur' then 3 when 'organisation' then 4 else 0 end;
+    v_limit := case v_plan_id when 'decouverte' then 0 when 'essentiel' then 2 when 'createur' then 3 when 'organisation' then 4 else 0 end;
   end if;
   v_tier := case v_plan_id when 'createur' then 'creator' when 'organisation' then 'organization' else 'simple' end;
 
