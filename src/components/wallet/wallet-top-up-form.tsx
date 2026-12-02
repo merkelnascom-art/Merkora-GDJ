@@ -35,7 +35,18 @@ export function WalletTopUpForm() {
       if (response.ok) setRequests(Array.isArray(body.requests) ? body.requests : []);
     } catch { /* history remains non-blocking */ }
   }
-  useEffect(() => { void refreshRequests(); }, []);
+  async function refreshFeexpayPayin() {
+    try {
+      const response = await fetch("/api/payments/feexpay", { cache: "no-store" });
+      const body = await response.json().catch(() => ({}));
+      if (response.ok && body.payin) {
+        setFeexpayPayinId(String(body.payin.payinId ?? ""));
+        setFeexpayReference(String(body.payin.reference ?? ""));
+        setFeexpayStatus(String(body.payin.status ?? "PENDING"));
+      }
+    } catch { /* recovery is optional; the user can still use the payment history */ }
+  }
+  useEffect(() => { void refreshRequests(); void refreshFeexpayPayin(); }, []);
 
   async function copyUssdCode() {
     try {
