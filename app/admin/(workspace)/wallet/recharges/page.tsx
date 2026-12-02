@@ -24,6 +24,7 @@ function money(value: number) {
 const fieldStyle = { width: "100%", boxSizing: "border-box" as const, border: "1px solid #d8e2e5", borderRadius: 8, padding: 10, fontSize: 12 };
 
 type MonnizRow = { id:string; purpose:"wallet_topup"|"invoice"; amount_xof:number; amount_gdj:number; payer_name:string; external_reference:string; status:string; created_at:string; display_name:string|null; wallet_number:string|null; invoice_number:string|null };
+type MonnizHistoryRow = MonnizRow & { review_note:string|null; reviewed_at:string|null; reviewer_name:string|null };
 
 export default async function AdminWalletTopUpsPage({
   searchParams,
@@ -35,19 +36,23 @@ export default async function AdminWalletTopUpsPage({
   const params = await searchParams;
   let rows: TopUpRow[] = [];
   let monnizRows: MonnizRow[] = [];
+  let monnizHistory: MonnizHistoryRow[] = [];
   let loadError = "";
 
   if (!supabase) {
     loadError = "Connexion à Supabase indisponible.";
   } else {
-    const [{ data, error }, monnizResult] = await Promise.all([
+    const [{ data, error }, monnizResult, historyResult] = await Promise.all([
       supabase.rpc("gdj_admin_pending_wallet_topups"),
       supabase.rpc("gdj_admin_pending_monniz_payments"),
+      supabase.rpc("gdj_admin_monniz_payment_history"),
     ]);
     if (error) loadError = error.message;
     else rows = (data ?? []) as TopUpRow[];
     if (monnizResult.error) loadError = loadError || monnizResult.error.message;
     else monnizRows = (monnizResult.data ?? []) as MonnizRow[];
+    if (historyResult.error) loadError = loadError || historyResult.error.message;
+    else monnizHistory = (historyResult.data ?? []) as MonnizHistoryRow[];
   }
 
   const proofUrls = new Map<string, string>();
@@ -94,6 +99,29 @@ export default async function AdminWalletTopUpsPage({
                 <button type="submit" name="decision" value="approve" style={{ border: 0, borderRadius: 8, padding: "10px 15px", color: "#fff", background: "#126bfa", fontWeight: 800, cursor: "pointer" }}>Paiement confirmé — valider</button>
               </div>
             </form>
+          </article>)}
+        </section>
+
+        <section style={{ marginBottom: 24, display: "grid", gap: 12 }}>
+          <header>
+            <h2 style={{ margin: "8px 0", color: "#102f3d", fontSize: 20 }}>Historique des paiements Monniz</h2>
+            <p style={{ margin: 0, color: "#70848b", fontSize: 12 }}>Les 100 dernières déclarations, y compris les paiements validés et refusés. Les opérations déjà traitées ne peuvent pas être approuvées une seconde fois.</p>
+          </header>
+          {monnizHistory.length === 0 && <div style={{ background: "#fff", border: "1px solid #e0e8ea", borderRadius: 14, padding: 16, color: "#70848b", fontSize: 12 }}>Aucun paiement Monniz enregistré pour le moment.</div>}
+          {monnizHistory.map(row => <article key={row.id} style={{ background: "#fff", border: "1px solid #e0e8ea", borderRadius: 12, padding: 15, display: "grid", gap: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <div>
+                <strong style={{ color: "#173b48", fontSize: 13 }}>{row.display_name || "Client"} · {row.purpose === "invoice" ? "Facture " + (row.invoice_number || "—") : "Portefeuille " + (row.wallet_number || "—")}</strong>
+                <div style={{ color: "#70848b", fontSize: 11, marginTop: 4 }}>{new Date(row.created_at).toLocaleString("fr-FR")} · {row.payer_name} · Réf. {row.external_reference}</div>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <strong style={{ display: "block", color: "#173b48" }}>{money(row.amount_xof)} FCFA</strong>
+                <span style={{ color: "#70848b", fontSize: 11 }}>{money(row.amount_gdj)} GDJ</span>
+                <div style={{ marginTop: 4, color: row.status === "approved" ? "#176b58" : row.status === "rejected" ? "#a33a2b" : "#8a6b24", fontSize: 10, fontWeight: 800 }}>{row.status === "approved" ? "VALIDÉ" : row.status === "rejected" ? "REFUSÉ" : "EN ATTENTE"}</div>
+              </div>
+            </div>
+            {row.reviewed_at && <div style={{ color: "#70848b", fontSize: 11 }}>Traité le {new Date(row.reviewed_at).toLocaleString("fr-FR")}{row.reviewer_name ? " par " + row.reviewer_name : ""}</div>}
+            {row.review_note && <div style={{ padding: 9, borderRadius: 8, background: row.status === "rejected" ? "#fff0ed" : "#f5f7f9", color: row.status === "rejected" ? "#a33a2b" : "#526b74", fontSize: 11 }}>Note : {row.review_note}</div>}
           </article>)}
         </section>
 
