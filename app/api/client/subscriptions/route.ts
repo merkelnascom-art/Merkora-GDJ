@@ -38,10 +38,11 @@ export async function GET() {
     : null;
   if (subscriptionRecord) {
     const planId = subscriptionRecord.plan_id as SubscriptionPlanId;
+    const periodStartedAt = subscriptionRecord.period_started_at ?? new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
     const { count, error: usageError } = await supabase.from("client_project_order_entitlements")
       .select("id", { count: "exact", head: true })
       .eq("subscription_id", subscriptionRecord.id)
-      .eq("period_started_at", subscriptionRecord.period_started_at);
+      .eq("period_started_at", periodStartedAt);
     if (usageError) {
       return NextResponse.json({ error: "Impossible de lire les droits de réalisation de cette période." }, { status: 503 });
     }
@@ -61,7 +62,7 @@ export async function GET() {
         limit,
         used,
         remaining: Math.max(0, limit - used),
-        period_started_at: subscriptionRecord.period_started_at,
+        period_started_at: periodStartedAt,
       },
       mockup_quota: {
         limit: mockupLimit,
