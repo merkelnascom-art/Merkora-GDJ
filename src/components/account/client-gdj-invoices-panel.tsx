@@ -105,7 +105,7 @@ export function ClientGdjInvoicesPanel() {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Impossible de préparer le règlement FedaPay.");
-      if (!/^https:\\/\\//i.test(String(body.checkoutUrl ?? ""))) throw new Error("Lien de paiement FedaPay invalide.");
+      if (typeof body.checkoutUrl !== "string" || !body.checkoutUrl.startsWith("https://")) throw new Error("Lien de paiement FedaPay invalide.");
       window.location.assign(body.checkoutUrl);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Le paiement FedaPay est indisponible.");
