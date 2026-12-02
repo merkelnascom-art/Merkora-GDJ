@@ -23,6 +23,7 @@ export async function GET() {
   }
 
   const admin = adminClient();
+  if (!admin) return NextResponse.json({ error: "Le service de suivi des paiements est indisponible." }, { status: 503 });
   const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult, monnizRequestResult, feexpayPayinResult] = await Promise.all([
     supabase.from("client_invoices")
       .select("id,invoice_number,description,currency,total_amount,due_date,created_at,gdj_payment_enabled,payment_status,paid_at")
@@ -52,6 +53,10 @@ export async function GET() {
       .limit(200),
     supabase.from("gdj_monniz_payment_requests")
       .select("id,invoice_id,external_reference,payer_name,status,review_note,amount_xof,created_at")
+      .eq("user_id", user.id).eq("purpose", "invoice")
+      .order("created_at", { ascending: false }).limit(100),
+    admin.from("gdj_feexpay_payins")
+      .select("id,invoice_id,feexpay_reference,amount_xof,provider_status,settlement_status,created_at")
       .eq("user_id", user.id).eq("purpose", "invoice")
       .order("created_at", { ascending: false }).limit(100),
   ]);
