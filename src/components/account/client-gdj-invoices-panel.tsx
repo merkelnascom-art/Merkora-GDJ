@@ -230,8 +230,8 @@ export function ClientGdjInvoicesPanel() {
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, margin: "16px 0", padding: 13, borderRadius: 12, background: "rgba(0,0,0,.16)" }}>
-                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Total facture</div><strong style={{ display: "block", marginTop: 5 }}>{formatGdj(invoice.amountGdj)}</strong></div>
-                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Équivalent FCFA</div><strong style={{ display: "block", marginTop: 5 }}>{formatXof(invoice.amountXof)}</strong></div>
+                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Montant réel de la facture</div><strong style={{ display: "block", marginTop: 5 }}>{formatXof(invoice.amountXof)}</strong></div>
+                <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Débit portefeuille GDJ</div><strong style={{ display: "block", marginTop: 5 }}>{formatGdj(invoice.amountGdj)}</strong></div>
                 <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Solde portefeuille</div><strong style={{ display: "block", marginTop: 5 }}>{formatGdj(data.wallet.availableGdj)}</strong></div>
               </div>
 
