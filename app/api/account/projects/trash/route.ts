@@ -1,0 +1,4 @@
+import {NextResponse} from "next/server";
+import {getSupabaseServerClient} from "@/lib/supabase/server";
+export const dynamic="force-dynamic";
+export async function GET(){const supabase=await getSupabaseServerClient();if(!supabase)return NextResponse.json({error:"Service indisponible."},{status:503});const {data:{user},error:authError}=await supabase.auth.getUser();if(authError||!user)return NextResponse.json({error:"Connecte-toi pour consulter ta corbeille."},{status:401});const now=new Date().toISOString();const {data,error}=await supabase.from("user_project_dossiers").select("id,title,archived_at,purge_after").eq("user_id",user.id).not("archived_at","is",null).gt("purge_after",now).order("archived_at",{ascending:false}).limit(100);if(error)return NextResponse.json({error:"Corbeille indisponible."},{status:502});return NextResponse.json({projects:data??[]},{headers:{"Cache-Control":"no-store"}});}
