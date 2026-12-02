@@ -60,7 +60,8 @@ export async function POST(request: NextRequest) {
   const admin = adminClient();
   const apiKey = process.env.FEEXPAY_API_KEY;
   const shop = process.env.FEEXPAY_SHOP_ID;
-  const apiBase = process.env.FEEXPAY_API_BASE_URL === "https://sandbox-api.feexpay.me" ? "https://sandbox-api.feexpay.me" : "https://api-v2.feexpay.me";
+  const feexpayEnv = process.env.FEEXPAY_ENV === "sandbox" ? "sandbox" : "production";
+  const apiBase = feexpayEnv === "sandbox" ? "https://sandbox-api.feexpay.me" : "https://api-v2.feexpay.me";
 
   if (!session || !admin) return NextResponse.json({ error: "Service de paiement indisponible." }, { status: 503 });
   if (!apiKey || !shop) return NextResponse.json({ error: "FeexPay n'est pas encore configuré côté serveur." }, { status: 503 });
@@ -115,7 +116,7 @@ export async function POST(request: NextRequest) {
     .eq("user_id", user.id).eq("idempotency_key", idempotencyKey).maybeSingle();
   if (existing) {
     if (Number(existing.amount_xof) !== amountXof || existing.purpose !== purpose ||
-        (purpose === "invoice" && existing.invoice_id !== invoiceId)) {
+        (purpose === "invoice" && existing.invoice_id !== invoiceId) || existing.phone_number !== phoneNumber) {
       return NextResponse.json({ error: "Cette clé d'idempotence est déjà utilisée pour une autre opération." }, { status: 409 });
     }
     if (existing.feexpay_reference && ["PENDING", "SUCCESSFUL", "FAILED"].includes(existing.provider_status)) {
@@ -187,7 +188,7 @@ export async function POST(request: NextRequest) {
       provider_message: typeof provider.message === "string" ? provider.message.slice(0, 300) : null,
       provider_response: providerJson,
       updated_at: new Date().toISOString(),
-    }).eq("id", payin.id);
+    }).eq("id", payinId);
     if (updateError) {
       return NextResponse.json({ error: "La demande FeexPay a été acceptée, mais son enregistrement GDJ doit être vérifié par le support." }, { status: 503 });
     }
@@ -202,10 +203,10 @@ export async function POST(request: NextRequest) {
       provider_status: "REQUEST_UNKNOWN",
       provider_message: "Network timeout or invalid provider response; reconcile before retry",
       updated_at: new Date().toISOString(),
-    }).eq("id", payin.id);
+    }).eq("id", payinId);
     return NextResponse.json({
       error: "La réponse FeexPay n'a pas pu être confirmée. Ne relance pas avec une nouvelle clé : la demande doit d'abord être rapprochée.",
-      payinId: payin.id,
+      payinId: payinId,
     }, { status: 504 });
   }
 }
