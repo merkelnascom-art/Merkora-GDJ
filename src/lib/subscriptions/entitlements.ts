@@ -83,8 +83,8 @@ export type MockupAllowanceDecision =
 export const MOCKUP_OVERAGE_PRICE_XOF: Record<SubscriptionPlanId, number> = {
   decouverte: 500,
   essentiel: 500,
-  createur: 1000,
-  organisation: 1500,
+  createur: 500,
+  organisation: 500,
 };
 
 export function evaluateMockupGeneration(input: {
