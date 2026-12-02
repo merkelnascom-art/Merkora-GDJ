@@ -76,6 +76,42 @@ export async function POST(request: NextRequest) {
     }, { status: 200, headers: { "Cache-Control": "no-store" } });
   }
 
+  const headerEvent = optionalText(request.headers.get("x-feexpay-event"), 100)?.toLowerCase() ?? null;
+  const historyEvent = headerEvent === "payment_history" ||
+    String(event.type ?? "").toUpperCase() === "PAYMENT_HISTORY";
+  if (historyEvent) {
+    const requestId = optionalText(event.request_id, 160);
+    const historyStatus = optionalText(event.status, 40)?.toUpperCase();
+    const rowCount = Number(event.row_count ?? 0);
+    const resultUrl = optionalText(event.result_url, 2000);
+    if (!requestId || historyStatus !== "COMPLETED" || !Number.isSafeInteger(rowCount) || rowCount < 0 ||
+        !resultUrl || !resultUrl.startsWith("https://storage.feexpay.me/")) {
+      return NextResponse.json({ error: "Résultat d'historique FeexPay invalide." }, { status: 400 });
+    }
+    const deliveryId = optionalText(request.headers.get("x-feexpay-delivery-id"), 160) ?? "payment_history:" + requestId;
+    const { error: historyError } = await admin.from("gdj_feexpay_webhook_events").insert({
+      delivery_id: deliveryId,
+      reference: "history:" + requestId,
+      order_id: requestId,
+      event_type: "payment_history",
+      status: "COMPLETED",
+      amount_xof: 1,
+      callback_info: { request_id: requestId, row_count: rowCount, expires_at: event.expires_at ?? null },
+      network: "HISTORY",
+      provider_date: typeof event.date === "string" && Number.isFinite(Date.parse(event.date))
+        ? new Date(event.date).toISOString() : null,
+      raw_payload: event,
+    });
+    const duplicateHistory = historyError?.code === "23505";
+    if (historyError && !duplicateHistory) {
+      return NextResponse.json({ error: "Résultat d'historique reçu mais impossible à enregistrer." }, { status: 503 });
+    }
+    return NextResponse.json({
+      received: true, recorded: true, duplicate: duplicateHistory,
+      requestId, rowCount, event: "payment_history",
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+
   const reference = optionalText(event.reference, 160);
   const status = optionalText(event.status, 40)?.toUpperCase();
   const eventType = optionalText(request.headers.get("x-feexpay-event"), 100) ??
