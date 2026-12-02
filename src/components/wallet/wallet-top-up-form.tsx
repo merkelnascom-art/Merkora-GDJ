@@ -79,8 +79,8 @@ export function WalletTopUpForm() {
   async function startFeexpayTopup() {
     setError(""); setNotice("");
     if (!validAmount) { setError("Le montant minimum est de 250 FCFA."); return; }
-    if (!/^((01\\d{8})|(22901\\d{8}))$/.test(feexpayPhone.replace(/[\\s().+-]/g, ""))) {
-      setError("Saisis un numéro MTN Bénin au format 01XXXXXXXX ou 22901XXXXXXXX.");
+    if (!/^((01\\d{8})|(22901\\d{8})|(229\\d{8}))$/.test(feexpayPhone.replace(/[\\s().+-]/g, ""))) {
+      setError("Saisis un numéro MTN Bénin valide. En sandbox, utilise un numéro de test se terminant par 00 à 06.");
       return;
     }
     setDirectBusy(true);
