@@ -134,7 +134,13 @@ export async function GET() {
     }
   }
 
-  const latestFeexpayPayinByInvoice = new Map<string, { id:string; reference:string|null; amount_xof:number; provider_status:string; settlement_status:string; created_at:string }>();\n  for (const payin of feexpayPayinResult.data ?? []) {\n    const key = String(payin.invoice_id);\n    if (!latestFeexpayPayinByInvoice.has(key)) latestFeexpayPayinByInvoice.set(key, { id:String(payin.id), reference:payin.feexpay_reference ? String(payin.feexpay_reference) : null, amount_xof:Number(payin.amount_xof), provider_status:String(payin.provider_status), settlement_status:String(payin.settlement_status), created_at:String(payin.created_at) });\n  }\n\n  const latestMonnizRequestByInvoice = new Map<string, (typeof monnizRequestResult.data)[number]>();
+  const latestFeexpayPayinByInvoice = new Map<string, { id:string; reference:string|null; amount_xof:number; provider_status:string; settlement_status:string; created_at:string }>();
+  for (const payin of feexpayPayinResult.data ?? []) {
+    const key = String(payin.invoice_id);
+    if (!latestFeexpayPayinByInvoice.has(key)) latestFeexpayPayinByInvoice.set(key, { id:String(payin.id), reference:payin.feexpay_reference ? String(payin.feexpay_reference) : null, amount_xof:Number(payin.amount_xof), provider_status:String(payin.provider_status), settlement_status:String(payin.settlement_status), created_at:String(payin.created_at) });
+  }
+
+  const latestMonnizRequestByInvoice = new Map<string, (typeof monnizRequestResult.data)[number]>();
   for (const request of monnizRequestResult.data ?? []) {
     const key = String(request.invoice_id);
     if (!latestMonnizRequestByInvoice.has(key)) latestMonnizRequestByInvoice.set(key, request);
@@ -157,7 +163,8 @@ export async function GET() {
       availableGdj,
       paymentEvaluation: evaluation,
       payment: paymentByInvoice.get(String(invoice.id)) ?? null,
-      monnizPaymentRequest: latestMonnizRequestByInvoice.get(String(invoice.id)) ?? null,\n      feexpayPayin: latestFeexpayPayinByInvoice.get(String(invoice.id)) ?? null,
+      monnizPaymentRequest: latestMonnizRequestByInvoice.get(String(invoice.id)) ?? null,
+      feexpayPayin: latestFeexpayPayinByInvoice.get(String(invoice.id)) ?? null,
     };
   });
 
