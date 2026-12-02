@@ -116,6 +116,13 @@ export interface AutomaticQuote {
   createdAt: string;
   expiresAt: string;
   validityDays: 15;
+  subscriptionCoverage?: {
+    planId: string;
+    projectOrderLimit: number;
+    projectOrdersUsed: number;
+    projectCreationCreditXof: number;
+    coveredLineCount: number;
+  };
 }
 
 function review(
