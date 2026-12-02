@@ -15,7 +15,7 @@ export async function GET() {
     return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
   }
 
-  const [invoiceResult, walletResult, paymentResult, handoffResult] = await Promise.all([
+  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult] = await Promise.all([
     supabase.from("client_invoices")
       .select("id,invoice_number,description,currency,total_amount,due_date,created_at,gdj_payment_enabled,payment_status,paid_at")
       .eq("client_user_id", user.id)
@@ -32,9 +32,14 @@ export async function GET() {
       .eq("client_user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(200),
+    supabase.from("gdj_fedapay_invoice_payments")
+      .select("id,invoice_id,fedapay_transaction_id,amount_gdj,amount_xof,status,created_at")
+      .eq("client_user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(200),
   ]);
 
-  if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error) {
+  if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error || fedapayPaymentResult.error) {
     return NextResponse.json({
       error: "La facturation GDJ n'est pas encore activée sur cette base. Les migrations de facturation doivent d'abord être validées et appliquées.",
     }, { status: 503 });
@@ -67,15 +72,35 @@ export async function GET() {
   }
   const handoffByPayment = new Map<string, (typeof handoffs)[number]>();
   for (const handoff of handoffs) handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
-  const paymentByInvoice = new Map<string, (typeof payments)[number] & { factory_handoff_status: string | null; factory_job_id: string | null; lines: typeof paymentLines }>();
+  type InvoicePaymentView = {
+    id: string; invoice_id: string; payment_reference: string;
+    amount_gdj: number; amount_xof: number; status: string; created_at: string;
+    factory_handoff_status: string | null; factory_job_id: string | null;
+    lines: typeof paymentLines;
+  };
+  const paymentByInvoice = new Map<string, InvoicePaymentView>();
   for (const payment of payments) {
     if (!paymentByInvoice.has(String(payment.invoice_id))) {
       const handoff = handoffByPayment.get(String(payment.id));
       paymentByInvoice.set(String(payment.invoice_id), {
-        ...payment,
+        id: String(payment.id), invoice_id: String(payment.invoice_id),
+        payment_reference: String(payment.payment_reference),
+        amount_gdj: Number(payment.amount_gdj), amount_xof: Number(payment.amount_xof),
+        status: String(payment.status), created_at: String(payment.created_at),
         factory_handoff_status: handoff ? String(handoff.status) : null,
         factory_job_id: handoff && typeof handoff.factory_job_id === "string" ? handoff.factory_job_id : null,
         lines: linesByPayment.get(String(payment.id)) ?? [],
+      });
+    }
+  }
+  for (const payment of fedapayPaymentResult.data ?? []) {
+    if (!paymentByInvoice.has(String(payment.invoice_id))) {
+      paymentByInvoice.set(String(payment.invoice_id), {
+        id: String(payment.id), invoice_id: String(payment.invoice_id),
+        payment_reference: String(payment.fedapay_transaction_id),
+        amount_gdj: Number(payment.amount_gdj), amount_xof: Number(payment.amount_xof),
+        status: String(payment.status), created_at: String(payment.created_at),
+        factory_handoff_status: null, factory_job_id: null, lines: [],
       });
     }
   }
