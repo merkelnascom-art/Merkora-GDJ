@@ -129,6 +129,15 @@ export default async function AccountSettingsPage() {
           <div className="mk-account-setting-heading"><h2>Confidentialité et données personnelles</h2><p>Consulte tes informations, exporte tes données ou demande la fermeture encadrée du compte.</p></div>
           <PrivacyControls />
         </section>
+        <section className="mk-account-setting-card" style={{ marginTop: 18 }}>
+          <div className="mk-account-setting-heading"><h2>Documentation et assistance</h2><p>Comprends chaque espace de MerKora ou écris directement à notre équipe.</p></div>
+          <div className="mk-account-setting-list" style={{ padding: 16, display: "flex", flexWrap: "wrap", gap: 12 }}>
+            <Link className="mk-account-setting-action" href="/docs">Consulter la documentation →</Link>
+            <Link className="mk-account-setting-action" href="/account/support">Demander de l'aide →</Link>
+            <Link className="mk-account-setting-action" href="/legal/terms">Conditions d'utilisation →</Link>
+            <Link className="mk-account-setting-action" href="/legal/privacy">Politique de confidentialité →</Link>
+          </div>
+        </section>
         <section className="mk-account-settings-help">
           <div><strong>Besoin d'un réglage particulier ?</strong><p>Tu peux demander de l'aide à l'équipe MerKora pour les options qui nécessitent une vérification ou une intervention.</p></div>
           <Link href="/idp">Contacter l'équipe MerKora <span aria-hidden="true">→</span></Link>
