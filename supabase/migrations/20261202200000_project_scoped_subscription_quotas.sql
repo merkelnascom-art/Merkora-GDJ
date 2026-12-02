@@ -16,7 +16,7 @@ create table if not exists public.pctd_subscription_plan_rules (
 insert into public.pctd_subscription_plan_rules
   (plan_id, project_order_quota, mockups_per_project, modifications_per_project, is_active)
 values
-  ('decouverte', 0, 1, 0, true),
+  ('decouverte', 0, 0, 0, true),
   ('essentiel', 2, 2, 0, true),
   ('createur', 3, 3, 1, true),
   ('organisation', 5, 4, 3, true)
