@@ -156,14 +156,14 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
     external_costs: "external_cost",
   };
   const allowedRolesByMode: Record<QuoteCommercialMode, readonly QuoteCommercialRole[]> = {
-    packaged_product: ["package", "module", "stage", "external_cost"],
-    custom_modular: ["module", "stage", "external_cost"],
+    packaged_product: ["package", "module", "stage", "external_cost", "standalone_service"],
+    custom_modular: ["module", "stage", "external_cost", "standalone_service"],
     standalone_service: ["standalone_service", "external_cost"],
     external_costs: ["external_cost"],
   };
   const billableRolesByMode: Record<QuoteCommercialMode, readonly QuoteCommercialRole[]> = {
-    packaged_product: ["package", "external_cost"],
-    custom_modular: ["module", "external_cost"],
+    packaged_product: ["package", "external_cost", "standalone_service"],
+    custom_modular: ["module", "external_cost", "standalone_service"],
     standalone_service: ["standalone_service", "external_cost"],
     external_costs: ["external_cost"],
   };
