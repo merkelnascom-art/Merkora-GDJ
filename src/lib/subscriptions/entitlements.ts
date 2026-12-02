@@ -39,7 +39,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlan> = 
     id: "decouverte", label: "Découverte", priceXof: { monthly: 0, yearly: 0 },
     gdjEquivalentMonthly: 0, initialBonusGdj: 0, renewalBaseGdj: 0, renewalLoyaltyGdj: 0,
     activeProjects: 1, projectOrdersPerPeriod: 0, mockupTier: "simple", simpleMockupsPerPeriod: 0, mockupsPerProject: 0, mockupsPerPeriod: 0, includedModificationsPerProject: 0, maxProjectComplexity: "simple",
-    users: 1, prototypesPerProject: 1, workspaces: 1, invitedClients: 0,
+    users: 1, prototypesPerProject: 0, workspaces: 1, invitedClients: 0,
     organizationGraceDays: 0, graceDays: 0, autoRenewDefault: false,
   },
   essentiel: {
@@ -53,14 +53,14 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlan> = 
     id: "createur", label: "Créateur", priceXof: { monthly: 7500, yearly: 75000 },
     gdjEquivalentMonthly: 30000, initialBonusGdj: 15000, renewalBaseGdj: 15000, renewalLoyaltyGdj: 7500,
     activeProjects: 6, projectOrdersPerPeriod: 3, mockupTier: "creator", simpleMockupsPerPeriod: 0, mockupsPerProject: 3, mockupsPerPeriod: 3, includedModificationsPerProject: 1, maxProjectComplexity: "complex",
-    users: 4, prototypesPerProject: 5, workspaces: 3, invitedClients: 5,
+    users: 4, prototypesPerProject: 3, workspaces: 3, invitedClients: 5,
     organizationGraceDays: 0, graceDays: 15, autoRenewDefault: false,
   },
   organisation: {
     id: "organisation", label: "Organisation", priceXof: { monthly: 20000, yearly: 200000 },
     gdjEquivalentMonthly: 80000, initialBonusGdj: 40000, renewalBaseGdj: 40000, renewalLoyaltyGdj: 20000,
     activeProjects: 10, projectOrdersPerPeriod: 5, mockupTier: "organization", simpleMockupsPerPeriod: 0, mockupsPerProject: 4, mockupsPerPeriod: 4, includedModificationsPerProject: 3, maxProjectComplexity: "very_complex",
-    users: null, prototypesPerProject: 5, workspaces: null, invitedClients: null,
+    users: null, prototypesPerProject: 4, workspaces: null, invitedClients: null,
     organizationGraceDays: 20, graceDays: 20, autoRenewDefault: false,
   },
 };
