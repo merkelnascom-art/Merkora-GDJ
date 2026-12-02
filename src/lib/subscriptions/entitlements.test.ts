@@ -43,7 +43,7 @@ describe("MerKora subscription entitlements", () => {
 
 
   it("sets explicit mockup quotas and progressively higher project complexity by plan", () => {
-    expect(SUBSCRIPTION_PLANS.decouverte.mockupsPerPeriod).toBe(1);
+    expect(SUBSCRIPTION_PLANS.decouverte.mockupsPerProject).toBe(0);
     expect(SUBSCRIPTION_PLANS.essentiel.mockupsPerProject).toBe(2);
     expect(SUBSCRIPTION_PLANS.createur.mockupsPerProject).toBe(3);
     expect(SUBSCRIPTION_PLANS.organisation.mockupsPerProject).toBe(4);
