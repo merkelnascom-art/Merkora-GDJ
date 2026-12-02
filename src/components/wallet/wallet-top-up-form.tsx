@@ -10,7 +10,7 @@ const QR_PAYMENT_URL = "https://pos.fedapay.com/pay/51251";
 function money(value: number) { return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value); }
 
 export function WalletTopUpForm() {
-  const [method, setMethod] = useState<"fedapay" | "qr" | "ussd">("fedapay");
+  const [method, setMethod] = useState<"fedapay" | "qr" | "ussd" | "monniz">("fedapay");
   const [amount, setAmount] = useState("250");
   const [reference, setReference] = useState("");
   const [payerName, setPayerName] = useState("");
@@ -78,11 +78,29 @@ export function WalletTopUpForm() {
     finally { setBusy(false); }
   }
 
+  async function submitMonnizPayment(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError(""); setNotice("");
+    if (!validAmount) { setError("Le montant minimum est de 250 FCFA."); return; }
+    if (reference.trim().length < 3 || payerName.trim().length < 2) { setError("La référence Monniz et le nom du payeur sont obligatoires."); return; }
+    setBusy(true);
+    try {
+      const response = await fetch("/api/payments/monniz", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purpose: "wallet_topup", amountXof, payerName: payerName.trim(), reference: reference.trim(), idempotencyKey: crypto.randomUUID() }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "La demande Monniz n'a pas pu être envoyée.");
+      setNotice("Demande envoyée. Ton paiement Monniz est en attente de vérification manuelle par MerKora. Tu seras crédité après validation de la référence, du nom et du montant.");
+      setReference(""); setPayerName(""); void refreshRequests();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Envoi de la demande impossible."); }
+    finally { setBusy(false); }
+  }
+
   return (
     <section style={{ maxWidth: 980, margin: "0 auto 2rem", padding: "clamp(18px,3vw,26px)", borderRadius: 18, border: "1px solid #dce6ec", background: "#fff", color: "#173b4b" }}>
       <div style={{ color: "#b28c4e", fontSize: 10, fontWeight: 800, letterSpacing: 1.5 }}>PORTEFEUILLE · RECHARGEMENT SÉCURISÉ</div>
       <h2 style={{ margin: "7px 0", fontSize: 22 }}>Acheter des GDJ</h2>
-      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.65 }}>Choisis ton moyen de paiement. Pour QR et USSD, après paiement, indique la référence reçue et le nom exact du payeur. MerKora vérifie directement la transaction auprès de FedaPay avant tout crédit.</p>
+      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.65 }}>Choisis FedaPay ou Monniz. FedaPay confirme automatiquement les transactions prises en charge. Monniz demande la référence et le nom du payeur ; un administrateur vérifie le paiement avant tout crédit.</p>
 
       <label style={labelStyle}>Montant à recharger (FCFA)
         <input required type="number" min="250" max="1000000000" step="1" value={amount} onChange={e => setAmount(e.target.value)} style={inputStyle}/>
@@ -98,6 +116,7 @@ export function WalletTopUpForm() {
           ["fedapay","FedaPay direct","MTN · Moov · Celtiis · cartes selon disponibilité"],
           ["qr","QR marchand","Scanner le QR FedaPay marchand"],
           ["ussd","Code USSD","Paiement depuis le téléphone"],
+          ["monniz","Monniz sécurisé","QR marchand · validation manuelle"],
         ] as const).map(([key,title,description]) => (
           <button key={key} type="button" onClick={() => {setMethod(key);setError("");setNotice("");}} aria-pressed={method===key} style={{ textAlign:"left", border:method===key?"2px solid #176b58":"1px solid #d8e2e5", borderRadius:12, padding:13, background:method===key?"#f1f8f5":"#fff", color:"#173b4b", cursor:"pointer" }}>
             <strong style={{display:"block",fontSize:14}}>{title}</strong><span style={{display:"block",marginTop:5,fontSize:11,color:"#70848b"}}>{description}</span>
@@ -144,6 +163,22 @@ export function WalletTopUpForm() {
         <button type="submit" disabled={busy||!validAmount} style={{border:0,borderRadius:9,padding:13,background:"#176b58",color:"#fff",fontWeight:800,cursor:"pointer"}}>{busy?"Vérification FedaPay…":"Vérifier et créditer mon portefeuille"}</button>
       </form>}
 
+      {method === "monniz" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9",textAlign:"center"}}>
+        <strong>Paiement sécurisé Monniz · MerKora GDJ</strong>
+        <p style={{fontSize:12,color:"#687f8d",lineHeight:1.6}}>Scanne le QR Monniz ou ouvre ton lien de paiement. Règle exactement {validAmount?money(amountXof):"—"} FCFA.</p>
+        <img src="/images/monniz-merchant-qr.png" alt="QR code officiel du lien de paiement sécurisé Monniz MerKora GDJ" width="280" height="280" style={{display:"block",width:"min(100%,280px)",height:"auto",margin:"12px auto",borderRadius:12,background:"#fff",padding:8}}/>
+        <a href="https://monniz.com/p/paiement-securise-via-merkora-gdj-37f24k" target="_blank" rel="noreferrer" style={{display:"inline-block",padding:"12px 18px",borderRadius:9,background:"#126bfa",color:"#fff",fontWeight:800,fontSize:12,textDecoration:"none"}}>Ouvrir mon paiement sécurisé Monniz ↗</a>
+        <div style={{marginTop:12,padding:12,borderRadius:10,background:"#fff",textAlign:"left",fontSize:12,color:"#526b74",lineHeight:1.65}}>Après le paiement, saisis ci-dessous le nom du payeur et la référence reçue. <strong>Le crédit n'est pas instantané :</strong> un administrateur MerKora vérifiera le montant, le nom et la référence. Après validation, ton portefeuille sera crédité. En cas de refus, le motif sera affiché dans le suivi de ta demande.</div>
+      </div>}
+      {method === "monniz" && <form onSubmit={submitMonnizPayment} style={{display:"grid",gap:12,marginTop:16}}>
+        <label style={labelStyle}>Référence exacte de paiement Monniz
+          <input required value={reference} onChange={e=>setReference(e.target.value)} maxLength={200} placeholder="Référence affichée après paiement" style={inputStyle}/>
+        </label>
+        <label style={labelStyle}>Nom du payeur
+          <input required value={payerName} onChange={e=>setPayerName(e.target.value)} maxLength={160} placeholder="Nom et prénom utilisés pour payer" style={inputStyle}/>
+        </label>
+        <button type="submit" disabled={busy||!validAmount} style={{border:0,borderRadius:9,padding:13,background:"#126bfa",color:"#fff",fontWeight:800,cursor:"pointer"}}>{busy?"Envoi de la demande…":"Envoyer pour vérification manuelle"}</button>
+      </form>}
       {error && <p role="alert" style={{margin:"12px 0 0",padding:12,borderRadius:9,background:"#fff0ee",color:"#a33a2b",fontSize:12}}>{error}</p>}
       {notice && <p role="status" style={{margin:"12px 0 0",padding:12,borderRadius:9,background:"#eaf6ef",color:"#176b58",fontSize:12}}>{notice}</p>}
 
@@ -151,7 +186,7 @@ export function WalletTopUpForm() {
         <strong style={{fontSize:13}}>Historique de mes demandes</strong>
         {requests.length===0 ? <p style={{fontSize:11,color:"#71848b"}}>Aucune demande récente.</p> : <div style={{display:"grid",gap:8,marginTop:10}}>
           {requests.map(item=><div key={item.id} style={{display:"flex",justifyContent:"space-between",gap:10,padding:10,borderRadius:9,background:"#f5f7f9",fontSize:11}}>
-            <span>{new Date(item.created_at).toLocaleString("fr-FR")} · {money(item.amount_xof)} FCFA</span><strong>{item.status}</strong>
+            <span>{new Date(item.created_at).toLocaleString("fr-FR")} · {money(item.amount_xof)} FCFA</span><strong>{item.status==="pending_review"?"En vérification":item.status==="approved"?"Validée":item.status==="rejected"?"Refusée":item.status}</strong>
           </div>)}
         </div>}
       </div>
