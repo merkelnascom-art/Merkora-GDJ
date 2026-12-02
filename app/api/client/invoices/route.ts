@@ -15,7 +15,7 @@ export async function GET() {
     return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
   }
 
-  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult] = await Promise.all([
+  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult] = await Promise.all([
     supabase.from("client_invoices")
       .select("id,invoice_number,description,currency,total_amount,due_date,created_at,gdj_payment_enabled,payment_status,paid_at")
       .eq("client_user_id", user.id)
@@ -37,9 +37,14 @@ export async function GET() {
       .eq("client_user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(200),
+    supabase.from("gdj_monniz_invoice_payments")
+      .select("id,invoice_id,external_reference,amount_gdj,amount_xof,created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(200),
   ]);
 
-  if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error || fedapayPaymentResult.error) {
+  if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error || fedapayPaymentResult.error || monnizPaymentResult.error) {
     return NextResponse.json({
       error: "La facturation GDJ n'est pas encore activée sur cette base. Les migrations de facturation doivent d'abord être validées et appliquées.",
     }, { status: 503 });
@@ -100,6 +105,18 @@ export async function GET() {
         payment_reference: String(payment.fedapay_transaction_id),
         amount_gdj: Number(payment.amount_gdj), amount_xof: Number(payment.amount_xof),
         status: String(payment.status), created_at: String(payment.created_at),
+        factory_handoff_status: null, factory_job_id: null, lines: [],
+      });
+    }
+  }
+
+  for (const payment of monnizPaymentResult.data ?? []) {
+    if (!paymentByInvoice.has(String(payment.invoice_id))) {
+      paymentByInvoice.set(String(payment.invoice_id), {
+        id: String(payment.id), invoice_id: String(payment.invoice_id),
+        payment_reference: "MONNIZ:" + String(payment.external_reference),
+        amount_gdj: Number(payment.amount_gdj), amount_xof: Number(payment.amount_xof),
+        status: "paid", created_at: String(payment.created_at),
         factory_handoff_status: null, factory_job_id: null, lines: [],
       });
     }
