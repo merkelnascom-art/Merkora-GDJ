@@ -52,6 +52,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Événement JSON invalide." }, { status: 400 });
   }
 
+  const configuredEnv = process.env.FEEXPAY_ENV === "sandbox" ? "sandbox" : "production";
+  const eventEnv = optionalText(event.env, 30)?.toLowerCase() ?? null;
+  // Sandbox events are never accepted by a production-configured deployment.
+  // When testing against the isolated sandbox, require the explicit env marker.
+  if ((configuredEnv === "production" && eventEnv === "sandbox") ||
+      (configuredEnv === "sandbox" && eventEnv !== "sandbox") ||
+      (eventEnv && eventEnv !== configuredEnv)) {
+    return NextResponse.json({
+      received: true,
+      ignored: true,
+      reason: "feexpay_environment_mismatch",
+    }, { status: 200, headers: { "Cache-Control": "no-store" } });
+  }
+
   const reference = optionalText(event.reference, 160);
   const status = optionalText(event.status, 40)?.toUpperCase();
   const eventType = optionalText(request.headers.get("x-feexpay-event"), 100);
