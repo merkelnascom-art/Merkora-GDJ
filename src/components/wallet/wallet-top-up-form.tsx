@@ -186,7 +186,7 @@ export function WalletTopUpForm() {
         <strong style={{fontSize:13}}>Historique de mes demandes</strong>
         {requests.length===0 ? <p style={{fontSize:11,color:"#71848b"}}>Aucune demande récente.</p> : <div style={{display:"grid",gap:8,marginTop:10}}>
           {requests.map(item=><div key={item.id} style={{display:"flex",justifyContent:"space-between",gap:10,padding:10,borderRadius:9,background:"#f5f7f9",fontSize:11}}>
-            <span>{new Date(item.created_at).toLocaleString("fr-FR")} · {money(item.amount_xof)} FCFA</span><strong>{item.status==="pending_review"?"En vérification":item.status==="approved"?"Validée":item.status==="rejected"?"Refusée":item.status}</strong>
+            <span style={{display:"grid",gap:4}}><span>{new Date(item.created_at).toLocaleString("fr-FR")} · {money(item.amount_xof)} FCFA</span>{item.payment_method==="monniz" && item.external_reference && <span style={{color:"#71848b"}}>Réf. {item.external_reference}</span>}{item.status==="rejected" && item.review_note && <span style={{color:"#a33a2b"}}>Motif : {item.review_note}</span>}</span><strong>{item.status==="pending_review"?"En vérification":item.status==="approved"?"Validée":item.status==="rejected"?"Refusée":item.status}</strong>
           </div>)}
         </div>}
       </div>
