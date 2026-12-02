@@ -185,7 +185,14 @@ export function ClientSubscriptionCheckout() {
             ["Renouvellement automatique", subscription.auto_renew_enabled ? "Activé" : "Désactivé"],
           ].map(([label, value]) => <div key={label} style={{ padding: 9, borderRadius: 8, background: "#fff" }}><small style={{ display: "block", color: "#8394a4", fontSize: 9 }}>{label}</small><strong style={{ display: "block", marginTop: 4, fontSize: 11 }}>{value}</strong></div>)}
         </div>
-        {subscription.status === "grace_period" && <p style={{ color: "#97601a", fontSize: 11 }}>Ton compte est dans sa période de grâce. Renouvelle pour rétablir le statut actif.</p>}
+        {subscription.mockup_quota?.projects?.length ? <div style={{ marginTop: 10, padding: 10, borderRadius: 9, background: "#fff" }}>
+          <strong style={{ fontSize: 10, color: "#526a80" }}>Consommation des maquettes par projet</strong>
+          {subscription.mockup_quota.projects.map(project => <div key={project.project_id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderBottom: "1px solid #edf1f4", fontSize: 10 }}>
+            <span style={{ color: "#526a80" }}>{project.project_id}</span>
+            <strong>{project.used}/{project.limit} · {project.remaining} restante(s)</strong>
+          </div>)}
+        </div> : null}
+                {subscription.status === "grace_period" && <p style={{ color: "#97601a", fontSize: 11 }}>Ton compte est dans sa période de grâce. Renouvelle pour rétablir le statut actif.</p>}
         {subscription.status === "pending_admin_review" && <p style={{ color: "#97601a", fontSize: 11 }}>La période de grâce est terminée. Une décision administrative est requise avant toute suspension ; tes données ne sont pas supprimées automatiquement.</p>}
         {canRenew && <>
           <label style={{ display: "flex", alignItems: "start", gap: 8, marginTop: 12, color: "#526a80", fontSize: 11, lineHeight: 1.5 }}>
