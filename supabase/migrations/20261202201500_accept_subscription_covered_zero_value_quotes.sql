@@ -5,6 +5,26 @@
 alter table public.gdj_factory_handoff_outbox
   alter column invoice_payment_id drop not null;
 
+alter table public.client_invoices
+  drop constraint if exists client_invoices_total_amount_check;
+alter table public.client_invoices
+  add constraint client_invoices_total_amount_check check (total_amount >= 0);
+
+alter table public.client_project_launches
+  drop constraint if exists client_project_launches_required_amount_check;
+alter table public.client_project_launches
+  add constraint client_project_launches_required_amount_check check (required_amount >= 0);
+
+alter table public.client_project_launches
+  drop constraint if exists client_project_launches_invoice_total_at_launch_check;
+alter table public.client_project_launches
+  add constraint client_project_launches_invoice_total_at_launch_check check (invoice_total_at_launch >= 0);
+
+alter table public.client_project_launches
+  drop constraint if exists client_project_launches_confirmed_amount_at_launch_check;
+alter table public.client_project_launches
+  add constraint client_project_launches_confirmed_amount_at_launch_check check (confirmed_amount_at_launch >= 0);
+
 create or replace function public.pctd_accept_quote_and_create_invoice(
   p_quote_version_id uuid,
   p_message text default ''
