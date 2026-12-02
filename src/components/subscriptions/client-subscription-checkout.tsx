@@ -19,6 +19,12 @@ type SubscriptionRow = {
   auto_renew_enabled: boolean;
   expires_at: string | null;
   grace_until: string | null;
+  project_order_quota?: {
+    limit: number;
+    used: number;
+    remaining: number;
+    period_started_at: string;
+  };
 };
 
 const money = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
@@ -155,6 +161,11 @@ export function ClientSubscriptionCheckout() {
             ["Équivalent", money(Number(subscription.price_gdj)) + " GDJ"],
             ["Expiration", expiry ? expiry.toLocaleDateString("fr-FR") : "Sans échéance"],
             ["Délai de grâce", subscription.grace_days + " jours"],
+            ["Commandes de réalisation", subscription.project_order_quota
+              ? subscription.project_order_quota.limit === 0
+                ? "Aucun droit inclus"
+                : `${subscription.project_order_quota.used}/${subscription.project_order_quota.limit} utilisées · ${subscription.project_order_quota.remaining} restante(s)`
+              : "Indisponible"],
             ["Renouvellement automatique", subscription.auto_renew_enabled ? "Activé" : "Désactivé"],
           ].map(([label, value]) => <div key={label} style={{ padding: 9, borderRadius: 8, background: "#fff" }}><small style={{ display: "block", color: "#8394a4", fontSize: 9 }}>{label}</small><strong style={{ display: "block", marginTop: 4, fontSize: 11 }}>{value}</strong></div>)}
         </div>
