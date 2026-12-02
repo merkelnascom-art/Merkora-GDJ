@@ -18,7 +18,7 @@ export function WalletTopUpForm() {
   const [directBusy, setDirectBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [requests, setRequests] = useState<Array<{id:string; payment_method:string; amount_xof:number; amount_gdj:number; status:string; review_note:string|null; created_at:string}>>([]);
+  const [requests, setRequests] = useState<Array<{id:string; payment_method:string; amount_xof:number; amount_gdj:number; status:string; review_note:string|null; external_reference?:string; created_at:string}>>([]);
   const amountXof = Number(amount);
   const validAmount = Number.isSafeInteger(amountXof) && amountXof >= 250 && amountXof <= 1000000000;
   const amountGdj = validAmount ? amountXof * 4 : 0;
