@@ -26,3 +26,32 @@ export async function updateSubscriptionStatus(formData: FormData) {
   if (error) redirect("/admin/subscriptions?error=update");
   redirect("/admin/subscriptions?updated=1");
 }
+
+export async function updateSubscriptionPlanRules(formData: FormData) {
+  const admin = await requireMerkoraAdmin();
+  const planId = String(formData.get("planId") ?? "");
+  const projectOrders = Number(formData.get("projectOrders"));
+  const mockupsPerProject = Number(formData.get("mockupsPerProject"));
+  const modificationsPerProject = Number(formData.get("modificationsPerProject"));
+  const isActive = formData.get("isActive") === "on";
+  if (!["decouverte", "essentiel", "createur", "organisation"].includes(planId) ||
+      !Number.isSafeInteger(projectOrders) || projectOrders < 0 || projectOrders > 100 ||
+      !Number.isSafeInteger(mockupsPerProject) || mockupsPerProject < 0 || mockupsPerProject > 100 ||
+      !Number.isSafeInteger(modificationsPerProject) || modificationsPerProject < 0 || modificationsPerProject > 100) {
+    redirect("/admin/subscriptions?error=rules");
+  }
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) redirect("/admin/subscriptions?error=unavailable");
+  const { error } = await supabase.from("pctd_subscription_plan_rules").update({
+    project_order_quota: projectOrders,
+    mockups_per_project: mockupsPerProject,
+    modifications_per_project: modificationsPerProject,
+    is_active: isActive,
+    updated_by: admin.id,
+    updated_at: new Date().toISOString(),
+  }).eq("plan_id", planId);
+  if (error) redirect("/admin/subscriptions?error=rules");
+  revalidatePath("/admin/subscriptions");
+  revalidatePath("/subscriptions");
+  redirect("/admin/subscriptions?rulesUpdated=1");
+}
