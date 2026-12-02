@@ -22,6 +22,7 @@ export async function POST(request: NextRequest) {
   const session = await getSupabaseServerClient();
   const admin = adminClient();
   const apiKey = process.env.FEEXPAY_API_KEY;
+  const apiBase = process.env.FEEXPAY_API_BASE_URL === "https://sandbox-api.feexpay.me" ? "https://sandbox-api.feexpay.me" : "https://api-v2.feexpay.me";
   if (!session || !admin || !apiKey) {
     return NextResponse.json({ error: "Service de vérification FeexPay indisponible." }, { status: 503 });
   }
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
   let providerResponse: Response;
   try {
     providerResponse = await fetch(
-      "https://api-v2.feexpay.me/api/transactions/public/single/status/" + encodeURIComponent(payin.feexpay_reference),
+      apiBase + "/api/transactions/public/single/status/" + encodeURIComponent(payin.feexpay_reference),
       {
         method: "GET",
         headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
