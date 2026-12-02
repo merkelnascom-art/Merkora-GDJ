@@ -78,6 +78,9 @@ export function ClientGdjInvoicesPanel() {
   const [walletPin, setWalletPin] = useState("");
   const [monnizOpen, setMonnizOpen] = useState<Record<string, boolean>>({});
   const [monnizDetails, setMonnizDetails] = useState<Record<string, { payerName: string; reference: string }>>({});
+  const [feexpayPhones, setFeexpayPhones] = useState<Record<string, string>>({});
+  const [feexpayPayins, setFeexpayPayins] = useState<Record<string, { payinId: string; reference: string; status: string }>>({});
+  const [feexpayBusy, setFeexpayBusy] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -114,6 +117,62 @@ export function ClientGdjInvoicesPanel() {
       setError(cause instanceof Error ? cause.message : "Le paiement FedaPay est indisponible.");
       setBusy("");
     }
+  }
+
+  async function startFeexpayInvoice(invoice: Invoice) {
+    const phoneNumber = feexpayPhones[invoice.id] ?? "";
+    if (!/^((01\\d{8})|(22901\\d{8}))$/.test(phoneNumber.replace(/[\\s().+-]/g, ""))) {
+      setError("Saisis un numéro MTN Bénin au format 01XXXXXXXX ou 22901XXXXXXXX.");
+      return;
+    }
+    setFeexpayBusy("start:" + invoice.id); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/payments/feexpay", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purpose: "invoice", invoiceId: invoice.id, amountXof: invoice.amountXof,
+          phoneNumber, idempotencyKey: crypto.randomUUID(),
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Impossible de démarrer le paiement MTN.");
+      setFeexpayPayins(current => ({
+        ...current,
+        [invoice.id]: { payinId: String(body.payinId ?? ""), reference: String(body.reference ?? ""), status: String(body.status ?? "PENDING") },
+      }));
+      setNotice("Demande MTN envoyée pour la facture " + invoice.invoice_number + ". Confirme le paiement sur ton téléphone, puis vérifie son statut.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Paiement FeexPay indisponible.");
+    } finally { setFeexpayBusy(""); }
+  }
+
+  async function checkFeexpayInvoice(invoice: Invoice) {
+    const payin = feexpayPayins[invoice.id];
+    if (!payin?.payinId) return;
+    setFeexpayBusy("check:" + invoice.id); setError("");
+    try {
+      const response = await fetch("/api/payments/feexpay/status", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payinId: payin.payinId }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Le statut FeexPay n'a pas pu être vérifié.");
+      setFeexpayPayins(current => ({
+        ...current,
+        [invoice.id]: { ...payin, status: String(body.status ?? "PENDING") },
+      }));
+      if (body.settlement === "settled") {
+        setNotice("Paiement FeexPay confirmé. La facture " + invoice.invoice_number + " est acquittée.");
+        await load();
+      } else if (body.status === "FAILED") {
+        setNotice("Le paiement a échoué. La facture reste à régler ; aucun acquittement n'a été enregistré.");
+        setFeexpayPayins(current => { const next = { ...current }; delete next[invoice.id]; return next; });
+      } else {
+        setNotice("Paiement toujours en attente. Confirme la demande sur ton téléphone MTN puis vérifie à nouveau.");
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Vérification du statut impossible.");
+    } finally { setFeexpayBusy(""); }
   }
 
   async function submitMonnizInvoice(invoice: Invoice) {
@@ -195,7 +254,7 @@ export function ClientGdjInvoicesPanel() {
     <section style={{ maxWidth: 1080, margin: "2rem auto", padding: "clamp(16px,3vw,26px)", border: "1px solid rgba(220,190,130,.24)", borderRadius: 22, background: "rgba(12,17,38,.82)", color: "#f8f5ff" }}>
       <div style={{ color: "#d6b77a", fontSize: 10, fontWeight: 800, letterSpacing: 1.7 }}>FACTURATION · PORTEFEUILLE GDJ</div>
       <h1 style={{ margin: "8px 0", fontSize: "clamp(24px,4vw,34px)" }}>Mes factures</h1>
-      <p style={{ color: "#c2bfd0", lineHeight: 1.7, fontSize: 13 }}>Toutes les factures de projet sont réglées en GDJ. Si ton solde est insuffisant, recharge uniquement le complément en FCFA depuis ton portefeuille, puis reviens payer la facture en GDJ.</p>
+      <p style={{ color: "#c2bfd0", lineHeight: 1.7, fontSize: 13 }}>Tu peux régler une facture en GDJ, directement par FedaPay ou par MTN Mobile Money via FeexPay. Le règlement FeexPay n’acquitte la facture qu’après confirmation du statut auprès du prestataire.</p>
 
       <div style={{ margin: "18px 0", padding: 16, borderRadius: 14, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.1)" }}>
         <span style={{ color: "#b9b4c9", fontSize: 11 }}>Solde disponible</span>
@@ -262,6 +321,25 @@ export function ClientGdjInvoicesPanel() {
               </div>}
 
               {!paid && invoice.payment_status === "unpaid" && <div style={{ display: "grid", gap: 9, marginTop: 12 }}>
+                <div style={{ display: "grid", gap: 9, padding: 13, borderRadius: 12, background: "rgba(40,130,90,.08)", border: "1px solid rgba(80,180,130,.28)" }}>
+                  <strong style={{ color: "#b5ead0", fontSize: 12 }}>MTN Mobile Money · FeexPay</strong>
+                  <label style={{ display: "grid", gap: 5, color: "#d7eadf", fontSize: 11 }}>Numéro MTN Bénin
+                    <input value={feexpayPhones[invoice.id] ?? ""} onChange={event => setFeexpayPhones(current => ({ ...current, [invoice.id]: event.target.value }))} inputMode="tel" placeholder="01XXXXXXXX ou 22901XXXXXXXX" />
+                  </label>
+                  {!feexpayPayins[invoice.id] ? (
+                    <button type="button" disabled={feexpayBusy === "start:" + invoice.id} onClick={() => void startFeexpayInvoice(invoice)} style={{ ...buttonStyle, background: "#176b58", color: "#fff" }}>
+                      {feexpayBusy === "start:" + invoice.id ? "Envoi de la demande…" : "Payer par MTN avec FeexPay"}
+                    </button>
+                  ) : (
+                    <div style={{ display: "grid", gap: 7, color: "#d7eadf", fontSize: 11 }}>
+                      <span>Référence : {feexpayPayins[invoice.id].reference || "en cours d'attribution"} · Statut : {feexpayPayins[invoice.id].status}</span>
+                      <button type="button" disabled={feexpayBusy === "check:" + invoice.id} onClick={() => void checkFeexpayInvoice(invoice)} style={{ ...buttonStyle, background: "#176b58", color: "#fff" }}>
+                        {feexpayBusy === "check:" + invoice.id ? "Vérification…" : "Vérifier le statut FeexPay"}
+                      </button>
+                    </div>
+                  )}
+                  <span style={{ color: "#aaa5ba", fontSize: 10 }}>Confirme la demande sur le téléphone associé. La facture ne sera marquée payée qu'après confirmation officielle de FeexPay.</span>
+                </div>
                 <button type="button" disabled={busy === "fedapay:" + invoice.id} onClick={() => void payWithFedaPay(invoice)} style={{ ...buttonStyle, background: "linear-gradient(135deg,#2864f0,#1747b8)", color: "#fff" }}>
                   {busy === "fedapay:" + invoice.id ? "Ouverture de FedaPay…" : "Payer directement avec FedaPay"}
                 </button>
