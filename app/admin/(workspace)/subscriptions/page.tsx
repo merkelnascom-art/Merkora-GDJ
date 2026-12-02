@@ -1,22 +1,24 @@
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminWorkspaceNav } from "@/components/admin/admin-workspace-nav";
-import { updateSubscriptionStatus } from "./actions";
+import { updateSubscriptionPlanRules, updateSubscriptionStatus } from "./actions";
 
 export const dynamic = "force-dynamic";
 const money = (amount: number) => new Intl.NumberFormat("fr-FR").format(amount);
 const names: Record<string, string> = { decouverte: "Découverte", essentiel: "Essentiel", createur: "Créateur", organisation: "Organisation" };
+type PlanRuleRow = { plan_id: string; project_order_quota: number; mockups_per_project: number; modifications_per_project: number; is_active: boolean; updated_at: string };
 
 export default async function AdminSubscriptionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ updated?: string; error?: string }>;
+  searchParams: Promise<{ updated?: string; rulesUpdated?: string; error?: string }>;
 }) {
   await requireMerkoraAdmin();
   const params = await searchParams;
   const supabase = await getSupabaseServerClient();
   let subscriptions: Array<Record<string, any>> = [];
   let events: Array<Record<string, any>> = [];
+  let planRules: PlanRuleRow[] = [];
   let error = "";
   if (!supabase) error = "Connexion à Supabase indisponible.";
   else {
@@ -27,10 +29,15 @@ export default async function AdminSubscriptionsPage({
       supabase.from("client_subscription_events")
         .select("subscription_id,user_id,event_type,amount_xof,amount_gdj,bonus_gdj,created_at")
         .order("created_at", { ascending: false }).limit(80),
+      supabase.from("pctd_subscription_plan_rules")
+        .select("plan_id,project_order_quota,mockups_per_project,modifications_per_project,is_active,updated_at")
+        .order("plan_id", { ascending: true }),
     ]);
     if (subResult.error) error = subResult.error.message;
     else subscriptions = subResult.data ?? [];
     if (!eventResult.error) events = eventResult.data ?? [];
+    if (!planRuleResult.error) planRules = (planRuleResult.data ?? []) as PlanRuleRow[];
+    else error = error || planRuleResult.error.message;
   }
 
   return (
@@ -44,6 +51,7 @@ export default async function AdminSubscriptionsPage({
         </header>
 
         {params.updated === "1" && <p role="status" style={{ padding: 12, borderRadius: 9, background: "#e7f7ee", color: "#26734d", fontSize: 12 }}>Décision administrative enregistrée.</p>}
+        {params.rulesUpdated === "1" && <p role="status" style={{ padding: 12, borderRadius: 9, background: "#e7f7ee", color: "#26734d", fontSize: 12 }}>Les quotas de la formule ont été mis à jour.</p>}
         {params.error && <p role="alert" style={{ padding: 12, borderRadius: 9, background: "#fff0ed", color: "#9c3d33", fontSize: 12 }}>La modification n'a pas pu être enregistrée. Vérifie le statut, le motif et la période payée.</p>}
         {error && <p role="alert" style={{ color: "#9c3d33", fontSize: 12 }}>Lecture impossible : {error}</p>}
 
@@ -55,6 +63,23 @@ export default async function AdminSubscriptionsPage({
             ["À examiner", String(subscriptions.filter(s => s.status === "pending_admin_review").length)],
             ["Suspendus", String(subscriptions.filter(s => s.status === "suspended").length)],
           ].map(([label, value]) => <article key={label} style={{ padding: 15, border: "1px solid #dceaf1", borderRadius: 12, background: "#fff" }}><small style={{ color: "#7b91a0", fontSize: 10 }}>{label}</small><strong style={{ display: "block", marginTop: 6, fontSize: 24 }}>{value}</strong></article>)}
+        </section>
+
+        <section style={{ marginTop: 16, padding: 20, border: "1px solid #dceaf1", borderRadius: 14, background: "#fff" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: 18 }}>Règles des formules et quotas</h2>
+          <p style={{ margin: "0 0 14px", color: "#708795", fontSize: 11, lineHeight: 1.6 }}>Ces paramètres sont appliqués côté serveur : droits de commande par période, générations de maquettes par projet et modifications incluses par projet. Les générations réussies restent consommées même si le client abandonne le projet.</p>
+          <div style={{ display: "grid", gap: 10 }}>
+            {planRules.map(rule => <form key={rule.plan_id} action={updateSubscriptionPlanRules} style={{ display: "grid", gridTemplateColumns: "minmax(100px,1fr) repeat(3,minmax(100px,130px)) minmax(90px,110px) auto", gap: 8, alignItems: "end", padding: 12, border: "1px solid #e5edf2", borderRadius: 10, background: "#fbfdff" }}>
+              <input type="hidden" name="planId" value={rule.plan_id} />
+              <strong style={{ fontSize: 12 }}>{names[rule.plan_id] ?? rule.plan_id}</strong>
+              <label style={{ display: "grid", gap: 4, fontSize: 9, color: "#708795" }}>Projets commandables<input name="projectOrders" type="number" min="0" max="100" required defaultValue={rule.project_order_quota} style={{ width: "100%", boxSizing: "border-box", padding: 8, border: "1px solid #d7e3eb", borderRadius: 7 }} /></label>
+              <label style={{ display: "grid", gap: 4, fontSize: 9, color: "#708795" }}>Maquettes / projet<input name="mockupsPerProject" type="number" min="0" max="100" required defaultValue={rule.mockups_per_project} style={{ width: "100%", boxSizing: "border-box", padding: 8, border: "1px solid #d7e3eb", borderRadius: 7 }} /></label>
+              <label style={{ display: "grid", gap: 4, fontSize: 9, color: "#708795" }}>Modifications / projet<input name="modificationsPerProject" type="number" min="0" max="100" required defaultValue={rule.modifications_per_project} style={{ width: "100%", boxSizing: "border-box", padding: 8, border: "1px solid #d7e3eb", borderRadius: 7 }} /></label>
+              <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 9, color: "#708795" }}><input type="checkbox" name="isActive" defaultChecked={rule.is_active} /> Active</label>
+              <button type="submit" style={{ border: 0, borderRadius: 8, padding: "9px 11px", background: "#173b53", color: "#fff", fontSize: 10, fontWeight: 850 }}>Enregistrer</button>
+            </form>)}
+          </div>
+          {planRules.length === 0 && <p style={{ color: "#9c3d33", fontSize: 11 }}>Le référentiel des formules n'est pas disponible. Vérifie la migration PCTD des quotas.</p>}
         </section>
 
         <section style={{ marginTop: 16, padding: 20, border: "1px solid #dceaf1", borderRadius: 14, background: "#fff" }}>
