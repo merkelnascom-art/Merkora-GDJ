@@ -120,7 +120,8 @@ export async function POST(request: NextRequest) {
     .eq("user_id", user.id).eq("idempotency_key", idempotencyKey).maybeSingle();
   if (existing) {
     if (Number(existing.amount_xof) !== amountXof || existing.purpose !== purpose ||
-        (purpose === "invoice" && existing.invoice_id !== invoiceId) || existing.phone_number !== phoneNumber) {
+        (purpose === "invoice" && existing.invoice_id !== invoiceId) || existing.phone_number !== phoneNumber ||
+        (existing.provider_response?._merkora_network && existing.provider_response._merkora_network !== network)) {
       return NextResponse.json({ error: "Cette clé d'idempotence est déjà utilisée pour une autre opération." }, { status: 409 });
     }
     if (existing.feexpay_reference && ["PENDING", "SUCCESSFUL", "FAILED"].includes(existing.provider_status)) {
@@ -141,7 +142,7 @@ export async function POST(request: NextRequest) {
     const { data: reserved, error: reserveError } = await admin.from("gdj_feexpay_payins").insert({
       user_id: user.id, purpose, wallet_account_id: walletAccountId, invoice_id: invoiceId,
       amount_xof: amountXof, amount_gdj: amountGdj, phone_number: phoneNumber,
-      idempotency_key: idempotencyKey, provider_status: "CREATING",
+      idempotency_key: idempotencyKey, provider_status: "CREATING", provider_response: { _merkora_network: network },
     }).select("id").single();
     if (reserveError || !reserved) {
       return NextResponse.json({ error: "Impossible de réserver cette demande de paiement. Réessaie avec la même clé." }, { status: 409 });
@@ -175,7 +176,7 @@ export async function POST(request: NextRequest) {
       await admin.from("gdj_feexpay_payins").update({
         provider_status: retryableIdempotency || response.status >= 500 ? "REQUEST_UNKNOWN" : "REQUEST_FAILED",
         provider_message: typeof provider.code === "string" ? provider.code.slice(0, 300) : "FeexPay request rejected or malformed response",
-        provider_response: providerJson,
+        provider_response: { ...provider, _merkora_network: network },
         updated_at: new Date().toISOString(),
       }).eq("id", payinId);
       return NextResponse.json({
