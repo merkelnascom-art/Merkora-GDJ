@@ -51,7 +51,7 @@ export async function GET() {
     const { count: mockupCount, error: mockupUsageError } = await supabase.from("client_mockup_generation_usage")
       .select("id", { count: "exact", head: true })
       .eq("subscription_id", subscriptionRecord.id)
-      .eq("period_started_at", subscriptionRecord.period_started_at)
+      .eq("period_started_at", periodStartedAt)
       .in("status", ["reserved", "completed"]);
     if (mockupUsageError) return NextResponse.json({ error: "Impossible de lire les droits de maquette de cette période." }, { status: 503 });
     const mockupLimit = SUBSCRIPTION_PLANS[planId]?.mockupsPerPeriod ?? 0;
@@ -69,7 +69,7 @@ export async function GET() {
         used: mockupUsed,
         remaining: Math.max(0, mockupLimit - mockupUsed),
         tier: SUBSCRIPTION_PLANS[planId]?.mockupTier ?? "simple",
-        period_started_at: subscriptionRecord.period_started_at,
+        period_started_at: periodStartedAt,
       },
     };
   }
