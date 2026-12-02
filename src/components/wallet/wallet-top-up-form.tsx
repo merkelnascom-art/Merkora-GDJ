@@ -15,6 +15,7 @@ export function WalletTopUpForm() {
   const [reference, setReference] = useState("");
   const [payerName, setPayerName] = useState("");
   const [feexpayPhone, setFeexpayPhone] = useState("");
+  const [feexpayNetwork, setFeexpayNetwork] = useState<"MTN" | "MOOV" | "CELTIIS BJ">("MTN");
   const [feexpayPayinId, setFeexpayPayinId] = useState("");
   const [feexpayReference, setFeexpayReference] = useState("");
   const [feexpayStatus, setFeexpayStatus] = useState("");
@@ -80,7 +81,7 @@ export function WalletTopUpForm() {
     setError(""); setNotice("");
     if (!validAmount) { setError("Le montant minimum est de 250 FCFA."); return; }
     if (!/^((01\\d{8})|(22901\\d{8})|(229\\d{8}))$/.test(feexpayPhone.replace(/[\\s().+-]/g, ""))) {
-      setError("Saisis un numéro MTN Bénin valide. En sandbox, utilise un numéro de test se terminant par 00 à 06.");
+      setError("Saisis un numéro béninois valide. En sandbox, utilise le numéro de test fourni pour l’opérateur.");
       return;
     }
     setDirectBusy(true);
@@ -89,14 +90,14 @@ export function WalletTopUpForm() {
     try {
       const response = await fetch("/api/payments/feexpay", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purpose: "wallet_topup", amountXof, phoneNumber: feexpayPhone, idempotencyKey }),
+        body: JSON.stringify({ purpose: "wallet_topup", amountXof, phoneNumber: feexpayPhone, network: feexpayNetwork, idempotencyKey }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Impossible de démarrer le paiement FeexPay.");
       setFeexpayPayinId(String(body.payinId ?? ""));
       setFeexpayReference(String(body.reference ?? ""));
       setFeexpayStatus(String(body.status ?? "PENDING"));
-      setNotice("Demande MTN envoyée. Confirme le paiement sur ton téléphone, puis vérifie son statut ici.");
+      setNotice("Demande " + feexpayNetwork + " envoyée. Confirme le paiement sur ton téléphone, puis vérifie son statut ici.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Paiement FeexPay indisponible.");
     } finally { setDirectBusy(false); }
@@ -121,7 +122,7 @@ export function WalletTopUpForm() {
         setNotice("Le paiement a échoué. Aucun GDJ n'a été crédité. Tu peux recommencer avec une nouvelle demande.");
         setFeexpayPayinId(""); setFeexpayIdempotencyKey("");
       } else {
-        setNotice("Paiement toujours en attente. Valide la demande sur ton téléphone MTN, puis vérifie à nouveau.");
+        setNotice("Paiement toujours en attente. Valide la demande sur ton téléphone, puis vérifie à nouveau.");
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Vérification du statut impossible.");
@@ -168,7 +169,7 @@ export function WalletTopUpForm() {
     <section style={{ maxWidth: 980, margin: "0 auto 2rem", padding: "clamp(18px,3vw,26px)", borderRadius: 18, border: "1px solid #dce6ec", background: "#fff", color: "#173b4b" }}>
       <div style={{ color: "#b28c4e", fontSize: 10, fontWeight: 800, letterSpacing: 1.5 }}>PORTEFEUILLE · RECHARGEMENT SÉCURISÉ</div>
       <h2 style={{ margin: "7px 0", fontSize: 22 }}>Acheter des GDJ</h2>
-      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.65 }}>Choisis FedaPay, FeexPay MTN ou Monniz. FeexPay demande une confirmation sur ton téléphone MTN et vérifie ensuite le statut directement auprès du prestataire avant tout crédit.</p>
+      <p style={{ margin: "0 0 18px", color: "#687f8d", fontSize: 13, lineHeight: 1.65 }}>Choisis FedaPay, FeexPay (MTN, Moov ou Celtiis Bénin) ou Monniz. FeexPay vérifie le statut auprès du prestataire avant tout crédit.</p>
 
       <label style={labelStyle}>Montant à recharger (FCFA)
         <input required type="number" min="250" max="1000000000" step="1" value={amount} onChange={e => setAmount(e.target.value)} style={inputStyle}/>
@@ -182,7 +183,7 @@ export function WalletTopUpForm() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,190px),1fr))", gap: 10, marginBottom: 16 }}>
         {([
           ["fedapay","FedaPay direct","MTN · Moov · Celtiis · cartes selon disponibilité"],
-          ["feexpay","FeexPay MTN","MTN Mobile Money Bénin · confirmation sur téléphone"],
+          ["feexpay","FeexPay V2","MTN · Moov · Celtiis Bénin"],
           ["qr","QR marchand","Scanner le QR FedaPay marchand"],
           ["ussd","Code USSD","Paiement depuis le téléphone"],
           ["monniz","Monniz sécurisé","QR marchand · validation manuelle"],
@@ -194,12 +195,12 @@ export function WalletTopUpForm() {
       </div>
 
       {method === "feexpay" && <div style={{padding:15,borderRadius:12,background:"#f5f7f9",display:"grid",gap:12}}>
-        <strong>Paiement MTN Mobile Money · FeexPay</strong>
-        <p style={{fontSize:12,lineHeight:1.6,color:"#687f8d",margin:0}}>Saisis ton numéro MTN Bénin. FeexPay enverra une demande de paiement sur ton téléphone. Tu dois la confirmer avant que MerKora crédite les GDJ.</p>
-        <label style={labelStyle}>Numéro MTN Bénin
+        <strong>Paiement Mobile Money · FeexPay V2</strong>
+        <p style={{fontSize:12,lineHeight:1.6,color:"#687f8d",margin:0}}>Choisis ton réseau puis saisis le numéro associé. FeexPay enverra une demande de paiement sur ton téléphone. Le crédit GDJ intervient uniquement après confirmation serveur.</p>
+        <label style={labelStyle}>Réseau Mobile Money Bénin\n          <select value={feexpayNetwork} disabled={!!feexpayPayinId || directBusy} onChange={e=>setFeexpayNetwork(e.target.value as "MTN" | "MOOV" | "CELTIIS BJ")} style={inputStyle}>\n            <option value="MTN">MTN Bénin</option>\n            <option value="MOOV">Moov Bénin</option>\n            <option value="CELTIIS BJ">Celtiis Bénin</option>\n          </select>\n        </label>\n        <label style={labelStyle}>Numéro béninois
           <input value={feexpayPhone} onChange={e=>setFeexpayPhone(e.target.value)} inputMode="tel" placeholder="01XXXXXXXX ou 22901XXXXXXXX" style={inputStyle}/>
         </label>
-        <button type="button" disabled={!validAmount||directBusy||!!feexpayPayinId} onClick={()=>void startFeexpayTopup()} style={{width:"100%",border:0,borderRadius:9,padding:13,background:"#176b58",color:"#fff",fontWeight:800,cursor:"pointer"}}>{directBusy?"Préparation…":"Envoyer la demande MTN"}</button>
+        <button type="button" disabled={!validAmount||directBusy||!!feexpayPayinId} onClick={()=>void startFeexpayTopup()} style={{width:"100%",border:0,borderRadius:9,padding:13,background:"#176b58",color:"#fff",fontWeight:800,cursor:"pointer"}}>{directBusy?"Préparation…":"Envoyer la demande {feexpayNetwork}"}</button>
         {feexpayPayinId && <div style={{padding:12,borderRadius:10,background:"#fff",border:"1px solid #dce6ec"}}>
           <div style={{fontSize:11,color:"#687f8d"}}>Référence FeexPay : <strong>{feexpayReference || "en cours d'attribution"}</strong></div>
           <div style={{fontSize:12,marginTop:5,color:"#173b4b"}}>Statut : <strong>{feexpayStatus || "PENDING"}</strong></div>
