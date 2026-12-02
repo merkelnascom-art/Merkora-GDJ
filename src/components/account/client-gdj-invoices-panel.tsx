@@ -80,6 +80,7 @@ export function ClientGdjInvoicesPanel() {
   const [monnizOpen, setMonnizOpen] = useState<Record<string, boolean>>({});
   const [monnizDetails, setMonnizDetails] = useState<Record<string, { payerName: string; reference: string }>>({});
   const [feexpayPhones, setFeexpayPhones] = useState<Record<string, string>>({});
+  const [feexpayIdempotencyKeys, setFeexpayIdempotencyKeys] = useState<Record<string, string>>({});
   const [feexpayPayins, setFeexpayPayins] = useState<Record<string, { payinId: string; reference: string; status: string }>>({});
   const [feexpayBusy, setFeexpayBusy] = useState("");
 
@@ -127,12 +128,14 @@ export function ClientGdjInvoicesPanel() {
       return;
     }
     setFeexpayBusy("start:" + invoice.id); setError(""); setNotice("");
+    const idempotencyKey = feexpayIdempotencyKeys[invoice.id] ?? crypto.randomUUID();
+    setFeexpayIdempotencyKeys(current => ({ ...current, [invoice.id]: idempotencyKey }));
     try {
       const response = await fetch("/api/payments/feexpay", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           purpose: "invoice", invoiceId: invoice.id, amountXof: invoice.amountXof,
-          phoneNumber, idempotencyKey: crypto.randomUUID(),
+          phoneNumber, idempotencyKey,
         }),
       });
       const body = await response.json().catch(() => ({}));
@@ -168,6 +171,7 @@ export function ClientGdjInvoicesPanel() {
       } else if (body.status === "FAILED") {
         setNotice("Le paiement a échoué. La facture reste à régler ; aucun acquittement n'a été enregistré.");
         setFeexpayPayins(current => { const next = { ...current }; delete next[invoice.id]; return next; });
+        setFeexpayIdempotencyKeys(current => { const next = { ...current }; delete next[invoice.id]; return next; });
       } else {
         setNotice("Paiement toujours en attente. Confirme la demande sur ton téléphone MTN puis vérifie à nouveau.");
       }
