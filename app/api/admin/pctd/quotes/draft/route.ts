@@ -137,8 +137,64 @@ export async function POST(request: NextRequest) {
     }, { status: 422 });
   }
 
+  let quoteForPersistence = evaluation.quote;
+  const { data: subscription } = await supabase.from("client_subscriptions")
+    .select("id,plan_id,status,period_started_at,expires_at")
+    .eq("user_id", clientRequest.user_id)
+    .maybeSingle();
+  if (subscription && subscription.status === "active" &&
+      (subscription.plan_id === "decouverte" || (subscription.expires_at && new Date(subscription.expires_at).getTime() > Date.now()))) {
+    const { data: planRule } = await supabase.from("pctd_subscription_plan_rules")
+      .select("project_order_quota,is_active")
+      .eq("plan_id", subscription.plan_id)
+      .maybeSingle();
+    const projectOrderLimit = planRule?.is_active ? Number(planRule.project_order_quota) : 0;
+    const { count: projectOrdersUsed } = await supabase.from("client_project_order_entitlements")
+      .select("id", { count: "exact", head: true })
+      .eq("subscription_id", subscription.id)
+      .eq("period_started_at", subscription.period_started_at);
+    const used = projectOrdersUsed ?? 0;
+    const { data: existingOrder } = await supabase.from("client_project_order_entitlements")
+      .select("id")
+      .eq("request_id", clientRequest.id)
+      .maybeSingle();
+    const hasProjectRight = projectOrderLimit > used && !existingOrder;
+    if (hasProjectRight) {
+      const coveredLines = evaluation.quote.lines.map(line => {
+        if (!["package", "module", "stage"].includes(line.commercialRole) || line.status !== "priced") return line;
+        return {
+          ...line,
+          amountXof: 0,
+          amountGdj: 0,
+          status: "included" as const,
+          reason: "Pris en charge par le droit de réalisation de l’abonnement " + subscription.plan_id + ".",
+        };
+      });
+      const coveredLineCount = coveredLines.filter(line => line.reason?.startsWith("Pris en charge par le droit de réalisation")).length;
+      const totalXof = coveredLines.filter(line => line.commercialRole !== "external_cost").reduce((sum, line) => sum + line.amountXof, 0);
+      const externalCostsXof = coveredLines.filter(line => line.commercialRole === "external_cost").reduce((sum, line) => sum + line.amountXof, 0);
+      const customerTotalXof = totalXof + externalCostsXof;
+      quoteForPersistence = {
+        ...evaluation.quote,
+        lines: coveredLines,
+        totalXof,
+        totalGdj: totalXof * 4,
+        externalCostsXof,
+        customerTotalXof,
+        customerTotalGdj: customerTotalXof * 4,
+        subscriptionCoverage: {
+          planId: subscription.plan_id,
+          projectOrderLimit,
+          projectOrdersUsed: used,
+          projectCreationCreditXof: evaluation.quote.totalXof - totalXof,
+          coveredLineCount,
+        },
+      };
+    }
+  }
+
   const records = buildClientQuoteDraftRecords({
-    quote: evaluation.quote,
+    quote: quoteForPersistence,
     requestId: clientRequest.id,
     clientUserId: clientRequest.user_id,
     adminUserId: admin.id,
@@ -162,7 +218,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     ...((data && typeof data === "object") ? data as Record<string, unknown> : {}),
-    quote: evaluation.quote,
+    quote: quoteForPersistence,
     resolutions: evaluation.resolutions,
     projectTitle: clientRequest.project_title,
   }, { status: 201, headers: { "Cache-Control": "no-store" } });
