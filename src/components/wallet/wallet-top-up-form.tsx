@@ -18,6 +18,7 @@ export function WalletTopUpForm() {
   const [feexpayPayinId, setFeexpayPayinId] = useState("");
   const [feexpayReference, setFeexpayReference] = useState("");
   const [feexpayStatus, setFeexpayStatus] = useState("");
+  const [feexpayIdempotencyKey, setFeexpayIdempotencyKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [directBusy, setDirectBusy] = useState(false);
   const [error, setError] = useState("");
@@ -83,10 +84,12 @@ export function WalletTopUpForm() {
       return;
     }
     setDirectBusy(true);
+    const idempotencyKey = feexpayIdempotencyKey || crypto.randomUUID();
+    setFeexpayIdempotencyKey(idempotencyKey);
     try {
       const response = await fetch("/api/payments/feexpay", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purpose: "wallet_topup", amountXof, phoneNumber: feexpayPhone, idempotencyKey: crypto.randomUUID() }),
+        body: JSON.stringify({ purpose: "wallet_topup", amountXof, phoneNumber: feexpayPhone, idempotencyKey }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Impossible de démarrer le paiement FeexPay.");
@@ -112,11 +115,11 @@ export function WalletTopUpForm() {
       setFeexpayStatus(String(body.status ?? "PENDING"));
       if (body.settlement === "settled") {
         setNotice("Paiement confirmé par FeexPay. Ton portefeuille a été crédité de " + money(amountGdj) + " GDJ.");
-        setFeexpayPayinId(""); setFeexpayReference(""); setFeexpayPhone("");
+        setFeexpayPayinId(""); setFeexpayReference(""); setFeexpayPhone(""); setFeexpayIdempotencyKey("");
         window.location.reload();
       } else if (body.status === "FAILED") {
         setNotice("Le paiement a échoué. Aucun GDJ n'a été crédité. Tu peux recommencer avec une nouvelle demande.");
-        setFeexpayPayinId("");
+        setFeexpayPayinId(""); setFeexpayIdempotencyKey("");
       } else {
         setNotice("Paiement toujours en attente. Valide la demande sur ton téléphone MTN, puis vérifie à nouveau.");
       }
