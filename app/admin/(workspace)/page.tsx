@@ -8,6 +8,7 @@ const groups = [
   { title: "PILOTAGE & CLIENTS", items: [
     { label: "Tableau de bord", href: "/admin", icon: "⌂", active: true },
     { label: "Demandes clients", href: "/admin/requests", icon: "▤", note: "IDP" },
+    { label: "Assistance client", href: "/admin/support", icon: "?", note: "MESSAGES" },
     { label: "Fermetures de compte", href: "/admin/account-closures", icon: "⌑" },
     { label: "Organisations", href: "/admin/organizations", icon: "▥" },
     { label: "Abonnements", href: "/admin/subscriptions", icon: "◷" },
@@ -28,6 +29,7 @@ const groups = [
 
 const modules = [
   { title: "Demandes clients", description: "Consulte les demandes transmises, examine les besoins, affecte leur suivi et conserve les notes internes.", href: "/admin/requests", action: "Ouvrir les demandes", icon: "▤", category: "RELATION CLIENT", color: "sky" },
+  { title: "Assistance client", description: "Réponds aux conversations écrites envoyées depuis l'espace client, sans les mélanger aux projets IDP ou DRT.", href: "/admin/support", action: "Ouvrir la messagerie", icon: "?", category: "RELATION CLIENT", color: "sky" },
   { title: "Analyse & conception", description: "Retrouve les parcours Catalogue, IDP et DRT. Le dossier doit rester distinct de la tarification et de la réalisation.", href: "/admin/requests", action: "Accéder aux demandes", icon: "✳", category: "DOSSIERS & DIAGNOSTIC", color: "green" },
   { title: "Tarification & devis (PCTD)", description: "Gère le référentiel tarifaire, prépare les calculs et contrôle la publication des devis versionnés.", href: "/admin/pctd", action: "Ouvrir le PCTD", icon: "₣", category: "COMMERCE", color: "navy" },
   { title: "Portefeuille GDJ", description: "Consulte les opérations et les crédits. Les validations de recharge restent soumises à un contrôle humain.", href: "/admin/wallet", action: "Gérer les portefeuilles", icon: "◉", category: "FINANCES", color: "green" },
@@ -93,7 +95,7 @@ export default async function AdminWorkspacePage() {
 
           <section className="mk-admin-overview">
             <div><span className="mk-admin-eyebrow">VUE D'ENSEMBLE</span><h2>Les pôles de ton administration</h2><p>Accède directement aux modules actuellement raccordés à l'environnement de test.</p></div>
-            <span className="mk-admin-scope">7 modules présentés</span>
+            <span className="mk-admin-scope">8 modules présentés</span>
           </section>
 
           <section className="mk-admin-module-grid">
