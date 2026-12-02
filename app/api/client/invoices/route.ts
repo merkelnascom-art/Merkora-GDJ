@@ -15,7 +15,7 @@ export async function GET() {
     return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
   }
 
-  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult] = await Promise.all([
+  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult, monnizRequestResult] = await Promise.all([
     supabase.from("client_invoices")
       .select("id,invoice_number,description,currency,total_amount,due_date,created_at,gdj_payment_enabled,payment_status,paid_at")
       .eq("client_user_id", user.id)
@@ -42,9 +42,13 @@ export async function GET() {
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(200),
+    supabase.from("gdj_monniz_payment_requests")
+      .select("id,invoice_id,external_reference,payer_name,status,review_note,amount_xof,created_at")
+      .eq("user_id", user.id).eq("purpose", "invoice")
+      .order("created_at", { ascending: false }).limit(100),
   ]);
 
-  if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error || fedapayPaymentResult.error || monnizPaymentResult.error) {
+  if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error || fedapayPaymentResult.error || monnizPaymentResult.error || monnizRequestResult.error) {
     return NextResponse.json({
       error: "La facturation GDJ n'est pas encore activée sur cette base. Les migrations de facturation doivent d'abord être validées et appliquées.",
     }, { status: 503 });
@@ -122,6 +126,12 @@ export async function GET() {
     }
   }
 
+  const latestMonnizRequestByInvoice = new Map<string, (typeof monnizRequestResult.data)[number]>();
+  for (const request of monnizRequestResult.data ?? []) {
+    const key = String(request.invoice_id);
+    if (!latestMonnizRequestByInvoice.has(key)) latestMonnizRequestByInvoice.set(key, request);
+  }
+
   const invoices = (invoiceResult.data ?? []).map((invoice) => {
     const amountXof = Number(invoice.total_amount);
     const enabled = invoice.gdj_payment_enabled === true;
@@ -139,6 +149,7 @@ export async function GET() {
       availableGdj,
       paymentEvaluation: evaluation,
       payment: paymentByInvoice.get(String(invoice.id)) ?? null,
+      monnizPaymentRequest: latestMonnizRequestByInvoice.get(String(invoice.id)) ?? null,
     };
   });
 
