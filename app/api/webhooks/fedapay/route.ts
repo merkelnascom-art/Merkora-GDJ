@@ -76,17 +76,31 @@ export async function POST(request: NextRequest) {
       observed_at: new Date().toISOString(),
     }, { onConflict: "fedapay_transaction_id" });
     if (observedError) return NextResponse.json({ error: "La notification FedaPay vérifiée n'a pas pu être enregistrée." }, { status: 503 });
+    const metadata = transaction.custom_metadata && typeof transaction.custom_metadata === "object"
+      ? transaction.custom_metadata as Record<string, unknown> : {};
+    if (metadata.merkora_payment_type === "invoice" && typeof metadata.merkora_invoice_checkout_id === "string") {
+      const { data, error } = await admin.rpc("gdj_settle_fedapay_invoice_payment", {
+        p_checkout_id: metadata.merkora_invoice_checkout_id,
+        p_transaction_id: transactionId,
+        p_amount_xof: amount,
+      });
+      if (error || !data) return NextResponse.json({ error: "Le règlement de la facture MerKora n'a pas pu être confirmé." }, { status: 409 });
+      return NextResponse.json({ received: true, paymentType: "invoice", settlement: data }, { headers: { "Cache-Control": "no-store" } });
+    }
     const { data, error } = await admin.rpc("gdj_settle_fedapay_wallet_topup", {
       p_fedapay_transaction_id: transactionId, p_amount_xof: amount,
     });
     if (error || !data) return NextResponse.json({ error: "Le règlement GDJ n'a pas pu être confirmé." }, { status: 409 });
-    return NextResponse.json({ received: true, settlement: data }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ received: true, paymentType: "wallet_topup", settlement: data }, { headers: { "Cache-Control": "no-store" } });
   }
 
   if (["declined", "canceled", "refunded"].includes(status)) {
     await admin.from("gdj_fedapay_checkouts").update({
       status, updated_at: new Date().toISOString(),
     }).eq("fedapay_transaction_id", transactionId).neq("status", "approved");
+    await admin.from("gdj_fedapay_invoice_checkouts").update({
+      status: status === "refunded" ? "failed" : status, updated_at: new Date().toISOString(),
+    }).eq("fedapay_transaction_id", transactionId).neq("status", "paid");
   }
   // A pending event is acknowledged but never credits a wallet.
   return NextResponse.json({ received: true, status }, { headers: { "Cache-Control": "no-store" } });
