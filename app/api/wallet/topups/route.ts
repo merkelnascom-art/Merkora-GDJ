@@ -117,14 +117,20 @@ export async function GET() {
   if (authError || !user) {
     return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
   }
-  const { data, error } = await supabase
-    .from("gdj_wallet_topup_requests")
-    .select("id,payment_method,amount_xof,amount_gdj,status,review_note,created_at")
-    .eq("requested_by", user.id)
-    .order("created_at", { ascending: false })
-    .limit(20);
-  if (error) {
+  const [legacy, monniz] = await Promise.all([
+    supabase.from("gdj_wallet_topup_requests")
+      .select("id,payment_method,amount_xof,amount_gdj,status,review_note,created_at")
+      .eq("requested_by", user.id).order("created_at", { ascending: false }).limit(20),
+    supabase.from("gdj_monniz_payment_requests")
+      .select("id,purpose,amount_xof,amount_gdj,status,review_note,external_reference,payer_name,created_at")
+      .eq("user_id", user.id).eq("purpose", "wallet_topup").order("created_at", { ascending: false }).limit(20),
+  ]);
+  if (legacy.error || monniz.error) {
     return NextResponse.json({ error: "L'historique des demandes de recharge n'est pas encore disponible." }, { status: 503 });
   }
-  return NextResponse.json({ requests: data ?? [] }, { headers: { "Cache-Control": "no-store" } });
+  const requests = [
+    ...(legacy.data ?? []),
+    ...(monniz.data ?? []).map(row => ({ ...row, payment_method: "monniz" })),
+  ].sort((a,b) => Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,20);
+  return NextResponse.json({ requests }, { headers: { "Cache-Control": "no-store" } });
 }
