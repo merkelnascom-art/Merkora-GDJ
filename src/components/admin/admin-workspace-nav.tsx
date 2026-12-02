@@ -11,6 +11,7 @@ const items = [
   ["Recharges", "/admin/wallet/recharges"],
   ["Lancement", "/admin/factory-launch"],
   ["Intégrations", "/admin/integrations"],
+  ["Historique FeexPay", "/admin/feexpay-history"],
 ];
 
 export function AdminWorkspaceNav({ active }: { active: string }) {
