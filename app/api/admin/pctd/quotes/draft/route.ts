@@ -110,6 +110,18 @@ export async function POST(request: NextRequest) {
     updatedAt: rule.updated_at,
   }));
 
+  const isEvolutionRequest = Boolean(
+    clientRequest.payload && typeof clientRequest.payload === "object" &&
+    !Array.isArray(clientRequest.payload) &&
+    (clientRequest.payload as Record<string, unknown>).isEvolutionRequest === true
+  );
+  const effectiveCommercialMode: QuoteCommercialMode = isEvolutionRequest
+    ? "standalone_service"
+    : commercialMode as QuoteCommercialMode;
+  if (isEvolutionRequest && items.some(item => item.commercialRole !== "standalone_service")) {
+    return NextResponse.json({ error: "Une demande d’évolution doit rester un devis de service complémentaire." }, { status: 422 });
+  }
+
   const quoteGroupId = groupResult.data?.id ?? crypto.randomUUID();
   const { data: latestVersions, error: versionsError } = await supabase.from("client_quote_versions")
     .select("version_number")
@@ -124,7 +136,7 @@ export async function POST(request: NextRequest) {
   const evaluation = evaluateQuoteWithRegistry({
     quoteId: quoteGroupId,
     journey: journey as (typeof journeys)[number],
-    commercialMode: commercialMode as QuoteCommercialMode,
+    commercialMode: effectiveCommercialMode,
     tariffVersion,
     items,
     tariffRules: managedRules,
@@ -142,7 +154,7 @@ export async function POST(request: NextRequest) {
     .select("id,plan_id,status,period_started_at,expires_at")
     .eq("user_id", clientRequest.user_id)
     .maybeSingle();
-  if (subscription && subscription.status === "active" &&
+  if (!isEvolutionRequest && subscription && subscription.status === "active" &&
       (subscription.plan_id === "decouverte" || (subscription.expires_at && new Date(subscription.expires_at).getTime() > Date.now()))) {
     const { data: planRule } = await supabase.from("pctd_subscription_plan_rules")
       .select("project_order_quota,is_active")
