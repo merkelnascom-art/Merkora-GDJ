@@ -1423,3 +1423,29 @@ main[style*="#f3f6f8"] header p,main[style*="#f3f6f8"] article p{color:#6c8292}
 .mk7-asset-toolbar>span[role=status]{flex-basis:100%;color:#315c49;font-size:9px;line-height:1.5}
 .mk7-brand-logo img{width:100%;height:100%;object-fit:contain;border-radius:inherit;background:#fff}
 .mk7-hero-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+
+/* MerKora assistant — floating human-style guide */
+.mk-assistant-dock{position:fixed;right:22px;bottom:22px;z-index:1000;font-family:inherit}
+.mk-assistant-launcher{display:flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:9px 16px 9px 9px;background:#082f91;color:white;box-shadow:0 12px 34px rgba(5,25,80,.28);font-weight:750;cursor:pointer}
+.mk-assistant-launcher i{font-size:9px;color:#56e3a2;font-style:normal}
+.mk-assistant-face{width:46px;height:46px;flex:0 0 46px;display:block;border-radius:50%;overflow:hidden;background:#dbeafe;border:2px solid white}
+.mk-assistant-panel{width:min(390px,calc(100vw - 28px));height:min(590px,calc(100dvh - 100px));display:flex;flex-direction:column;overflow:hidden;border-radius:22px;background:#fff;color:#17213c;box-shadow:0 18px 65px rgba(7,24,70,.3);border:1px solid #dce5f6}
+.mk-assistant-panel>header{display:flex;align-items:center;gap:10px;padding:13px 15px;background:#073baf;color:white}
+.mk-assistant-panel>header>div{display:grid;gap:3px;flex:1}
+.mk-assistant-panel>header small{font-size:11px;opacity:.82}
+.mk-assistant-panel>header small i{display:inline-block;width:7px;height:7px;background:#4ee2a0;border-radius:50%;margin-right:5px}
+.mk-assistant-panel>header>button{border:0;background:transparent;color:white;font-size:25px;cursor:pointer}
+.mk-assistant-messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:16px;background:#f5f8ff}
+.mk-assistant-reply,.mk-assistant-user{max-width:88%;padding:11px 13px;border-radius:15px;font-size:13px;line-height:1.55;white-space:pre-wrap}
+.mk-assistant-reply{align-self:flex-start;background:white;border:1px solid #e5eaf4}
+.mk-assistant-user{align-self:flex-end;background:#164bb8;color:white}
+.mk-assistant-starters{display:flex;gap:7px;overflow-x:auto;padding:10px;background:#f5f8ff}
+.mk-assistant-starters button{flex:0 0 auto;border:1px solid #d7e2f6;border-radius:99px;background:white;color:#1745a2;padding:7px 10px;font-size:11px;cursor:pointer}
+.mk-assistant-panel form{display:flex;gap:8px;padding:12px;border-top:1px solid #e7edf7}
+.mk-assistant-panel form input{min-width:0;flex:1;border:1px solid #dce4f2;border-radius:12px;padding:12px;color:#17213c}
+.mk-assistant-panel form button{width:44px;border:0;border-radius:12px;background:#0847c5;color:white;font-size:19px}
+.mk-assistant-panel form button:disabled{opacity:.45}
+.mk-assistant-panel footer{display:flex;justify-content:center;gap:8px;padding:8px;font-size:11px;color:#65738e}
+.mk-assistant-panel footer a{color:#164bb8;text-decoration:none}
+@media(max-width:600px){.mk-assistant-dock{right:12px;bottom:12px}.mk-assistant-launcher{padding:7px 12px 7px 7px;font-size:12px}.mk-assistant-face{width:40px;height:40px;flex-basis:40px}.mk-assistant-panel{height:min(590px,calc(100dvh - 80px))}}
