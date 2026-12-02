@@ -26,6 +26,17 @@ export interface SolutionProposalComponent {
   familyId?: string;
   sourceIds: string[];
   domainIds?: string[];
+  /** Structured pricing inputs selected in the adapted project flow; never contains a client-supplied price. */
+  pricing?: {
+    capabilityId?: string;
+    tariffRuleId?: string;
+    moduleId?: string;
+    quantity?: number;
+    complexity?: "simple" | "standard" | "complex" | "very_complex";
+    billingTreatment?: "included" | "billable" | "manual_review";
+    commercialRole?: "package" | "module" | "stage" | "standalone_service" | "external_cost";
+    billingKey?: string;
+  };
 }
 
 export interface SolutionProposalArchitecture {
