@@ -99,12 +99,13 @@ export function ClientSubscriptionCheckout() {
     ["Débit portefeuille", money(priceGdj) + " GDJ"],
     ["Bonus initial crédité après paiement", money(initialBonus) + " GDJ"],
     ["Bonus au renouvellement", renewalBonus ? money(renewalBonus) + " GDJ" : "Non appliqué à l'annuel"],
-    ["Maquettes incluses", money(plan.mockupsPerPeriod) + " / période"],
+    ["Maquettes incluses", money(plan.mockupsPerProject) + " par projet"],
+    ["Modifications incluses", money(plan.includedModificationsPerProject) + " par projet"],
     ["Niveau de maquette", plan.mockupTier === "simple" ? "Simple" : plan.mockupTier === "creator" ? "Créateur" : "Organisation"],
     ["Complexité projet", plan.maxProjectComplexity === "simple" ? "Simple" : plan.maxProjectComplexity === "standard" ? "Standard" : plan.maxProjectComplexity === "complex" ? "Complexe" : "Très complexe"],
     ["Commandes de réalisation incluses", String(plan.projectOrdersPerPeriod)],
     ["Renouvellement automatique", "Désactivé"],
-  ], [priceXof, priceGdj, initialBonus, renewalBonus, plan.mockupsPerPeriod, plan.mockupTier, plan.maxProjectComplexity, plan.projectOrdersPerPeriod]);
+  ], [priceXof, priceGdj, initialBonus, renewalBonus, plan.mockupsPerProject, plan.includedModificationsPerProject, plan.mockupTier, plan.maxProjectComplexity, plan.projectOrdersPerPeriod]);
 
   async function submit(action: "purchase" | "renew") {
     if (walletPin.length !== 6) { setError("Saisis le code portefeuille à six chiffres."); return; }
@@ -166,7 +167,9 @@ export function ClientSubscriptionCheckout() {
                 ? "Aucun droit inclus"
                 : `${subscription.project_order_quota.used}/${subscription.project_order_quota.limit} utilisées · ${subscription.project_order_quota.remaining} restante(s)`
               : "Indisponible"],
-            ["Maquettes générées", subscription.mockup_quota ? `${subscription.mockup_quota.used}/${subscription.mockup_quota.limit} utilisées · ${subscription.mockup_quota.remaining} restante(s)` : "Indisponible"],
+            ["Maquettes générées (tous projets)", subscription.mockup_quota ? `${subscription.mockup_quota.totalUsed} génération(s) réussie(s)` : "Indisponible"],
+            ["Quota par projet", subscription.mockup_quota ? `${subscription.mockup_quota.perProjectLimit} maquette(s) par projet` : "Indisponible"],
+            ["Modifications incluses", subscription.mockup_quota ? `${subscription.mockup_quota.modificationsPerProject} par projet` : "Indisponible"],
             ["Niveau de maquette", subscription.mockup_quota?.tier === "creator" ? "Créateur" : subscription.mockup_quota?.tier === "organization" ? "Organisation" : "Simple"],
             ["Complexité de projet autorisée", subscription.mockup_quota?.maxProjectComplexity === "standard" ? "Standard" : subscription.mockup_quota?.maxProjectComplexity === "complex" ? "Complexe" : subscription.mockup_quota?.maxProjectComplexity === "very_complex" ? "Très complexe" : "Simple"],
             ["Renouvellement automatique", subscription.auto_renew_enabled ? "Activé" : "Désactivé"],
