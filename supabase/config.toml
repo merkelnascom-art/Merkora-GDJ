@@ -1,4 +1,4 @@
-project_id = "tvwkickjtqjqwoiidmxj"
+project_id = "xumauqteqjodugpdhrtw"
 
 # The worker authenticates GitHub Actions OIDC itself. Supabase's generic JWT
 # gateway check must be disabled only for this endpoint.
