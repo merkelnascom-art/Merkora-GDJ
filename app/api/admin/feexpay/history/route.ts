@@ -18,7 +18,7 @@ async function requireAdmin() {
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return { response: NextResponse.json({ error: "Authentification requise." }, { status: 401 }) };
   if (!isMerkoraAdminEmail(user.email)) return { response: NextResponse.json({ error: "Accès administrateur refusé." }, { status: 403 }) };
-  const apiKey = process.env.FEEXPAY_API_KEY;
+  const apiKey = process.env.FEEXPAY_API_KEY || (process.env.FEEXPAY_API_ID?.startsWith("test_key_") ? process.env.FEEXPAY_API_ID : undefined);
   const shop = process.env.FEEXPAY_SHOP_ID;
   if (!apiKey || !shop) return { response: NextResponse.json({ error: "Identifiants FeexPay non configurés sur cet environnement." }, { status: 503 }) };
   return { user, apiKey, shop };
