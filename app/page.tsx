@@ -1,3 +1,4 @@
+import { MerkoraAssistant } from "@/components/assistant/merkora-assistant";
 import Link from "next/link";
 
 const pathways = [
@@ -155,6 +156,7 @@ export default function HomePage() {
         <span>L'intelligence pour comprendre. La technologie pour réaliser.</span>
         <span>© {new Date().getFullYear()} MerKora GDJ · Tes idées restent les tiennes.</span>
       </footer>
+      <MerkoraAssistant />
     </main>
   );
 }
