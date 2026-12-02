@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { verifyFeexpayWebhookSignature } from "@/lib/payments/feexpay-webhook";
 
@@ -23,9 +24,11 @@ export async function POST(request: NextRequest) {
     process.env.FEEXPAY_WEBHOOK_SECRET,
     process.env.FEEXPAY_WEBHOOK_SECRET_PREVIOUS,
   ].filter((value): value is string => Boolean(value));
+  const authType = process.env.FEEXPAY_WEBHOOK_AUTH_TYPE === "Basic" ? "Basic" : "Bearer";
+  const authValue = process.env.FEEXPAY_WEBHOOK_AUTH_VALUE || process.env.FEEXPAY_WEBHOOK_SECRET || "";
   const admin = adminClient();
 
-  if (secrets.length === 0 || !admin) {
+  if ((secrets.length === 0 && !authValue) || !admin) {
     return NextResponse.json({ error: "Webhook FeexPay non configuré." }, { status: 503 });
   }
 
@@ -39,8 +42,15 @@ export async function POST(request: NextRequest) {
     deliveryId: request.headers.get("x-feexpay-delivery-id"),
     signature: request.headers.get("x-feexpay-signature"),
   };
-  if (!verifyFeexpayWebhookSignature(rawBody, headers, secrets)) {
-    return NextResponse.json({ error: "Signature FeexPay invalide ou expirée." }, { status: 401 });
+  const hmacValid = secrets.length > 0 && verifyFeexpayWebhookSignature(rawBody, headers, secrets);
+  const authorization = request.headers.get("authorization") ?? "";
+  const expectedAuthorization = authValue ? authType + " " + authValue : "";
+  const receivedBytes = Buffer.from(authorization, "utf8");
+  const expectedBytes = Buffer.from(expectedAuthorization, "utf8");
+  const authValid = expectedBytes.length > 0 && receivedBytes.length === expectedBytes.length &&
+    timingSafeEqual(receivedBytes, expectedBytes);
+  if (!hmacValid && !authValid) {
+    return NextResponse.json({ error: "Authentification ou signature FeexPay invalide." }, { status: 401 });
   }
 
   let event: Record<string, unknown>;
