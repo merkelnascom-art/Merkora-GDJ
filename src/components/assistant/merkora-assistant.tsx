@@ -5,7 +5,7 @@ import Link from "next/link";
 type Message={role:"user"|"assistant";content:string};
 const starters=["Qu'est-ce que MerKora GDJ ?","Comment créer un projet ?","Quels sont les abonnements ?","Comment payer une facture ?","Comment supprimer mon projet ?"];
 
-function AssistantPortrait(){return <svg viewBox="0 0 64 64" role="img" aria-label="Portrait illustré de l'assistante MerKora" style={{width:"100%",height:"100%"}}><defs><linearGradient id="mk-face-bg" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#dbeafe"/><stop offset="1" stopColor="#a5b4fc"/></linearGradient></defs><circle cx="32" cy="32" r="32" fill="url(#mk-face-bg)"/><path d="M13 29c-2-16 7-25 20-25 14 0 21 10 19 27l-5 16H17z" fill="#1b2444"/><path d="M19 28c0-11 5-18 13-18s14 7 14 18v10c0 10-6 17-14 17S19 48 19 38z" fill="#8d4f3b"/><path d="M18 27c0-14 8-22 17-22 8 0 15 6 16 17-7-1-13-5-17-10-4 7-9 11-16 15" fill="#17203e"/><path d="M25 33h2m10 0h2" stroke="#241a1a" strokeWidth="2.8" strokeLinecap="round"/><path d="M27 43q5 4 10 0" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"/><path d="M12 64c1-12 9-18 20-18s19 6 20 18" fill="#173b91"/><path d="M24 49l8 7 8-7" fill="none" stroke="#fff" strokeWidth="2"/></svg>}
+function AssistantPortrait(){return <img src="/assistant-avatar.svg" alt="Assistante MerKora" style={{width:"100%",height:"100%",objectFit:"cover"}}/>}
 
 function speak(text:string){if(typeof window==="undefined"||!("speechSynthesis" in window))return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang="fr-FR";utterance.rate=1;window.speechSynthesis.speak(utterance);}
 
