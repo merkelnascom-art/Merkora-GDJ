@@ -9,6 +9,7 @@ const items = [
   ["Catalogue", "/catalogue"],
   ["Accompagnement", "/idp"],
   ["Devis", "/account/quotes"],
+  ["Évolutions", "/account/evolutions"],
   ["Factures", "/account/invoices"],
   ["Portefeuille GDJ", "/account/wallet"],
   ["Mon organisation", "/account/organization"],
