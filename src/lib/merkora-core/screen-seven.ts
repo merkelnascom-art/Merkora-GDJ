@@ -16,7 +16,7 @@ export interface WorkspaceRole extends SolutionProductRole {
 
 export interface WorkspaceEvent {
   id: string;
-  kind: "customer_order_created" | "staff_attendance_recorded" | "learner_grade_published";
+  kind: "customer_order_created" | "staff_attendance_recorded" | "learner_grade_published" | "project_action";
   title: string;
   description: string;
   visibleToRoleIds: string[];
@@ -150,8 +150,29 @@ export function addWorkspaceRole(
 export function simulateWorkspaceAction(
   plan: WorkspacePlan,
   kind: WorkspaceEvent["kind"],
+  actionTitle?: string,
+  actorRoleId?: string,
 ): WorkspacePlan {
-  const targets: Record<WorkspaceEvent["kind"], { title: string; description: string; roleIds: string[] }> = {
+  if (kind === "project_action") {
+    const title = actionTitle?.trim();
+    if (!title) throw new Error("Choisis une fonctionnalité du projet à simuler.");
+    const activeRoleIds = new Set(plan.roles.filter((role) => role.enabled).map((role) => role.id));
+    const actor = actorRoleId && activeRoleIds.has(actorRoleId)
+      ? actorRoleId
+      : plan.roles.find((role) => role.enabled && role.scope !== "owner")?.id;
+    const visibleToRoleIds = [...new Set(["project_owner_admin", actor].filter((id): id is string => Boolean(id && activeRoleIds.has(id))) )];
+    const event: WorkspaceEvent = {
+      id: `demo-event-${plan.events.length + 1}`,
+      kind,
+      title,
+      description: `Simulation de la fonctionnalité « ${title} » depuis l'espace sélectionné. Aucun enregistrement réel ni aucune opération externe ne sont déclenchés.`,
+      visibleToRoleIds,
+      createdAt: new Date().toISOString(),
+    };
+    return { ...plan, events: [event, ...plan.events] };
+  }
+
+  const targets: Record<Exclude<WorkspaceEvent["kind"], "project_action">, { title: string; description: string; roleIds: string[] }> = {
     customer_order_created: {
       title: "Nouvelle commande client",
       description: "La commande apparaît dans le suivi commercial et dans la vue de pilotage du propriétaire.",
@@ -168,12 +189,12 @@ export function simulateWorkspaceAction(
       roleIds: ["project_owner_admin", "learner", "teacher"],
     },
   };
-  const target = targets[kind];
+  const target = targets[kind as Exclude<WorkspaceEvent["kind"], "project_action">];
   const visibleToRoleIds = target.roleIds.filter((id) =>
     plan.roles.some((role) => role.id === id && role.enabled),
   );
   const event: WorkspaceEvent = {
-    id: `demo-event-${plan.events.length + 1}`,
+    id: `demo-event-${plan.version + 1}`,
     kind,
     title: target.title,
     description: target.description,
@@ -181,6 +202,46 @@ export function simulateWorkspaceAction(
     createdAt: new Date().toISOString(),
   };
   return { ...plan, events: [event, ...plan.events], version: plan.version + 1 };
+}
+
+const permissionLabels: Record<string, string> = {
+  manage_product: "Gérer le produit",
+  manage_users: "Gérer les utilisateurs",
+  manage_roles: "Gérer les rôles",
+  view_all_activity: "Consulter toute l'activité",
+  manage_settings: "Gérer les paramètres",
+  use_product: "Utiliser le produit",
+  manage_own_profile: "Gérer son profil",
+  view_public_content: "Consulter le contenu public",
+  submit_public_request: "Envoyer une demande",
+  view_orders: "Consulter les commandes",
+  manage_orders: "Gérer les commandes",
+  contact_customers: "Contacter les clients",
+  view_inventory: "Consulter le stock",
+  manage_inventory: "Gérer le stock",
+  record_attendance: "Enregistrer les présences",
+  view_assigned_people: "Consulter les personnes affectées",
+  view_attendance: "Consulter les présences",
+  review_attendance: "Contrôler les présences",
+  approve_corrections: "Valider les corrections",
+  manage_availability: "Gérer les disponibilités",
+  manage_bookings: "Gérer les réservations",
+  verify_booking: "Vérifier une réservation",
+  record_checkin: "Enregistrer une arrivée",
+  view_finance: "Consulter les finances",
+  record_transactions: "Enregistrer les opérations",
+  view_reports: "Consulter les rapports",
+  review_expenses: "Contrôler les dépenses",
+  approve_expenses: "Approuver les dépenses",
+  manage_learning_content: "Gérer les contenus pédagogiques",
+  record_assessments: "Enregistrer les évaluations",
+  view_learning_content: "Consulter les contenus pédagogiques",
+  complete_assessments: "Réaliser les évaluations",
+  view_own_progress: "Consulter sa progression",
+};
+
+export function getWorkspacePermissionLabel(permission: string): string {
+  return permissionLabels[permission] ?? permission.replace(/_/g, " ");
 }
 
 export function getWorkspaceRoleSummary(role: WorkspaceRole): string {
