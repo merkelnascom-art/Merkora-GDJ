@@ -1,3 +1,4 @@
+import { MerkoraAssistant } from "@/components/assistant/merkora-assistant";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-badge";
@@ -132,6 +133,7 @@ export default async function AccountPage() {
           <footer className="mk-account-footer"><Link href="/" className="mk-account-footer-brand">M <strong>MerKora GDJ</strong></Link><span>L'intelligence pour comprendre. La technologie pour réaliser.</span><span>© {new Date().getFullYear()} MerKora GDJ</span></footer>
         </div>
       </section>
+      <MerkoraAssistant />
     </main>
   );
 }
