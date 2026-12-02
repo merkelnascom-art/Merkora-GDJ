@@ -89,11 +89,8 @@ export async function POST(request: NextRequest) {
     raw_payload: event,
   });
 
-  if (error?.code === "23505") {
-    // FeexPay may retry the same delivery or manually resend the same final event.
-    return NextResponse.json({ received: true, duplicate: true }, { headers: { "Cache-Control": "no-store" } });
-  }
-  if (error) {
+  const duplicate = error?.code === "23505";
+  if (error && !duplicate) {
     return NextResponse.json({ error: "Notification FeexPay vérifiée mais impossible à enregistrer." }, { status: 503 });
   }
 
@@ -123,6 +120,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     received: true,
     recorded: true,
+    duplicate,
     linkedToPayin: linked,
     status,
     settlement: "awaiting_provider_status_verification",
