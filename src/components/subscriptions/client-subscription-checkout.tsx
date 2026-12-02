@@ -20,7 +20,7 @@ type SubscriptionRow = {
   expires_at: string | null;
   grace_until: string | null;
   project_order_quota?: { limit: number; used: number; remaining: number; period_started_at: string };
-  mockup_quota?: { limit: number; used: number; remaining: number; tier: string; period_started_at: string };
+  mockup_quota?: { limit: number; used: number; remaining: number; tier: string; maxProjectComplexity: string; period_started_at: string };
 };
 
 const money = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
@@ -168,6 +168,7 @@ export function ClientSubscriptionCheckout() {
               : "Indisponible"],
             ["Maquettes générées", subscription.mockup_quota ? `${subscription.mockup_quota.used}/${subscription.mockup_quota.limit} utilisées · ${subscription.mockup_quota.remaining} restante(s)` : "Indisponible"],
             ["Niveau de maquette", subscription.mockup_quota?.tier === "creator" ? "Créateur" : subscription.mockup_quota?.tier === "organization" ? "Organisation" : "Simple"],
+            ["Complexité de projet autorisée", subscription.mockup_quota?.maxProjectComplexity === "standard" ? "Standard" : subscription.mockup_quota?.maxProjectComplexity === "complex" ? "Complexe" : subscription.mockup_quota?.maxProjectComplexity === "very_complex" ? "Très complexe" : "Simple"],
             ["Renouvellement automatique", subscription.auto_renew_enabled ? "Activé" : "Désactivé"],
           ].map(([label, value]) => <div key={label} style={{ padding: 9, borderRadius: 8, background: "#fff" }}><small style={{ display: "block", color: "#8394a4", fontSize: 9 }}>{label}</small><strong style={{ display: "block", marginTop: 4, fontSize: 11 }}>{value}</strong></div>)}
         </div>
