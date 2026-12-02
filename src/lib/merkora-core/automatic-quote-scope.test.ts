@@ -79,6 +79,50 @@ describe("automatic quote scope", () => {
     expect(result.quote.lines.filter((line) => line.status === "included")).toHaveLength(1);
   });
 
+  it("derives billing mode, role, billing key and fixed quantity from the tariff registry", () => {
+    const items = buildAutomaticScopeItems({
+      domainIds: ["publishing"],
+      components: [{
+        id: "book",
+        title: "Livre A",
+        status: "accepted",
+        pricing: {
+          capabilityId: "book.base",
+          tariffRuleId: "book-base",
+          billingTreatment: "included",
+          commercialRole: "external_cost",
+          billingKey: "free",
+          quantity: 999,
+        },
+      }],
+      tariffRules: rules,
+    });
+
+    expect(items[0]).toMatchObject({
+      tariffRuleId: "book-base",
+      billingTreatment: "billable",
+      commercialRole: "module",
+      billingKey: "book.base",
+      quantity: 1,
+    });
+  });
+
+  it("does not let a mismatched capability identifier select another tariff", () => {
+    const items = buildAutomaticScopeItems({
+      domainIds: ["publishing"],
+      components: [{
+        id: "book",
+        title: "Livre A",
+        status: "accepted",
+        pricing: { capabilityId: "book.page" },
+      }],
+      tariffRules: rules,
+    });
+
+    expect(items[0].billingTreatment).toBe("manual_review");
+    expect(items[0].tariffRuleId).toBeUndefined();
+  });
+
   it("does not invent a price when a selected capability has no tariff", () => {
     const items = buildAutomaticScopeItems({
       domainIds: ["games"],
