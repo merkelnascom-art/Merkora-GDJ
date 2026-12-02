@@ -22,6 +22,7 @@ type Invoice = {
   gdj_payment_enabled: boolean;
   payment_status: string;
   paymentEvaluation: PaymentEvaluation;
+  monnizPaymentRequest?: null | { id:string; external_reference:string; payer_name:string; status:string; review_note:string|null; amount_xof:number; created_at:string };
   payment: null | {
     payment_reference: string;
     amount_gdj: number;
@@ -234,6 +235,16 @@ export function ClientGdjInvoicesPanel() {
                 <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Solde portefeuille</div><strong style={{ display: "block", marginTop: 5 }}>{formatGdj(data.wallet.availableGdj)}</strong></div>
               </div>
 
+              {!paid && invoice.monnizPaymentRequest?.status === "pending_review" && <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: "rgba(18,107,250,.12)", color: "#d5e2ff", fontSize: 12 }}>
+                <strong>Paiement Monniz reçu · vérification en cours</strong>
+                <div style={{ marginTop: 4 }}>Référence : {invoice.monnizPaymentRequest.external_reference} · {formatXof(Number(invoice.monnizPaymentRequest.amount_xof))}</div>
+                <div style={{ marginTop: 4 }}>La facture sera acquittée après validation manuelle par MerKora.</div>
+              </div>}
+              {!paid && invoice.monnizPaymentRequest?.status === "rejected" && <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: "rgba(180,50,50,.13)", color: "#ffc2bb", fontSize: 12 }}>
+                <strong>Demande Monniz refusée</strong>
+                <div style={{ marginTop: 4 }}>Motif : {invoice.monnizPaymentRequest.review_note || "Le paiement n'a pas pu être validé."}</div>
+                <div style={{ marginTop: 4 }}>Tu peux effectuer un nouveau paiement et soumettre une nouvelle référence.</div>
+              </div>}
               {paid && invoice.payment && <div style={{ padding: 12, borderRadius: 10, background: "rgba(40,140,100,.12)", color: "#b5ead0", fontSize: 12 }}>
                 <strong>Reçu : {invoice.payment.payment_reference}</strong>
                 <div style={{ marginTop: 4 }}>{formatGdj(invoice.payment.amount_gdj)} · {new Date(invoice.payment.created_at).toLocaleString("fr-FR")}</div>
