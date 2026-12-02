@@ -31,10 +31,10 @@ export async function GET() {
       remaining: number;
       period_started_at: string;
     };
-    mockup_quota: { limit: number; used: number; remaining: number; tier: string; maxProjectComplexity: string; period_started_at: string };
+    mockup_quota: { limit: number; used: number; remaining: number; perProjectLimit: number; totalUsed: number; projects: Array<{ project_id: string; used: number; remaining: number; limit: number }>; tier: string; maxProjectComplexity: string; modificationsPerProject: number; period_started_at: string };
   };
   let subscription: SubscriptionWithOrderQuota | null = subscriptionRecord
-    ? { ...subscriptionRecord, project_order_quota: { limit: 0, used: 0, remaining: 0, period_started_at: subscriptionRecord.period_started_at }, mockup_quota: { limit: 0, used: 0, remaining: 0, tier: "simple", maxProjectComplexity: "simple", period_started_at: subscriptionRecord.period_started_at } }
+    ? { ...subscriptionRecord, project_order_quota: { limit: 0, used: 0, remaining: 0, period_started_at: subscriptionRecord.period_started_at }, mockup_quota: { limit: 0, used: 0, remaining: 0, perProjectLimit: 0, totalUsed: 0, projects: [], tier: "simple", maxProjectComplexity: "simple", modificationsPerProject: 0, period_started_at: subscriptionRecord.period_started_at } }
     : null;
   if (subscriptionRecord) {
     const planId = subscriptionRecord.plan_id as SubscriptionPlanId;
@@ -48,28 +48,42 @@ export async function GET() {
     }
     const limit = SUBSCRIPTION_PLANS[planId]?.projectOrdersPerPeriod ?? 0;
     const used = count ?? 0;
-    const { count: mockupCount, error: mockupUsageError } = await supabase.from("client_mockup_generation_usage")
-      .select("id", { count: "exact", head: true })
+    const { data: planRule, error: planRuleError } = await supabase.from("pctd_subscription_plan_rules")
+      .select("project_order_quota,mockups_per_project,modifications_per_project,is_active")
+      .eq("plan_id", planId).maybeSingle();
+    if (planRuleError) return NextResponse.json({ error: "Impossible de lire les règles de cette formule." }, { status: 503 });
+    const { data: mockupRows, error: mockupUsageError } = await supabase.from("client_mockup_generation_usage")
+      .select("project_id,status")
       .eq("subscription_id", subscriptionRecord.id)
       .eq("period_started_at", periodStartedAt)
       .in("status", ["reserved", "completed"]);
-    if (mockupUsageError) return NextResponse.json({ error: "Impossible de lire les droits de maquette de cette période." }, { status: 503 });
-    const mockupLimit = SUBSCRIPTION_PLANS[planId]?.mockupsPerPeriod ?? 0;
-    const mockupUsed = mockupCount ?? 0;
+    if (mockupUsageError) return NextResponse.json({ error: "Impossible de lire les droits de maquette par projet." }, { status: 503 });
+    const effectiveOrderLimit = planRule?.is_active ? Number(planRule.project_order_quota) : (SUBSCRIPTION_PLANS[planId]?.projectOrdersPerPeriod ?? 0);
+    const mockupLimit = planRule?.is_active ? Number(planRule.mockups_per_project) : (SUBSCRIPTION_PLANS[planId]?.mockupsPerProject ?? 0);
+    const projectsUsage = new Map<string, number>();
+    for (const row of mockupRows ?? []) projectsUsage.set(row.project_id, (projectsUsage.get(row.project_id) ?? 0) + 1);
+    const projects = [...projectsUsage.entries()].map(([project_id, projectUsed]) => ({
+      project_id, used: projectUsed, limit: mockupLimit, remaining: Math.max(0, mockupLimit - projectUsed),
+    }));
+    const totalUsed = [...projectsUsage.values()].reduce((sum, value) => sum + value, 0);
     subscription = {
       ...subscriptionRecord,
       project_order_quota: {
-        limit,
+        limit: effectiveOrderLimit,
         used,
-        remaining: Math.max(0, limit - used),
+        remaining: Math.max(0, effectiveOrderLimit - used),
         period_started_at: periodStartedAt,
       },
       mockup_quota: {
         limit: mockupLimit,
-        used: mockupUsed,
-        remaining: Math.max(0, mockupLimit - mockupUsed),
+        used: totalUsed,
+        remaining: 0,
+        perProjectLimit: mockupLimit,
+        totalUsed,
+        projects,
         tier: SUBSCRIPTION_PLANS[planId]?.mockupTier ?? "simple",
         maxProjectComplexity: SUBSCRIPTION_PLANS[planId]?.maxProjectComplexity ?? "simple",
+        modificationsPerProject: planRule?.is_active ? Number(planRule.modifications_per_project) : (SUBSCRIPTION_PLANS[planId]?.includedModificationsPerProject ?? 0),
         period_started_at: periodStartedAt,
       },
     };
