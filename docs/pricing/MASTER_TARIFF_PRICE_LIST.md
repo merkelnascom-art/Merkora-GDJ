@@ -2,7 +2,7 @@
 
 > Référentiel de reconstruction accessible. Les montants sont exprimés en FCFA et leur équivalent GDJ (1 FCFA = 4 GDJ). Les niveaux de complexité sont : bas/simple 0,8×, moyen/standard 1×, élevé/complexe 1,35×, très élevé 1,75×. Les prestations récurrentes (mois/an/usage) conservent un prix fixe, quelle que soit la complexité.
 
-**200 prestations client** · **6 coûts internes** · **206 entrées au total**.
+**201 prestations client** · **6 coûts internes** · **207 entrées au total**.
 
 ## Prestations facturables au client
 
@@ -243,6 +243,9 @@
 | DSN-002 | UI | Maquette UX/UI | 16 000 FCFA / 64 000 GDJ | 20 000 FCFA / 80 000 GDJ | 27 000 FCFA / 108 000 GDJ | 35 000 FCFA / 140 000 GDJ | projet |
 | DSN-003 | Interface | Refonte d'interface | 20 000 FCFA / 80 000 GDJ | 25 000 FCFA / 100 000 GDJ | 33 750 FCFA / 135 000 GDJ | 43 750 FCFA / 175 000 GDJ | projet |
 | DSN-004 | Design system | Système de composants | 24 000 FCFA / 96 000 GDJ | 30 000 FCFA / 120 000 GDJ | 40 500 FCFA / 162 000 GDJ | 52 500 FCFA / 210 000 GDJ | projet |
+| VIS-001 | Maquettes IA | Génération visuelle supplémentaire hors quota | 500 FCFA / 2 000 GDJ | 500 FCFA / 2 000 GDJ | 500 FCFA / 2 000 GDJ | 500 FCFA / 2 000 GDJ | maquette |
+
+Les quotas inclus de génération visuelle par période sont : Découverte 1, Essentiel 3, Créateur 10 et Organisation 30. Au-delà, chaque génération supplémentaire est facturée 500 FCFA (2 000 GDJ) après confirmation du code portefeuille. Les niveaux de maquette progressent de Simple à Créateur puis Organisation selon l’offre.
 
 ### Abonnements
 
