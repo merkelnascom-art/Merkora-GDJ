@@ -38,7 +38,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlan> = 
   decouverte: {
     id: "decouverte", label: "Découverte", priceXof: { monthly: 0, yearly: 0 },
     gdjEquivalentMonthly: 0, initialBonusGdj: 0, renewalBaseGdj: 0, renewalLoyaltyGdj: 0,
-    activeProjects: 1, projectOrdersPerPeriod: 0, mockupTier: "simple", simpleMockupsPerPeriod: 1, mockupsPerProject: 1, mockupsPerPeriod: 1, includedModificationsPerProject: 0, maxProjectComplexity: "simple",
+    activeProjects: 1, projectOrdersPerPeriod: 0, mockupTier: "simple", simpleMockupsPerPeriod: 0, mockupsPerProject: 0, mockupsPerPeriod: 0, includedModificationsPerProject: 0, maxProjectComplexity: "simple",
     users: 1, prototypesPerProject: 1, workspaces: 1, invitedClients: 0,
     organizationGraceDays: 0, graceDays: 0, autoRenewDefault: false,
   },
