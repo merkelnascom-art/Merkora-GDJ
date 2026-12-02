@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   SUBSCRIPTION_PLANS,
+  evaluateMockupGeneration,
+  canUseProjectComplexity,
   isAdminSubscriptionStatus,
   canCreatePrototype,
   canUseSubscriptionResource,
@@ -37,6 +39,28 @@ describe("MerKora subscription entitlements", () => {
     expect(canUseSubscriptionResource("createur", { ...usage, invitedClients: 5 }, "invitedClients")).toBe(false);
     expect(canCreatePrototype("essentiel", 1)).toBe(true);
     expect(canCreatePrototype("essentiel", 2)).toBe(false);
+  });
+
+
+  it("sets explicit mockup quotas and progressively higher project complexity by plan", () => {
+    expect(SUBSCRIPTION_PLANS.decouverte.mockupsPerPeriod).toBe(1);
+    expect(SUBSCRIPTION_PLANS.essentiel.mockupsPerPeriod).toBe(3);
+    expect(SUBSCRIPTION_PLANS.createur.mockupsPerPeriod).toBe(10);
+    expect(SUBSCRIPTION_PLANS.organisation.mockupsPerPeriod).toBe(30);
+    expect(canUseProjectComplexity("essentiel", "standard")).toBe(true);
+    expect(canUseProjectComplexity("essentiel", "complex")).toBe(false);
+    expect(canUseProjectComplexity("createur", "complex")).toBe(true);
+    expect(canUseProjectComplexity("organisation", "very_complex")).toBe(true);
+  });
+
+  it("allows included mockups only within the current active subscription quota", () => {
+    expect(evaluateMockupGeneration({ planId: "essentiel", used: 2, subscriptionActive: true }))
+      .toMatchObject({ allowed: true, included: true, limit: 3, remainingAfterGeneration: 0, tier: "simple" });
+    expect(evaluateMockupGeneration({ planId: "createur", used: 10, subscriptionActive: true }))
+      .toMatchObject({ allowed: false, reason: "quota_exhausted", overagePriceXof: 1000, tier: "creator" });
+    expect(evaluateMockupGeneration({ planId: "organisation", used: 0, subscriptionActive: false }))
+      .toMatchObject({ allowed: false, reason: "subscription_inactive" });
+    expect(() => evaluateMockupGeneration({ planId: "essentiel", used: -1, subscriptionActive: true })).toThrow();
   });
 
   it("requires an explicit contract seat limit for Organisation", () => {
