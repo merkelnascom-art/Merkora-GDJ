@@ -164,11 +164,7 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
   const primaryItems = input.items.filter((item) =>
     item.commercialRole === primaryRole && item.billingTreatment === "billable"
   );
-  const fullyIncludedModularScope =
-    input.commercialMode === "custom_modular" &&
-    input.items.some((item) => item.commercialRole === "module") &&
-    input.items.every((item) => item.billingTreatment === "included");
-  if (primaryItems.length === 0 && !fullyIncludedModularScope) {
+  if (primaryItems.length === 0) {
     reviewReasons.push({
       itemId: "__quote__",
       code: "missing_primary_line",
@@ -441,6 +437,20 @@ export function buildAutomaticQuote(input: AutomaticQuoteInput): AutomaticQuote 
       status: "priced",
       tariffRuleId: rule.id,
       unitLabel: rule.unitLabel ?? item.unitLabel,
+    });
+  }
+
+  const requiresPositiveProjectService =
+    input.commercialMode === "custom_modular" || input.commercialMode === "packaged_product";
+  const hasPositiveServiceLine = lines.some((line) =>
+    line.status === "priced" && line.commercialRole !== "external_cost" && line.amountXof > 0
+  );
+  if (requiresPositiveProjectService && !hasPositiveServiceLine &&
+      !reviewReasons.some((reason) => reason.code === "missing_primary_line")) {
+    reviewReasons.push({
+      itemId: "__quote__",
+      code: "missing_primary_line",
+      message: "Un devis de projet doit contenir au moins une prestation MerKora facturable à un montant strictement positif. Aucun devis à zéro ne peut être accepté.",
     });
   }
 
