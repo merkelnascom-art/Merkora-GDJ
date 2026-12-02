@@ -1,5 +1,6 @@
-import { ProjectTrash } from "@/components/projects/project-trash";
 "use client";
+
+import { ProjectTrash } from "@/components/projects/project-trash";
 
 import { ProjectDeletionButton } from "@/components/projects/project-deletion-button";
 
