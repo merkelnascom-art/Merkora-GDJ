@@ -76,7 +76,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
     try {
       const parsed = JSON.parse(scopes[request.id] ?? initialScope(request));
       if (!Array.isArray(parsed)) throw new Error("Le périmètre doit être une liste JSON.");
-      const mode = modes[request.id] ?? "custom_modular";
+      const mode = modes[request.id] ?? (request.payload?.isEvolutionRequest === true ? "standalone_service" : "custom_modular");
       const role = mode === "packaged_product" ? "package"
         : mode === "standalone_service" ? "standalone_service"
         : mode === "external_costs" ? "external_cost" : "module";
@@ -169,7 +169,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
         const quote = result?.quote;
         const isPublished = result?.status === "published";
         const journey = journeys[request.id] ?? "drt";
-        const mode = modes[request.id] ?? "custom_modular";
+        const mode = modes[request.id] ?? (request.payload?.isEvolutionRequest === true ? "standalone_service" : "custom_modular");
         const approval = asRecord(request.payload?.designApproval);
         const dossier = asRecord(request.payload?.projectDossier);
         const proposal = asRecord(dossier?.proposal);
@@ -194,7 +194,7 @@ export function PctdQuoteComposer({ requests, tariffs }: { requests: RequestRow[
           <article key={request.id} style={{ background: "#fff", border: "1px solid #e0e8ea", borderRadius: 14, padding: 18 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
               <div>
-                <div style={{ color: "#168263", fontSize: 10, fontWeight: 800 }}>DEMANDE · {request.project_id}</div>
+                <div style={{ color: "#168263", fontSize: 10, fontWeight: 800 }}>{request.payload?.isEvolutionRequest === true ? "ÉVOLUTION DE PROJET" : "DEMANDE"} · {request.project_id}</div>
                 <h2 style={{ margin: "6px 0", fontSize: 18, color: "#173642" }}>{request.project_title}</h2>
                 <div style={{ color: "#70848b", fontSize: 11 }}>{request.user_email} · {new Date(request.created_at).toLocaleDateString("fr-FR")}</div>
               </div>
