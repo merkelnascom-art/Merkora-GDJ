@@ -68,9 +68,10 @@ export async function POST(request: NextRequest) {
 
   const reference = optionalText(event.reference, 160);
   const status = optionalText(event.status, 40)?.toUpperCase();
-  const eventType = optionalText(request.headers.get("x-feexpay-event"), 100);
+  const eventType = optionalText(request.headers.get("x-feexpay-event"), 100) ??
+    (status === "SUCCESSFUL" ? "transaction.successful" : status === "FAILED" ? "transaction.failed" : null);
   const amount = Number(event.amount);
-  if (!reference || !status || !eventType || !Number.isSafeInteger(amount) || amount <= 0) {
+  if (!reference || !status || !eventType || !["SUCCESSFUL", "FAILED"].includes(status) || !Number.isSafeInteger(amount) || amount <= 0) {
     return NextResponse.json({ error: "Référence, statut, événement ou montant invalide." }, { status: 400 });
   }
   if (!headers.deliveryId || headers.deliveryId.length > 160) {
