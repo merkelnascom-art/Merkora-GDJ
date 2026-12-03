@@ -181,8 +181,8 @@ export function buildSolutionProposal(
   const candidateProjectName = profile?.projectName.trim() || explicitIdentity || activity;
   const isConciseProjectName = candidateProjectName.length >= 3 &&
     candidateProjectName.length <= 80 &&
-    !/[.!?;:\\n]/.test(candidateProjectName) &&
-    !/^(?:je veux|nous voulons|j'aimerais|j’aimerais|ce que je veux|mon objectif)\\b/i.test(candidateProjectName);
+    !/[.!?;:\n]/.test(candidateProjectName) &&
+    !/^(?:je veux|nous voulons|j'aimerais|j’aimerais|ce que je veux|mon objectif)\b/i.test(candidateProjectName);
   const projectLabel = isConciseProjectName ? candidateProjectName : "Projet personnalisé";
   const title = projectLabel;
 
