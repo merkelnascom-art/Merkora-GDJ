@@ -59,11 +59,12 @@ async function findAuthUserIdByEmail(
 }
 
 async function loadProject(supabase: NonNullable<ReturnType<typeof getSupabaseAdminClient>>, id: string) {
-  const { data, error } = await supabase
-    .from("client_requests")
-    .select("id,user_id,user_email,project_id,project_title,payload,admin_status,admin_note,created_at,updated_at")
-    .or(`id.eq.${id},project_id.eq.${id}`)
-    .maybeSingle();
+  const selection = "id,user_id,user_email,project_id,project_title,payload,admin_status,admin_note,created_at,updated_at";
+  const query = supabase.from("client_requests").select(selection);
+  const { data, error } = await ( /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+    ? query.eq("id", id)
+    : query.eq("project_id", id)
+  ).maybeSingle();
   if (error) throw error;
   return data;
 }
@@ -163,12 +164,14 @@ export async function POST(request: Request, context: { params: Promise<{ segmen
         return jsonError("Devis invalide : snapshot, totalAmount, currency et validUntil sont requis.", 400);
       }
 
+      const adminUserId = await findAuthUserIdByEmail(supabase, MERKORA_ADMIN_EMAIL);
+      if (!adminUserId) return jsonError("Compte administrateur MerKora introuvable dans Supabase Auth.", 503);
       const { data: quote, error: quoteError } = await supabase
         .from("client_quotes")
         .upsert({
           request_id: project.id,
           client_user_id: project.user_id,
-          created_by: project.user_id,
+          created_by: adminUserId,
         }, { onConflict: "request_id" })
         .select("id")
         .single();
@@ -192,7 +195,7 @@ export async function POST(request: Request, context: { params: Promise<{ segmen
           total_amount: totalAmount,
           valid_until: validUntil,
           published_at: null,
-          created_by: project.user_id,
+          created_by: adminUserId,
         })
         .select("id,quote_id,version_number,currency,total_amount,valid_until,published_at,created_at")
         .single();
