@@ -19,7 +19,7 @@ import {
 } from "../../src/lib/merkora-core/solution-catalog";
 import type { ProjectUnderstanding } from "../../src/lib/merkora-core/project-diagnostic";
 import type { ProductDefinitionSession } from "../../src/lib/merkora-core/product-definition";
-import { canAdvanceSolutionProfileStep, SOLUTION_PROFILE_QUESTIONS } from "../../src/lib/merkora-core/solution-profile-wizard";
+import { canAdvanceSolutionProfileStep, SOLUTION_PROFILE_QUESTIONS, suggestProjectName } from "../../src/lib/merkora-core/solution-profile-wizard";
 
 const DOSSIER_KEY = "merkora-v2-project-understanding";
 const DEFINITION_KEY = "merkora-v2-product-definition-session";
@@ -83,7 +83,7 @@ export default function SolutionProposalPage() {
 
       setDossier(loadedDossier);
       setDefinition(loadedDefinition);
-      const activity = loadedDossier.items.find((item) => item.status === "user_stated" && item.dimension === "activity")?.value ?? "";
+      const suggestedProjectName = suggestProjectName(loadedDossier);
       const storedProfileRaw = window.sessionStorage.getItem(PROFILE_KEY);
       const storedProfile = storedProfileRaw ? JSON.parse(storedProfileRaw) as SolutionProductProfile : null;
       if (storedProfile) {
@@ -99,7 +99,7 @@ export default function SolutionProposalPage() {
       } else {
         const draftRaw = window.sessionStorage.getItem(PROFILE_DRAFT_KEY);
         const draft = draftRaw ? JSON.parse(draftRaw) as { profile?: Partial<ProfileDraft>; step?: number } : null;
-        setProfileDraft((current) => ({ ...current, projectName: activity, ...draft?.profile }));
+        setProfileDraft((current) => ({ ...current, projectName: suggestedProjectName, ...draft?.profile }));
         setProfileStep(Math.min(4, Math.max(0, draft?.step ?? 0)));
         setNeedsProfile(true);
       }
@@ -261,7 +261,7 @@ export default function SolutionProposalPage() {
                   value={profileDraft.projectName}
                   onChange={(event) => updateProfileDraft({ projectName: event.target.value })}
                   placeholder="Ex. : Aéro Service"
-                  maxLength={100}
+                  maxLength={80}
                 />
               </label>
             )}
