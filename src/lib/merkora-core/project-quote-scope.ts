@@ -137,7 +137,7 @@ function findMetierTariff(
       const matched = distinctiveTokens.filter((token) => context.has(token)).length;
       return { rule, score: distinctiveTokens.length ? matched / distinctiveTokens.length : 0, matched };
     })
-    .filter((candidate) => candidate.matched > 0 && candidate.score >= 0.5)
+    .filter((candidate) => candidate.matched > 0 && candidate.matched === tokens(candidate.rule.name).size)
     .sort((a, b) => b.score - a.score || b.matched - a.matched);
 
   if (candidates.length === 0) return undefined;
@@ -167,12 +167,17 @@ export function buildProjectQuoteScope(input: BuildProjectQuoteScopeInput): Proj
   const productTypeId = proposal.productProfile?.productTypeId ?? plan.productTypeId;
   const complexity = projectComplexity(proposal, plan);
   const matchedMetier = findMetierTariff(proposal, tariffRules);
-  const rule = matchedMetier ?? findProductTypeFallback(productTypeId, tariffRules);
-  const selection = matchedMetier
-    ? "metier_match"
-    : rule
-      ? "product_type_fallback"
-      : "needs_review";
+  const productTypeBase = findProductTypeFallback(productTypeId, tariffRules);
+  // A métier-specific tariff can raise the base price, but a low-priced
+  // subdomain tariff must never undercut the selected product type itself.
+  const rule = matchedMetier && productTypeBase
+    ? (matchedMetier.unitPriceXof >= productTypeBase.unitPriceXof ? matchedMetier : productTypeBase)
+    : matchedMetier ?? productTypeBase;
+  const selection = !rule
+    ? "needs_review"
+    : rule === matchedMetier
+      ? "metier_match"
+      : "product_type_fallback";
 
   const domainId = rule?.domainIds?.find((domain) =>
     expandTariffDomainIds(proposal.productProfile?.domainIds ?? []).includes(domain),
