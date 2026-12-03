@@ -47,7 +47,12 @@ export function canAdvanceSolutionProfileStep(
   step: number,
   answers: SolutionProfileAnswers,
 ): boolean {
-  if (step === 0) return answers.projectName.trim().length > 0 && answers.projectName.trim().length <= 80;
+  if (step === 0) {
+    const name = answers.projectName.trim();
+    return name.length >= 3 && name.length <= 80 &&
+      !/[.!?;:\n]/.test(name) &&
+      !/^(?:je veux|nous voulons|j'aimerais|j’aimerais|ce que je veux|mon objectif)\b/i.test(name);
+  }
   if (step === 1) return Boolean(answers.productTypeId);
   return step >= 2 && step < SOLUTION_PROFILE_QUESTIONS.length;
 }
