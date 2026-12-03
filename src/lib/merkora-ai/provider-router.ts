@@ -6,7 +6,8 @@ export type ProviderAttemptStatus =
   | "permission_denied"
   | "quota_or_rate_limit"
   | "provider_error"
-  | "network_error";
+  | "network_error"
+  | "not_configured";
 
 export interface ProviderAttempt {
   provider: MerkoraAIProvider;
@@ -30,7 +31,7 @@ export interface ProviderRouterInput {
 }
 
 function isTransientFailure(result: ProviderAttempt): boolean {
-  if (result.status === "network_error" || result.status === "quota_or_rate_limit") {
+  if (result.status === "network_error" || result.status === "quota_or_rate_limit" || result.status === "not_configured") {
     return true;
   }
 
