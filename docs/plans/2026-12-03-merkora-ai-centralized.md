@@ -1,0 +1,229 @@
+# MerKora AI Central Orchestration Implementation Plan
+
+> **For agentic workers:** Use the host's available task-by-task implementation workflow. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Make MerKora AI the shared conversational and operational intelligence across diagnosis, visual design, PCTD quoting, factory orchestration, and delivery while preserving the existing engines and their approval boundaries.
+
+**Architecture:** A server-side orchestrator receives the user's natural-language request, loads one authorized and versioned project dossier, selects a capability-specific workflow, and invokes existing MerKora engines through typed tools. OpenAI is the primary model and Gemini is the configured alternative; provider selection never changes business rules. Every AI suggestion is recorded separately from client/admin validation, and irreversible or paid actions remain behind existing server-side authorization gates.
+
+**Tech Stack:** Next.js 16 App Router, TypeScript, Supabase server client, Vercel AI Gateway / provider APIs, Vitest 5, GitHub Actions, Vercel Preview, Supabase Test.
+
+## Global Constraints
+
+- Work from `test/ai-keys-diagnostic` as the consolidation baseline. This implementation branch is `integration/merkora-ai-centralized`; changes return through a reviewed PR to the test branch.
+- No changes to `main`, Production Vercel, Production Supabase, production secrets, or live customer records.
+- No database migrations, schema changes, resets, or deletions in this implementation tranche.
+- Preserve the existing PCTD pricing contract: one global initial project price selected from the product-type base and eligible métier tariff, then the project-wide complexity multiplier (0.8 / 1 / 1.35 / 1.75). Never price every selected feature, role, integration, notification, or workspace as a separate initial project line.
+- Preserve all subscription plans, quotas, entitlements, GDJ rules, payment rules, and provider webhook contracts. The AI cannot modify these policies.
+- The active Test Supabase catalogue currently contains 233 PCTD tariff rows, 228 active rows, and 175 fixed project-price rows. The catalogue and tariff records are authoritative; the model must not invent prices.
+- Existing project evidence, user-confirmed facts, AI deductions, AI hypotheses, and client/admin approvals must remain distinguishable and versioned.
+- Ask adaptive questions one at a time. Reuse confirmed information and do not ask clients to decide technical details the system can safely recommend.
+- Client confirmation is required for scope, visual identity, material changes, and project acceptance. Admin authorization is required for quote publication, commercial exceptions, paid factory execution, and delivery release.
+- A generated mockup is a proposal, not a production application or an order to build. A successful factory build is not a production deployment.
+- Never expose provider keys, service-role credentials, private notes, or another customer's dossier to the browser or to the model context.
+- No automatic payment, refund, withdrawal, account deletion, quote publication, factory dispatch, external spend, merge to `main`, or Production deployment from an AI suggestion.
+
+---
+
+### Task 1: Define the shared MerKora AI runtime and provider routing
+
+**Files:**
+- Create: `src/lib/merkora-ai/contracts.ts`
+- Create: `src/lib/merkora-ai/provider-router.ts`
+- Create: `src/lib/merkora-ai/provider-router.test.ts`
+- Create: `src/lib/merkora-ai/orchestrator.ts`
+- Create: `src/lib/merkora-ai/orchestrator.test.ts`
+- Modify: `app/api/assistant/route.ts`
+- Reuse: `app/api/admin/ai-diagnostics/route.ts`
+- Reuse: `src/lib/ai/provider-diagnostics.ts`
+
+**Interfaces:**
+- `ProjectEvidence`: `{ id: string; value: unknown; source: "client" | "admin" | "catalogue" | "system" | "ai"; status: "proposed" | "confirmed" | "rejected" | "superseded"; version: number; createdAt: string }`.
+- `MerkoraProjectContext`: authorized project identity, journey, dossier version, evidence list, active proposal, workspace plan, quote snapshot reference, approvals, and unresolved questions.
+- `MerkoraIntent`: `"answer" | "diagnose" | "design" | "quote" | "factory_plan" | "delivery_review" | "project_change"`.
+- `ProviderResult`: provider/model, response, latency, status, and safe diagnostic metadata; never contains an API key.
+- `routeWithProviderFallback(input)`: OpenAI primary; Gemini alternative only when configured and permitted. Retry Gemini for transient OpenAI failures (timeout, network, 429, 5xx); do not silently bypass invalid-key or permission failures.
+- `orchestrateMerkoraRequest(input)`: returns a typed answer/proposal/next-question/tool-result and an audit summary; it never directly performs an irreversible commercial action.
+
+- [ ] **Step 1: Add the focused failing tests**
+
+Test provider selection for OpenAI success, transient OpenAI failure followed by Gemini success, missing Gemini configuration, both providers unavailable, invalid OpenAI key, and permission-denied responses. Assert that secrets are absent from results and logs. Test orchestrator intent classification and ensure an unknown or unauthorized project cannot be loaded.
+
+- [ ] **Step 2: Verify the relevant failures**
+
+Run: `npx vitest run src/lib/merkora-ai/provider-router.test.ts src/lib/merkora-ai/orchestrator.test.ts`
+
+Expected: tests fail because the contracts and routing behavior do not yet exist.
+
+- [ ] **Step 3: Implement the minimum runtime**
+
+Add typed contracts and a server-only provider router. Reuse the existing provider diagnostic classifier. Keep provider credentials in server environment variables. Use bounded timeouts and return explicit provider degradation states. Add the orchestrator as a policy-aware coordinator, not a second tariff or subscription engine. Replace the static-only assistant path with the orchestrator while retaining a deterministic safe fallback when both providers are unavailable.
+
+- [ ] **Step 4: Verify the focused pass**
+
+Run: `npx vitest run src/lib/merkora-ai/provider-router.test.ts src/lib/merkora-ai/orchestrator.test.ts`
+
+Expected: all provider and orchestrator contract tests pass.
+
+- [ ] **Step 5: Run affected integration checks**
+
+Run: `npm run typecheck` and `npx vitest run src/lib/ai/provider-diagnostics.test.ts src/lib/merkora-ai`
+
+Expected: no type errors; provider and orchestrator tests pass.
+
+- [ ] **Step 6: Commit the passing deliverable**
+
+`feat(ai): add central MerKora provider runtime`
+
+### Task 2: Connect the orchestrator to the shared project dossier and existing tools
+
+**Files:**
+- Create: `src/lib/merkora-ai/project-context.ts`
+- Create: `src/lib/merkora-ai/project-context.test.ts`
+- Create: `src/lib/merkora-ai/tool-registry.ts`
+- Create: `src/lib/merkora-ai/tool-registry.test.ts`
+- Create: `app/api/merkora-ai/route.ts`
+- Modify: `app/api/assistant/route.ts`
+- Port selectively from PR #89: `app/api/actions/merkora/v1/[...segments]/route.ts` and `CHATGPT_ACTIONS_SUPABASE.md`
+
+**Interfaces:**
+- `loadAuthorizedProjectContext(actor, projectId)`: loads only a project the authenticated client owns or an admin is authorized to access.
+- `MerkoraTool`: stable tool id, allowed actor roles, required project state, input schema, output schema, and execution class (`read`, `proposal`, `approval_required`).
+- Initial tools: read project dossier, append an AI proposal, ask/record the next adaptive question, build a visual brief, calculate a PCTD preview using the existing engine, prepare a factory plan, and prepare a delivery checklist.
+- `POST /api/merkora-ai`: authenticated conversation endpoint with project-scoped context and structured tool execution.
+
+- [ ] **Step 1: Add failing authorization and context tests**
+
+Test client ownership, admin access, unknown project, stale dossier version, cross-project tool invocation, rejected proposal, and append-only evidence history. Assert that an AI-generated value is never stored as client-confirmed evidence.
+
+- [ ] **Step 2: Verify the relevant failures**
+
+Run: `npx vitest run src/lib/merkora-ai/project-context.test.ts src/lib/merkora-ai/tool-registry.test.ts`
+
+Expected: tests fail because project-scoped context and tool permissions are not yet implemented.
+
+- [ ] **Step 3: Implement context and tool registry**
+
+Build a server-side context adapter over the existing Supabase schema and dossier formats. Use the authenticated server client and current RLS model; do not introduce a service-role shortcut for client requests. Reuse the GPT Actions route only after verifying the Test Preview service-role configuration and authenticated read/write path. Treat any data returned by tools as data, never as model instructions.
+
+- [ ] **Step 4: Verify the focused pass**
+
+Run: `npx vitest run src/lib/merkora-ai/project-context.test.ts src/lib/merkora-ai/tool-registry.test.ts`
+
+Expected: ownership, role, version, and provenance tests pass.
+
+- [ ] **Step 5: Run affected integration checks**
+
+Run: `npm run typecheck` and `npx vitest run src/lib/merkora-ai`
+
+Expected: context and tool contracts compile and pass.
+
+- [ ] **Step 6: Commit the passing deliverable**
+
+`feat(ai): connect MerKora AI to authorized project dossiers`
+
+### Task 3: Synchronize diagnosis, catalogue, visual studio, and PCTD
+
+**Files:**
+- Modify: `src/lib/merkora-core/project-diagnostic.ts` only where an adapter is required
+- Modify: `src/lib/merkora-core/solution-proposal.ts` only where an adapter is required
+- Reuse: `src/lib/merkora-core/project-quote-scope.ts`
+- Reuse: `src/lib/merkora-core/screen-seven-submission.ts`
+- Reuse: `src/lib/merkora-core/screen-seven-visual.ts`
+- Reuse: `src/lib/merkora-core/tariff-registry.ts`
+- Modify: `app/workspace-design/page.tsx` only after selectively porting and reviewing PR #85
+- Create: `src/lib/merkora-ai/engine-adapters.test.ts`
+
+**Interfaces:**
+- `diagnoseProject(context)`: produces evidence-backed findings, contradictions, and exactly one next question when more client information is required.
+- `buildVisualProposal(context)`: derives the visual brief and mockup model from confirmed project evidence, preserving client-accepted components and labeling AI suggestions.
+- `previewProjectQuote(context)`: calls `buildProjectQuoteScope` and `evaluateQuoteWithRegistry`; returns the existing global-project pricing result and tariff version.
+- `proposeProjectChange(context, changeRequest)`: versions the proposal, identifies affected screens/functions/permissions/price implications, and requests client confirmation before applying it.
+
+- [ ] **Step 1: Add failing cross-engine tests**
+
+Test that one confirmed dossier drives the next diagnostic question, mockup sections, project quote, and change-impact proposal. Test hybrid projects, unknown métiers, missing/ambiguous tariff, rejected suggestions, and project changes that affect scope. Assert that optional features remain in the dossier but do not become separate initial quote lines.
+
+- [ ] **Step 2: Verify the relevant failures**
+
+Run: `npx vitest run src/lib/merkora-ai/engine-adapters.test.ts`
+
+Expected: cross-engine tests fail because the adapters are not yet connected.
+
+- [ ] **Step 3: Implement adapters and selectively port the visual studio**
+
+Use the current PCTD engine as the sole pricing authority. Preserve the active catalogue as the source of truth. Review PR #85 file-by-file; do not merge its 104-commit divergent branch wholesale. Carry over only the universal visual studio and image-generation behavior that passes the current project contracts. Ensure generated assets are associated with the correct project and version before treating them as durable dossier content.
+
+- [ ] **Step 4: Verify the focused pass**
+
+Run: `npx vitest run src/lib/merkora-ai/engine-adapters.test.ts src/lib/merkora-core/project-quote-scope.test.ts src/lib/merkora-core/screen-seven-submission.test.ts`
+
+Expected: cross-engine, global-price, and submission tests pass.
+
+- [ ] **Step 5: Run affected integration checks**
+
+Run: `npm run typecheck` and `npm test`
+
+Expected: all unit tests and type checks pass; no subscription or tariff regressions.
+
+- [ ] **Step 6: Commit the passing deliverable**
+
+`feat(ai): synchronize diagnosis studio and PCTD`
+
+### Task 4: Connect factory planning, verification, and delivery under approval gates
+
+**Files:**
+- Reuse: `docs/architecture/factory-handoff-dispatcher-contract.md`
+- Reuse: `src/lib/merkora-core/factory-handoff-orchestration.ts` where present
+- Create: `src/lib/merkora-ai/factory-adapter.ts`
+- Create: `src/lib/merkora-ai/factory-adapter.test.ts`
+- Create: `src/lib/merkora-ai/delivery-review.ts`
+- Create: `src/lib/merkora-ai/delivery-review.test.ts`
+- Integrate only after audit: existing factory job/plan/approval routes and worker contracts from the factory runtime branch
+
+**Interfaces:**
+- `prepareFactoryPlan(context)`: creates a proposed, versioned plan and task breakdown; it does not dispatch a job.
+- `evaluateFactoryReadiness(context)`: checks exact plan version, client scope approval, admin review, execution authorization, AI consent, confirmed commercial launch/payment, and explicit external budget approval.
+- `buildDeliveryReview(context, artifacts)`: checks build/test results, artifact provenance, acceptance criteria, documentation, and unresolved issues.
+- `releaseDelivery(context)`: remains an admin-controlled action; AI may recommend readiness but cannot publish or deploy.
+
+- [ ] **Step 1: Add failing gate tests**
+
+Test missing payment, missing client scope approval, missing admin review, missing execution authorization, missing AI consent, missing external budget, duplicate dispatch, stale plan hash, failed build, and successful build awaiting human approval.
+
+- [ ] **Step 2: Verify the relevant failures**
+
+Run: `npx vitest run src/lib/merkora-ai/factory-adapter.test.ts src/lib/merkora-ai/delivery-review.test.ts`
+
+Expected: tests fail until the adapters enforce all gates.
+
+- [ ] **Step 3: Implement preparation and delivery review**
+
+Reuse the factory readiness contract and worker checks. AI can prepare tasks and explain blockers, but only a separately authorized staff action may dispatch a paid workflow. Successful build remains awaiting approval. No production deployment is added to this task.
+
+- [ ] **Step 4: Verify the focused pass**
+
+Run: `npx vitest run src/lib/merkora-ai/factory-adapter.test.ts src/lib/merkora-ai/delivery-review.test.ts`
+
+Expected: all gate and delivery-review cases pass.
+
+- [ ] **Step 5: Run full verification**
+
+Run: `npm run typecheck`, `npm test`, and `npm run build`.
+
+Expected: zero type errors, zero test failures, and a successful Next.js production build in the Preview branch.
+
+- [ ] **Step 6: Commit the passing deliverable**
+
+`feat(ai): orchestrate factory readiness and delivery review`
+
+## Test scenarios and unresolved evidence
+
+- Geek Electricorp and Kipage are requested end-to-end acceptance scenarios. Neither name currently appears in the Test Supabase `client_requests` or `user_project_dossiers` rows inspected on 2026-12-03. Their exact project briefs must be recovered from the relevant prior work or supplied before creating representative test fixtures; do not invent their requirements or alter existing customer data.
+- Test the existing stored Test projects only through authenticated, read-only inspection unless the project owner explicitly authorizes a new version or modification.
+- The Test Supabase catalogue currently reports 233 tariff rows (228 active); reconcile this live count against the 206-entry catalogue PR description and the 175 active fixed project-price rows before changing any catalogue seed.
+- PR #86's global PCTD pricing change is already in the history of `test/ai-keys-diagnostic`. PR #83's tariff-catalogue branch is an ancestor of the test branch; inspect live rows rather than reseeding.
+- PR #89 is still a draft. Its Preview's unauthenticated endpoint correctly rejects a missing API key, but authenticated Supabase access has not yet been demonstrated. Verify the server-side Test credential and run an authorized read-only smoke test before enabling writes.
+- PR #85's visual studio branch is divergent from the test branch and must be ported selectively. PR #87 is currently not mergeable and must be resolved by reviewing its individual changes, not by forcing a merge.
+- Prior AI checks recorded OpenAI `gpt-4.1-mini` HTTP 400, Gemini `gemini-2.5-flash` HTTP 404, and a Gemini AI Gateway 403 associated with Vercel billing permission. These are historical observations, not current health status. Re-run the protected admin diagnostics on the new Preview before declaring either provider healthy.
+- The Test database is the only target for functional smoke tests. No payment is to be captured, no GDJ wallet debited, no customer quote published, no paid factory job dispatched, and no Production deployment performed during acceptance testing.
