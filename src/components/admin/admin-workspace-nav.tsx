@@ -8,6 +8,7 @@ const items = [
   ["Évolutions", "/admin/evolutions"],
   ["Tarifs PCTD", "/admin/pctd"],
   ["Composer un devis", "/admin/pctd/quotes"],
+  ["Factures GDJ", "/admin/invoices"],
   ["Portefeuilles GDJ", "/admin/wallet"],
   ["Recharges", "/admin/wallet/recharges"],
   ["Lancement", "/admin/factory-launch"],
