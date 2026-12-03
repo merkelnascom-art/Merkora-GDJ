@@ -64,7 +64,8 @@ export function MerkoraProjectCopilot({ projectId, projectTitle }: MerkoraProjec
         : []);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Connexion momentanément indisponible.");
-      setMessages(messages);
+      setMessages(nextMessages);
+      setDraft(content);
     } finally {
       setLoading(false);
     }
