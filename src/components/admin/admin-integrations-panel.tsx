@@ -202,7 +202,7 @@ export default function AdminIntegrationsPage() {
                   : "Erreur fournisseur ou modèle";
                 return (
                   <article key={result.provider} style={{ border: "1px solid #e5e7ef", borderRadius: 12, padding: 14 }}>
-                    <strong style={{ display: "block", fontSize: 14 }}>{result.provider === "openai" ? "OpenAI" : "Google Gemini"}</strong>
+                    <strong style={{ display: "block", fontSize: 14 }}>{result.provider === "openai" ? "OpenAI" : result.provider === "gemini" ? "Google Gemini" : "Vercel AI Gateway"}</strong>
                     <p style={{ margin: "8px 0 4px", fontSize: 12, fontWeight: 800, color: valid ? "#176b3a" : "#8a5a00" }}>{label}</p>
                     <p style={{ margin: 0, color: "#667085", fontSize: 11 }}>Modèle : {result.model}</p>
                     {typeof result.httpStatus === "number" && <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 11 }}>HTTP {result.httpStatus}</p>}
