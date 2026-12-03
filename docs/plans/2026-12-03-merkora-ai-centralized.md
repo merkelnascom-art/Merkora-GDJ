@@ -261,3 +261,19 @@ Expected: zero type errors, zero test failures, and a successful Next.js product
 - The centralized Preview does **not** currently have a branch-scoped `SUPABASE_TEST_SERVICE_ROLE_KEY`. The user-scoped Supabase client is configured for Test, but admin routes that require the elevated client (PCTD quote drafting, some factory actions) will not be fully exercisable until the Test service-role key is configured for this Preview. No secret was copied, revealed, or changed.
 - Live OpenAI/Gemini diagnostics were not run: the admin diagnostics endpoint is POST-only and requires an authenticated MerKora admin session. No provider is declared healthy without that live response.
 - The generated visual image remains transient in the Studio component; Test Supabase has no project-assets Storage bucket. The structured visual model and design settings are persisted in the shared dossier. Durable image storage needs a deliberate bucket/policy decision; no bucket was created.
+
+
+### Project-aware copilot and catalogue integration
+- Added `POST /api/merkora-ai/agent` using AI SDK `ToolLoopAgent`, OpenAI as primary and Google Gemini through Vercel AI Gateway as fallback.
+- The endpoint requires an authenticated user, enforces same-origin, reads only a dossier owned by that user, applies the existing assistant quota, and uses allow-listed/redacted context. Project content is treated as untrusted data, not instructions.
+- Read-only tools: dossier summary, next DRT question, next product-definition question, visual model preview, PCTD quote preview, catalogue-change classification, and factory readiness. There are no tools for saving changes, publishing quotes, charging a wallet, dispatching factory jobs or deploying.
+- The DRT conversation now attempts the project-aware agent and falls back to the existing assistant only when the user is unauthenticated or the dossier has not synced yet. DRT sessions are asynchronously synchronized to the shared dossier after each saved turn.
+- Added a reusable Copilot panel in Workspace Design and the specialized Catalogue configurator. It discloses that project context and messages are sent to the configured AI provider when the user sends a prompt.
+- The Catalogue copilot reads the configurator's answers and client-written notes. A saved Catalogue project can now have a customer-defined title (e.g. "Kipage"); long narrative text is not accepted as the project name.
+- Catalogue change classification uses a frozen `catalogOrderSnapshot` only when an accepted order exists. Without that snapshot, it returns `needs_review`; the panel does not submit a formal admin change request yet.
+- Read-only Test DB policy inspection confirmed authenticated users can read their own `user_project_dossiers` rows and active `pctd_tariff_rules`. This supports the project copilot's user-scoped context and tariff preview without a service-role key.
+
+### PCTD energy pricing note
+- The generic energy regression uses the active Test tariff concepts: `APP-002` application base at 75,000 XOF and `ENE-001` customer-management energy tariff at 40,000 XOF, with other sector rows for readings, technical interventions and service billing.
+- Current global-price policy selects the higher product-type floor rather than adding four energy rows together. Therefore a web-platform energy project may use the application base line (then apply complexity) instead of the lower energy métier line. This is the current rule, not a confirmed Geek Electricorp quote; the actual project scope and desired override policy remain unverified.
+- The catalogue does not yet expose published commercial offers or a complete server/admin workflow for post-order change requests.
