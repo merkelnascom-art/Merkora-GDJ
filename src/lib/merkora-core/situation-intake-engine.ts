@@ -148,22 +148,21 @@ export function appendContextualAcknowledgement(
   rawAcknowledgement: string,
 ): UnderstandingSession {
   const acknowledgement = rawAcknowledgement
-    .replace(/[\\u0000-\\u001f\\u007f]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   if (
     !acknowledgement ||
     acknowledgement.length > 180 ||
     acknowledgement.split(" ").length > 18 ||
-    /[?\\n]/.test(acknowledgement)
+    /[?\n]/.test(acknowledgement)
   ) return session;
 
-  const index = session.messages.length - 1;
-  const last = session.messages[index];
-  if (!last || last.role !== "merkora" || last.content.startsWith(acknowledgement)) return session;
+  const index = session.messages.findLastIndex((message) => message.role === "merkora");
+  if (index < 0 || session.messages[index].content.startsWith(acknowledgement)) return session;
 
   const messages = [...session.messages];
-  messages[index] = { ...last, content: acknowledgement + " " + last.content };
+  messages[index] = { ...messages[index], content: acknowledgement + " " + messages[index].content };
   return { ...session, messages };
 }
 
