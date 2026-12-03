@@ -181,22 +181,27 @@ function makeSummary(session: UnderstandingSession): string {
     "project_scope", "problem", "audience", "actor", "goal", "preference",
     "activity", "feature", "context", "resource", "constraint", "cause",
   ];
+  const compact = (value: string, max = 110): string => {
+    const normalized = value.replace(/\\s+/g, " ").trim();
+    if (normalized.length <= max) return normalized;
+    const excerpt = normalized.slice(0, max - 1);
+    const lastSpace = excerpt.lastIndexOf(" ");
+    return (lastSpace > 55 ? excerpt.slice(0, lastSpace) : excerpt).trimEnd() + "…";
+  };
   const lines = order.flatMap((dimension) => {
     const items = session.evidence.filter((item) => item.dimension === dimension);
-    return items.length
-      ? [labels[dimension] || dimension, ...items.map((item) => "• " + item.value)]
-      : [];
+    if (items.length === 0) return [];
+    const selected = dimension === "feature" ? items.slice(0, 2) : items.slice(0, 1);
+    const value = compact(selected.map((item) => item.value).join(" ; "), 125);
+    return [labels[dimension] || dimension, "• " + value];
   });
 
   return [
-    "Voici ce que j'ai compris à partir de l'ensemble de ton récit. Les informations ci-dessous viennent de tes propres messages.",
-    "",
-    "Description initiale intégrale :",
-    session.originalDescription,
+    "Voici une synthèse de ton projet, construite à partir de tes réponses.",
     "",
     ...lines,
     "",
-    "Les informations absentes restent à préciser. Je ne les transforme pas en faits et je ne te redemanderai pas ce que tu as déjà expliqué.",
+    "Ton récit complet reste conservé dans le dossier. Les informations absentes restent à préciser ; je ne les transforme pas en faits et je ne te redemanderai pas ce que tu as déjà expliqué.",
     "",
     "Cette compréhension est provisoire : tu peux la corriger ou la confirmer.",
   ].join("\n");
