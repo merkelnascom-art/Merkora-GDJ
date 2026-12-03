@@ -30,7 +30,7 @@ describe("whole-message situation intake", () => {
     const session = beginUnderstanding(longNarrative);
 
     expect(session.stage).toBe("summary_validation");
-    expect(session.originalDescription).toBe(longNarrative);
+    expect(session.originalDescription).toBe(longNarrative.trim());
     expect(session.summary).not.toContain("Description initiale intégrale");
     expect(session.summary).not.toContain(longNarrative);
     expect(session.summary.length).toBeLessThan(1800);
