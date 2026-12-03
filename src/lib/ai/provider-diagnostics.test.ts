@@ -8,7 +8,7 @@ describe("classifyProviderResponse", () => {
 
   it("distinguishes invalid credentials from exhausted quota", () => {
     expect(classifyProviderResponse(401)).toEqual({ status: "invalid_key", httpStatus: 401 });
-    expect(classifyProviderResponse(403)).toEqual({ status: "invalid_key", httpStatus: 403 });
+    expect(classifyProviderResponse(403)).toEqual({ status: "permission_denied", httpStatus: 403 });
     expect(classifyProviderResponse(429)).toEqual({ status: "quota_or_rate_limit", httpStatus: 429 });
   });
 
