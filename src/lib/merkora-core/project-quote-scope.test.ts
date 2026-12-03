@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildProjectQuoteScope } from "./project-quote-scope";
+import { evaluateQuoteWithRegistry } from "./tariff-registry";
 import type { SolutionProposal } from "./solution-proposal";
 import { buildWorkspacePlan } from "./screen-seven";
 import type { SolutionProductProfile } from "./solution-catalog";
@@ -130,7 +131,32 @@ describe("global project quote scope", () => {
     expect(complex.items).toHaveLength(1);
     expect(simple.items[0].tariffRuleId).toBe("web-app-base");
     expect(complex.items[0].tariffRuleId).toBe("web-app-base");
-    expect(complex.items[0].complexity).not.toBe(simple.items[0].complexity);
+    expect(complex.items[0].complexity).toBe("very_complex");
+    expect(simple.items[0].complexity).toBe("simple");
+
+    const simpleQuote = evaluateQuoteWithRegistry({
+      quoteId: "simple-platform",
+      journey: "drt",
+      commercialMode: "packaged_product",
+      tariffVersion: "test-v1",
+      items: simple.items,
+      tariffRules: rules,
+      onDate: "2026-12-01",
+    });
+    const complexQuote = evaluateQuoteWithRegistry({
+      quoteId: "complex-platform",
+      journey: "drt",
+      commercialMode: "packaged_product",
+      tariffVersion: "test-v1",
+      items: complex.items,
+      tariffRules: rules,
+      onDate: "2026-12-01",
+    });
+
+    expect(simpleQuote.quote.totalXof).toBe(60000);
+    expect(complexQuote.quote.totalXof).toBe(131250);
+    expect(simpleQuote.quote.lines).toHaveLength(1);
+    expect(complexQuote.quote.lines).toHaveLength(1);
   });
 
   it("does not invent a project price when neither a métier tariff nor a product-type base tariff exists", () => {
