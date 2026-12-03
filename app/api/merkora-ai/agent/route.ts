@@ -100,6 +100,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Étape de compréhension invalide." }, { status: 400 });
   }
 
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== request.nextUrl.origin) {
+        return NextResponse.json({ error: "Origine de requête non autorisée." }, { status: 403 });
+      }
+    } catch {
+      return NextResponse.json({ error: "Origine de requête invalide." }, { status: 403 });
+    }
+  }
+
   const supabase = await getSupabaseServerClient();
   if (!supabase) return NextResponse.json({ error: "Connexion requise." }, { status: 401 });
   const { data: auth, error: authError } = await supabase.auth.getUser();
