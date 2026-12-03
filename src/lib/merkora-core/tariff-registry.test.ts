@@ -220,9 +220,13 @@ describe("tariff registry", () => {
       tariffRules: [rule({ billingMode: "included", unitPriceXof: 0 })],
     });
 
-    expect(result.quote.status).toBe("ready");
+    expect(result.quote.status).toBe("provisional");
+    expect(result.quote.customerCanAccept).toBe(false);
     expect(result.quote.totalXof).toBe(0);
     expect(result.quote.lines[0].status).toBe("included");
+    expect(result.quote.reviewReasons).toEqual([
+      expect.objectContaining({ itemId: "__quote__", code: "missing_primary_line" }),
+    ]);
   });
 
   it("keeps a quote provisional when a capability has no active tariff", () => {
@@ -294,8 +298,12 @@ describe("tariff registry", () => {
       tariffRules: [],
     });
 
-    expect(result.quote.status).toBe("ready");
+    expect(result.quote.status).toBe("provisional");
+    expect(result.quote.customerCanAccept).toBe(false);
     expect(result.quote.totalXof).toBe(0);
     expect(result.resolutions["included-module"]?.status).toBe("not_required");
+    expect(result.quote.reviewReasons).toEqual([
+      expect.objectContaining({ itemId: "__quote__", code: "missing_primary_line" }),
+    ]);
   });
 });
