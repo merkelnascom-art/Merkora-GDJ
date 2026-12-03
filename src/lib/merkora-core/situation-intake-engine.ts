@@ -149,11 +149,11 @@ export function appendContextualAcknowledgement(
   rawAcknowledgement: string,
 ): UnderstandingSession {
   const acknowledgement = rawAcknowledgement
-    .replace(/[\\u0000-\\u001f\\u007f]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
   if (!acknowledgement || acknowledgement.length > 180 ||
-      acknowledgement.split(" ").length > 26 || /[?\\n]/.test(acknowledgement)) {
+      acknowledgement.split(" ").length > 26 || /[?\n]/.test(acknowledgement)) {
     return session;
   }
   const lastIndex = session.messages.length - 1;
