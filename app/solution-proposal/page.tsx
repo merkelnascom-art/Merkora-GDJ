@@ -20,7 +20,7 @@ import {
 } from "../../src/lib/merkora-core/solution-catalog";
 import type { ProjectUnderstanding } from "../../src/lib/merkora-core/project-diagnostic";
 import type { ProductDefinitionSession } from "../../src/lib/merkora-core/product-definition";
-import { canAdvanceSolutionProfileStep, SOLUTION_PROFILE_QUESTIONS, suggestProjectName } from "../../src/lib/merkora-core/solution-profile-wizard";
+import { canAdvanceSolutionProfileStep, isValidProjectName, SOLUTION_PROFILE_QUESTIONS, suggestProjectName } from "../../src/lib/merkora-core/solution-profile-wizard";
 
 const DOSSIER_KEY = "merkora-v2-project-understanding";
 const DEFINITION_KEY = "merkora-v2-product-definition-session";
@@ -91,7 +91,7 @@ export default function SolutionProposalPage() {
         const storedName = storedProfile.projectName.trim();
         const safeProfile: SolutionProductProfile = {
           ...storedProfile,
-          projectName: storedName.length >= 3 && storedName.length <= 80 && !/[.!?;]/.test(storedName)
+          projectName: isValidProjectName(storedName)
             ? storedProfile.projectName
             : suggestedProjectName,
         };
@@ -110,7 +110,7 @@ export default function SolutionProposalPage() {
         const draftRaw = window.sessionStorage.getItem(PROFILE_DRAFT_KEY);
         const draft = draftRaw ? JSON.parse(draftRaw) as { profile?: Partial<ProfileDraft>; step?: number } : null;
         const draftName = draft?.profile?.projectName?.trim() ?? "";
-        const safeDraftName = draftName.length >= 3 && draftName.length <= 80 && !/[.!?;]/.test(draftName)
+        const safeDraftName = isValidProjectName(draftName)
           ? draftName
           : suggestedProjectName;
         setProfileDraft((current) => ({ ...current, ...draft?.profile, projectName: safeDraftName }));
