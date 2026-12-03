@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 type CopilotMessage = { role: "user" | "assistant"; content: string };
+type CollaborationStatus = { primary?: string; reviewer?: string; reviewerStatus?: "completed" | "unavailable" | "skipped" };
 
 interface MerkoraProjectCopilotProps {
   projectId: string;
@@ -26,6 +27,7 @@ export function MerkoraProjectCopilot({ projectId, projectTitle }: MerkoraProjec
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [lastTools, setLastTools] = useState<string[]>([]);
+  const [collaboration, setCollaboration] = useState<CollaborationStatus | null>(null);
 
   async function sendMessage() {
     const content = draft.trim();
@@ -35,6 +37,7 @@ export function MerkoraProjectCopilot({ projectId, projectTitle }: MerkoraProjec
     setDraft("");
     setError("");
     setLastTools([]);
+    setCollaboration(null);
     setLoading(true);
     try {
       const response = await fetch("/api/merkora-ai/agent", {
@@ -50,6 +53,7 @@ export function MerkoraProjectCopilot({ projectId, projectTitle }: MerkoraProjec
         answer?: unknown;
         error?: unknown;
         toolCalls?: unknown;
+        collaboration?: CollaborationStatus;
       };
       if (!response.ok || typeof payload.answer !== "string" || !payload.answer.trim()) {
         throw new Error(typeof payload.error === "string"
@@ -59,6 +63,7 @@ export function MerkoraProjectCopilot({ projectId, projectTitle }: MerkoraProjec
             : "Le copilote ne peut pas répondre pour le moment.");
       }
       setMessages([...nextMessages, { role: "assistant", content: payload.answer }]);
+      setCollaboration(payload.collaboration ?? null);
       setLastTools(Array.isArray(payload.toolCalls)
         ? payload.toolCalls.filter((item): item is string => typeof item === "string" && item in toolLabels)
         : []);
@@ -104,6 +109,17 @@ export function MerkoraProjectCopilot({ projectId, projectTitle }: MerkoraProjec
             ))}
             {loading && <p className="mk-project-copilot-loading">MerKora AI consulte le dossier…</p>}
           </div>
+
+          {collaboration && (
+            <div className="mk-project-copilot-tools" aria-label="Collaboration des moteurs IA">
+              <span>Analyse principale : {collaboration.primary || "moteur MerKora"}</span>
+              {collaboration.reviewerStatus === "completed"
+                ? <span>Seconde lecture : {collaboration.reviewer || "second moteur"} · terminée</span>
+                : collaboration.reviewerStatus === "unavailable"
+                  ? <span>Seconde lecture indisponible · réponse principale conservée</span>
+                  : <span>Seconde lecture non requise pour cette étape</span>}
+            </div>
+          )}
 
           {lastTools.length > 0 && (
             <div className="mk-project-copilot-tools" aria-label="Outils utilisés">
