@@ -14,7 +14,7 @@ import {
 } from "../../src/lib/merkora-core/screen-seven";
 import type { SolutionProposal } from "../../src/lib/merkora-core/solution-proposal";
 import { ScreenSevenVisualStudio } from "../../src/components/studio/screen-seven-visual-studio";
-import { validateScreenSevenReadiness, type ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven-visual";
+import { buildScreenSevenVisualModel, validateScreenSevenReadiness, type ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven-visual";
 import { expandTariffDomainIds } from "../../src/lib/merkora-core/tariff-domain-mapping";
 
 const PROPOSAL_KEY = "merkora-v2-solution-proposal";
@@ -249,7 +249,7 @@ export default function WorkspaceDesignPage() {
 
   async function submitDesign() {
     if (!proposal || !plan || isSubmitting || submission) return;
-    const readinessIssues = validateScreenSevenReadiness(buildScreenSevenVisualModelForValidation(proposal, plan, visualPalette));
+    const readinessIssues = validateScreenSevenReadiness(buildScreenSevenVisualModel(proposal, plan, visualPalette));
     if (readinessIssues.length > 0) {
       setSubmissionError("La maquette n'est pas prête à être transmise : " + readinessIssues.join(" "));
       return;
@@ -286,9 +286,9 @@ export default function WorkspaceDesignPage() {
   }
 
   const enabledCount = plan?.roles.filter((role) => role.enabled).length ?? 0;
-  const readinessIssues = proposal
-    ? validateScreenSevenReadiness(buildScreenSevenVisualModelForValidation(proposal, plan ?? buildWorkspacePlanFallback(proposal), visualPalette))
-    : ["La proposition du projet est introuvable."];
+  const readinessIssues = proposal && plan
+    ? validateScreenSevenReadiness(buildScreenSevenVisualModel(proposal, plan, visualPalette))
+    : [];
   const selectedEvents = plan?.events.filter((event) => selectedRole && event.visibleToRoleIds.includes(selectedRole.id)) ?? [];
 
   return (
