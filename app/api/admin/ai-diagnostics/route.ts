@@ -5,7 +5,7 @@ import { classifyProviderResponse } from "@/lib/ai/provider-diagnostics";
 
 export const dynamic = "force-dynamic";
 
-type ProviderName = "openai" | "gemini";
+type ProviderName = "openai" | "gemini" | "vercel_ai_gateway";
 
 function sameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
@@ -127,6 +127,27 @@ async function checkGemini() {
   }
 }
 
+async function checkVercelAIGateway() {
+  const key = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
+  const model = "Vercel AI Gateway · catalogue des modèles";
+  if (!key) return { provider: "vercel_ai_gateway" as const, status: "not_configured", model };
+  const startedAt = Date.now();
+  try {
+    const response = await fetch("https://ai-gateway.vercel.sh/v1/models", {
+      method: "GET",
+      headers: { Authorization: "Bearer " + key },
+      signal: AbortSignal.timeout(15000),
+      cache: "no-store",
+    });
+    const payload = await response.json().catch(() => null);
+    const models = Array.isArray(payload?.data) ? payload.data : [];
+    const result = classifyProviderResponse(response.status);
+    return { provider: "vercel_ai_gateway" as const, ...result, model, modelsAvailable: models.length, latencyMs: Date.now() - startedAt, responseReceived: response.ok, providerMessage: response.ok ? null : "La passerelle a refusé l’authentification ou la requête." };
+  } catch (error) {
+    return { provider: "vercel_ai_gateway" as const, status: "network_error" as const, model, latencyMs: Date.now() - startedAt, errorType: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "connection" };
+  }
+}
+
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) {
     return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 });
@@ -144,11 +165,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Accès administrateur refusé." }, { status: 403 });
   }
 
-  const [openai, gemini] = await Promise.all([checkOpenAI(), checkGemini()]);
+  const [openai, gemini, gateway] = await Promise.all([checkOpenAI(), checkGemini(), checkVercelAIGateway()]);
   return NextResponse.json({
     checkedAt: new Date().toISOString(),
     environment: process.env.VERCEL_ENV || "unknown",
-    results: [openai, gemini],
+    results: [openai, gemini, gateway],
     note: "Aucun secret n'est renvoyé. Chaque contrôle effectue une requête minimale de génération sans stockage côté OpenAI.",
   }, { headers: { "Cache-Control": "no-store" } });
 }
