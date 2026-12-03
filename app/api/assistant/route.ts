@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { generateAssistantResponse } from "@/lib/merkora-ai/provider-client";
 import { NextResponse, type NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -32,20 +33,32 @@ export async function POST(request: NextRequest) {
  const safe=messages.slice(-12).filter((m):m is {role:"user"|"assistant";content:string} => !!m && typeof m==="object" && ((m as {role?:unknown}).role==="user"||(m as {role?:unknown}).role==="assistant") && typeof (m as {content?:unknown}).content==="string").map(m=>({role:m.role,content:m.content.slice(0,3000)}));
  const latest=[...safe].reverse().find(m=>m.role==="user");
  if(!latest) return NextResponse.json({error:"Écris une question pour commencer."},{status:400});
- const key=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
+ const quotaKey=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY;
  const supabase=await getSupabaseServerClient();
  if(!supabase)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
  const forwarded=request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
- const quotaHash=createHmac("sha256",key || process.env.NEXT_PUBLIC_SITE_URL || "merkora-public-assistant").update(forwarded).digest("hex");
+ const quotaHash=createHmac("sha256",quotaKey || process.env.NEXT_PUBLIC_SITE_URL || "merkora-public-assistant").update(forwarded).digest("hex");
  const {data:allowed,error:quotaError}=await supabase.rpc("merkora_consume_assistant_quota",{p_ip_hash:quotaHash});
  if(quotaError)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
  if(allowed!==true)return NextResponse.json({error:"Tu as atteint la limite temporaire de questions. Réessaie dans un moment."},{status:429});
- if(key){
-   try {
-     const model=process.env.MERKORA_ASSISTANT_MODEL || "openai/gpt-4.1-mini";
-     const response=await fetch("https://ai-gateway.vercel.sh/v1/chat/completions",{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"system",content:SYSTEM},...safe],temperature:0.25,max_tokens:700}),signal:AbortSignal.timeout(25000)});
-     if(response.ok){const data=await response.json();const answer=data.choices?.[0]?.message?.content;if(typeof answer==="string"&&answer.trim())return NextResponse.json({answer:answer.trim(),mode:"ai"});}
-   } catch { /* Safe deterministic help remains available if the AI provider is unavailable. */ }
+ const providerResult=await generateAssistantResponse({
+   messages:[{role:"system",content:SYSTEM},...safe],
+   env:{
+     openaiApiKey:process.env.OPENAI_API_KEY,
+     geminiApiKey:process.env.GEMINI_API_KEY,
+     openaiModel:process.env.MERKORA_OPENAI_TEST_MODEL || "gpt-4.1-mini",
+     geminiModel:process.env.MERKORA_GEMINI_TEST_MODEL || "gemini-2.5-flash",
+   },
+ });
+ if(providerResult.status==="valid" && providerResult.text){
+   return NextResponse.json({answer:providerResult.text,mode:"ai",provider:providerResult.provider});
  }
- return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
+ return NextResponse.json({
+   answer:fallback(latest.content),
+   mode:"guide",
+   provider:providerResult.provider,
+   providerStatus:providerResult.status,
+   providerError:providerResult.errorCode,
+ });
+
 }
