@@ -99,6 +99,43 @@ const visualMoods: Record<ScreenSevenVisualFamily, string> = {
   general: "Direction visuelle à préciser à partir des éléments confirmés du dossier.",
 };
 
+const MAX_SECTION_LABEL_LENGTH = 48;
+const MAX_SECTION_DESCRIPTION_LENGTH = 180;
+const MAX_VISIBLE_SECTIONS = 10;
+
+function normalizeVisualText(value: string): string {
+  return value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim();
+}
+
+/** UI labels must be short functional names, never pasted client paragraphs. */
+function visualLabel(value: string): string | null {
+  const label = normalizeVisualText(value);
+  const words = label.split(" ").filter(Boolean);
+  if (!label || label.length > MAX_SECTION_LABEL_LENGTH || words.length > 7) return null;
+  if (/[.!?;]$/.test(label) || /^(?:je veux|nous voulons|j'aimerais|j’aimerais|mon objectif|le but est)\\b/i.test(label)) return null;
+  return label;
+}
+
+function visualDescription(value: string): string {
+  const normalized = normalizeVisualText(value);
+  if (!normalized) return "Détail à préciser avec le client.";
+  const firstSentence = normalized.split(/(?<=[.!?])\\s+/)[0] ?? normalized;
+  if (firstSentence.length <= MAX_SECTION_DESCRIPTION_LENGTH) return firstSentence;
+  const shortened = firstSentence.slice(0, MAX_SECTION_DESCRIPTION_LENGTH - 1);
+  const lastSpace = shortened.lastIndexOf(" ");
+  return (lastSpace > 90 ? shortened.slice(0, lastSpace) : shortened).trimEnd() + "…";
+}
+
+function shortHeroDescription(proposal: SolutionProposal, projectName: string): string {
+  for (const candidate of [proposal.objective, proposal.description]) {
+    const normalized = normalizeVisualText(candidate);
+    if (normalized && normalized.length <= MAX_SECTION_DESCRIPTION_LENGTH && normalized.split(" ").length <= 24) {
+      return normalized;
+    }
+  }
+  return `Un aperçu conçu autour de « ${projectName} », de ses usages et des besoins confirmés.`;
+}
+
 const assetBriefs: Record<ScreenSevenVisualFamily, string[]> = {
   commerce: ["Photographies de produits, créations, vitrines ou services correspondant exactement à l'offre décrite.", "Visuels de commande, retrait ou livraison uniquement lorsque ces parcours font partie du dossier."],
   education: ["Illustrations ou photographies d'apprentissage, de découverte de compétences et de parcours.", "Visuels de progression et d'activités sans résultats scolaires inventés."],
@@ -141,116 +178,55 @@ function defaultAction(productTypeId: SolutionProductTypeId): string {
 }
 
 function sectionsFor(proposal: SolutionProposal): ScreenSevenVisualSection[] {
-  const sections: ScreenSevenVisualSection[] = proposal.components
+  const clientSections: ScreenSevenVisualSection[] = proposal.components
     .filter((component) => component.status !== "rejected")
-    .map((component) => ({
-      id: component.id,
-      title: component.title,
-      description: component.description,
-      status: component.status === "accepted" ? "accepted" : component.status === "modified" ? "modified" : "proposed",
-      source: component.source === "validated_definition" || component.source === "project_evidence"
-        ? "client_definition"
-        : component.source === "catalog_suggestion" ? "domain_catalog" : "product_baseline",
-    }));
-  const profile = proposal.productProfile;
-  if (profile) {
-    const product = getProductType(profile.productTypeId);
-    product?.baselineModules.forEach((id) => sections.push({
+    .flatMap((component) => {
+      const title = visualLabel(component.title);
+      if (!title) return [];
+      return [{
+        id: component.id,
+        title,
+        description: visualDescription(component.description),
+        status: component.status === "accepted" ? "accepted" : component.status === "modified" ? "modified" : "proposed",
+        source: component.source === "validated_definition" || component.source === "project_evidence"
+          ? "client_definition" as const
+          : component.source === "catalog_suggestion" ? "domain_catalog" as const : "product_baseline" as const,
+      }];
+    });
+
+  // Prefer the project's actual short, validated choices. Catalog defaults are
+  // only a fallback when no usable client component exists; do not append every
+  // baseline/domain module to an already populated project.
+  let candidates = clientSections;
+  if (candidates.length === 0 && proposal.productProfile) {
+    const product = getProductType(proposal.productProfile.productTypeId);
+    candidates = (product?.baselineModules ?? []).map((id) => ({
       id,
       title: getBaselineModuleLabel(id),
-      description: product.description,
-      status: "proposed",
-      source: "product_baseline",
+      description: visualDescription(product?.description ?? ""),
+      status: "proposed" as const,
+      source: "product_baseline" as const,
     }));
-    buildHybridDomainComposition(profile.domainIds).modules.forEach((module) => sections.push({
-      id: module.id,
-      title: module.label,
-      description: module.description,
-      status: "proposed",
-      source: "domain_catalog",
-    }));
+    if (candidates.length === 0) {
+      candidates = buildHybridDomainComposition(proposal.productProfile.domainIds).modules.map((module) => ({
+        id: module.id,
+        title: module.label,
+        description: visualDescription(module.description),
+        status: "proposed" as const,
+        source: "domain_catalog" as const,
+      }));
+    }
   }
+
   const unique = new Map<string, ScreenSevenVisualSection>();
-  for (const section of sections) {
-    const key = section.title.trim().toLocaleLowerCase("fr");
-    if (key && !unique.has(key)) unique.set(key, section);
+  for (const section of candidates) {
+    const key = section.title.toLocaleLowerCase("fr");
+    if (!unique.has(key)) unique.set(key, section);
   }
-  return [...unique.values()].slice(0, 24);
+  const sections = [...unique.values()];
+  const confirmed = sections.filter((item) => item.status === "accepted" || item.status === "modified");
+  const suggestions = sections.filter((item) => item.status === "proposed");
+  return [...confirmed.slice(0, 8), ...suggestions.slice(0, Math.max(0, MAX_VISIBLE_SECTIONS - Math.min(confirmed.length, 8)))]
+    .slice(0, MAX_VISIBLE_SECTIONS);
 }
 
-export function buildScreenSevenVisualModel(
-  proposal: SolutionProposal,
-  plan: WorkspacePlan,
-  palette: ScreenSevenPalette,
-): ScreenSevenVisualModel {
-  const profile = proposal.productProfile;
-  const productTypeId = profile?.productTypeId ?? "operational_solution";
-  const productType = getProductType(productTypeId);
-  const domainIds = profile?.domainIds ?? [];
-  const domains = domainIds.map((id) => getDomainCatalog(id)).filter((item): item is NonNullable<typeof item> => Boolean(item));
-  const family = familyFor(profile);
-  const sections = sectionsFor(proposal);
-  const fallbackSections = productType?.baselineModules.map((id) => ({
-    id,
-    title: getBaselineModuleLabel(id),
-    description: productType.description,
-    status: "proposed" as const,
-    source: "product_baseline" as const,
-  })) ?? [];
-  const composedSections = sections.length > 0 ? sections : fallbackSections;
-  const brandingLabel = profile?.brandingMode === "existing_logo"
-    ? "Logo existant à intégrer"
-    : profile?.brandingMode === "create_logo" ? "Création de logo à prévoir" : "Identité visuelle à définir";
-  const domainLabels = domains.map((domain) => domain.label);
-  const roles = plan.roles.filter((role) => role.enabled).map((role) => ({
-    id: role.id,
-    label: role.label,
-    description: role.description,
-    access: role.access,
-    permissions: [...role.permissions],
-    status: "proposed" as const,
-  }));
-  const mood = family === "hybrid"
-    ? [...new Set(domainIds.map((id) => domainFamily[id]).filter((item): item is ScreenSevenVisualFamily => Boolean(item)))].map((item) => visualMoods[item]).join(" ")
-    : visualMoods[family];
-  const projectContext = [
-    proposal.description,
-    proposal.problem,
-    proposal.objective,
-    proposal.operatingPrinciple,
-    ...proposal.components.filter((component) => component.status !== "rejected").map((component) => component.title + " : " + component.description),
-  ].filter(Boolean).join(" ").slice(0, 5000);
-  const projectSpecificBrief = [
-    `Projet : ${profile?.projectName || proposal.title || "Projet du client"}.`,
-    `Nature : ${productType?.label || "à déduire du dossier"}.`,
-    `Contexte réel : ${projectContext || "à déduire des choix et composants du dossier"}.`,
-    "Créer une direction artistique originale qui représente précisément ce projet, ses utilisateurs, son environnement et ses usages. Ne pas le transformer en tableau de bord générique et ne pas ajouter de fonctions, chiffres, marques, textes ou objets non demandés.",
-  ].join(" ");
-  const assets = family === "hybrid"
-    ? [...new Set(domainIds.flatMap((id) => assetBriefs[domainFamily[id] ?? "general"]))]
-    : family === "general"
-      ? [projectSpecificBrief, "Créer des visuels spécifiques au contexte décrit, avec des éléments visuels reconnaissables de cette activité ; si le domaine est inhabituel, privilégier une interprétation fidèle du brief plutôt que des images génériques."]
-      : assetBriefs[family];
-  return {
-    projectName: profile?.projectName.trim() || proposal.title || "Votre projet",
-    productTypeId,
-    productTypeLabel: productType?.label ?? "Solution à préciser",
-    family,
-    domainLabels,
-    navigationStyle: profile?.navigationStyle ?? "not_applicable",
-    palette,
-    heroTitle: profile?.projectName.trim() || proposal.title || "Votre projet",
-    heroDescription: proposal.description || proposal.objective || "Une proposition visuelle construite à partir du dossier.",
-    heroAction: family === "education" ? "Découvrir le parcours" : defaultAction(productTypeId),
-    sections: composedSections,
-    roles,
-    assetBriefs: assets,
-    brandingLabel,
-    projectContext,
-    visualPrompt: projectSpecificBrief,
-    visualMood: family === "general" ? projectSpecificBrief : mood,
-    dataNotice: proposal.unresolvedPoints.length > 0
-      ? "Des points restent à confirmer. Les éléments proposés ne deviennent pas des décisions tant que le client ne les a pas validés."
-      : "Les fonctions acceptées proviennent du dossier. Les éléments proposés restent identifiés comme suggestions. Les données affichées sont des exemples de présentation, pas des données réelles.",
-  };
-}
