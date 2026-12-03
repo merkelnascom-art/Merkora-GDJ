@@ -56,6 +56,18 @@ export interface MerkoraAgentProjectContext {
       reason: string;
       dispatchPerformed: false;
     };
+    catalogOrderSnapshot?: {
+      offerId: string;
+      offerVersion: number;
+      productTypeId: string;
+      domainIds: string[];
+      moduleIds: string[];
+      optionIds: string[];
+      pricingMode: string;
+      currency: string;
+      acceptedAt: string;
+      personalizationFieldsByModule: Record<string, string[]>;
+    };
   };
 }
 
@@ -249,6 +261,38 @@ function safeQuotePreview(value: unknown): MerkoraAgentProjectContext["artifacts
   };
 }
 
+function safeCatalogOrderSnapshot(value: unknown): MerkoraAgentProjectContext["artifacts"]["catalogOrderSnapshot"] {
+  const source = record(value);
+  if (
+    !source ||
+    typeof source.offerId !== "string" ||
+    !Number.isInteger(source.offerVersion) ||
+    typeof source.productTypeId !== "string" ||
+    typeof source.pricingMode !== "string" ||
+    typeof source.currency !== "string" ||
+    typeof source.acceptedAt !== "string"
+  ) return undefined;
+  const personalization = record(source.personalizationFieldsByModule) ?? {};
+  const personalizationFieldsByModule = Object.fromEntries(
+    Object.entries(personalization).flatMap(([moduleId, fields]) => {
+      const safeFields = stringList(fields, 30);
+      return safeFields.length ? [[stringValue(moduleId, 100), safeFields]] : [];
+    }),
+  );
+  return {
+    offerId: stringValue(source.offerId, 120),
+    offerVersion: Number(source.offerVersion),
+    productTypeId: stringValue(source.productTypeId, 100),
+    domainIds: stringList(source.domainIds, 20),
+    moduleIds: stringList(source.moduleIds, 50),
+    optionIds: stringList(source.optionIds, 50),
+    pricingMode: stringValue(source.pricingMode, 40),
+    currency: stringValue(source.currency, 8),
+    acceptedAt: stringValue(source.acceptedAt, 60),
+    personalizationFieldsByModule,
+  };
+}
+
 function safeFactoryReadiness(value: unknown): MerkoraAgentProjectContext["artifacts"]["factoryReadiness"] {
   const source = record(value);
   if (!source) return undefined;
@@ -274,6 +318,7 @@ export function buildMerkoraProjectContext(source: ProjectDossierContextSource):
   const visualModel = safeVisualModel(artifacts.visualModel);
   const quotePreview = safeQuotePreview(artifacts.quotePreview);
   const factoryReadiness = safeFactoryReadiness(artifacts.factoryReadiness);
+  const catalogOrderSnapshot = safeCatalogOrderSnapshot(artifacts.catalogOrderSnapshot);
 
   if (understanding) contextArtifacts.understanding = understanding;
   if (productDefinition) contextArtifacts.productDefinition = productDefinition;
@@ -282,6 +327,7 @@ export function buildMerkoraProjectContext(source: ProjectDossierContextSource):
   if (visualModel) contextArtifacts.visualModel = visualModel;
   if (quotePreview) contextArtifacts.quotePreview = quotePreview;
   if (factoryReadiness) contextArtifacts.factoryReadiness = factoryReadiness;
+  if (catalogOrderSnapshot) contextArtifacts.catalogOrderSnapshot = catalogOrderSnapshot;
 
   return {
     projectId: stringValue(source.id, 160),
