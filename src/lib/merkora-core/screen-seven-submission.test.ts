@@ -94,6 +94,19 @@ describe("buildScreenSevenSubmission", () => {
     expect(JSON.stringify(result.payload.pctdQuotePreview)).toContain("amountXof");
   });
 
+  it("refuses to validate and submit a mockup whose project name is a long free-form description", () => {
+    const longName = "Je veux créer une plateforme pour gérer les clients, les paiements, les équipes, les réservations et toutes les opérations de mon entreprise.";
+    const longProfile = { ...profile, projectName: longName };
+    expect(() => buildScreenSevenSubmission({
+      proposal: { ...proposal, title: longName, productProfile: longProfile },
+      plan: buildWorkspacePlan(longProfile),
+      palette: "blue",
+      device: "desktop",
+      approvedAt: "2026-12-01T11:00:00.000Z",
+      tariffRules,
+    })).toThrow(/maquette n'est pas prête|nom du projet/i);
+  });
+
   it("rejects an invalid project identity or approval timestamp", () => {
     expect(() => buildScreenSevenSubmission({
       proposal: { ...proposal, projectId: "x" },
