@@ -122,7 +122,7 @@ export async function POST(request: Request) {
       : null;
     const billingRecovered = !cancellation.error && Boolean(cancellationPayload) &&
       ["cancelled", "canceled", "released", "already_cancelled", "not_charged"].includes(
-        String(cancellationPayload.status ?? "").toLowerCase(),
+        String(cancellationPayload?.status ?? "").toLowerCase(),
       );
     const rawMessage = error instanceof Error ? error.message : "Erreur inconnue";
     const safeMessage = rawMessage
