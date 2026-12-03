@@ -69,6 +69,47 @@ export default function AdminIntegrationsPage() {
   const [aiChangeReason, setAiChangeReason] = useState("");
   const [aiSaving, setAiSaving] = useState(false);
   const [aiMessage, setAiMessage] = useState("");
+  const [diagnosticLoading, setDiagnosticLoading] = useState(false);
+  const [diagnosticError, setDiagnosticError] = useState("");
+  const [diagnosticResults, setDiagnosticResults] = useState<Array<{
+    provider: "openai" | "gemini";
+    status: string;
+    model: string;
+    httpStatus?: number;
+    latencyMs?: number;
+    errorType?: string;
+  }> | null>(null);
+
+  async function runAiDiagnostics() {
+    setDiagnosticLoading(true);
+    setDiagnosticError("");
+    setDiagnosticResults(null);
+    try {
+      const response = await fetch("/api/admin/ai-diagnostics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+        cache: "no-store",
+      });
+      const payload = await response.json() as {
+        error?: string;
+        results?: Array<{
+          provider: "openai" | "gemini";
+          status: string;
+          model: string;
+          httpStatus?: number;
+          latencyMs?: number;
+          errorType?: string;
+        }>;
+      };
+      if (!response.ok) throw new Error(payload.error || "Le contrôle des fournisseurs IA a échoué.");
+      setDiagnosticResults(Array.isArray(payload.results) ? payload.results : []);
+    } catch (cause) {
+      setDiagnosticError(cause instanceof Error ? cause.message : "Impossible de joindre le contrôle IA.");
+    } finally {
+      setDiagnosticLoading(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -131,6 +172,43 @@ export default function AdminIntegrationsPage() {
           <h1 style={{ fontSize: "clamp(30px, 5vw, 44px)", margin: "8px 0" }}>Écosystème d’intégrations</h1>
           <p style={{ color: "#667085", maxWidth: 720, lineHeight: 1.6 }}>Les outils que MerKora pourra coordonner. Une présence dans ce catalogue ne signifie pas qu’un compte est connecté ou qu’une dépense est autorisée.</p>
         </header>
+
+        <section aria-labelledby="ai-provider-check-title" style={{ background: "#fff", border: "1px solid #dfe3ed", borderRadius: 18, padding: 20, marginBottom: 20 }}>
+          <p style={{ color: "#6d65c8", fontSize: 10, fontWeight: 850, letterSpacing: 1.5, margin: "0 0 6px" }}>TEST DE CONNECTIVITÉ · APPELS RÉELS</p>
+          <h2 id="ai-provider-check-title" style={{ fontSize: 20, margin: "0 0 8px" }}>Vérifier OpenAI et Gemini</h2>
+          <p style={{ color: "#667085", fontSize: 12, lineHeight: 1.65, maxWidth: 760 }}>
+            Lance une requête minimale vers chaque fournisseur avec les clés conservées côté serveur. Aucun secret n’est affiché. Ce test ne lance pas la Fabrique et ne modifie aucun dossier.
+          </p>
+          <button type="button" onClick={runAiDiagnostics} disabled={diagnosticLoading}
+            style={{ border: 0, borderRadius: 10, padding: "12px 18px", background: diagnosticLoading ? "#eceef3" : "#29245f", color: diagnosticLoading ? "#737b8a" : "#fff", fontWeight: 800, cursor: diagnosticLoading ? "wait" : "pointer" }}>
+            {diagnosticLoading ? "Appels aux fournisseurs en cours…" : "Tester les deux clés IA"}
+          </button>
+          {diagnosticError && <p role="alert" style={{ color: "#9b2922", fontSize: 12, marginBottom: 0 }}>{diagnosticError}</p>}
+          {diagnosticResults && (
+            <div aria-live="polite" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, marginTop: 16 }}>
+              {diagnosticResults.map((result) => {
+                const valid = result.status === "valid";
+                const label = valid ? "Clé valide · réponse reçue"
+                  : result.status === "invalid_key" ? "Clé refusée"
+                  : result.status === "not_configured" ? "Clé absente sur cette branche"
+                  : result.status === "quota_or_rate_limit" ? "Quota ou limite de requêtes"
+                  : result.status === "network_error" ? "Erreur de connexion"
+                  : "Erreur fournisseur ou modèle";
+                return (
+                  <article key={result.provider} style={{ border: "1px solid #e5e7ef", borderRadius: 12, padding: 14 }}>
+                    <strong style={{ display: "block", fontSize: 14 }}>{result.provider === "openai" ? "OpenAI" : "Google Gemini"}</strong>
+                    <p style={{ margin: "8px 0 4px", fontSize: 12, fontWeight: 800, color: valid ? "#176b3a" : "#8a5a00" }}>{label}</p>
+                    <p style={{ margin: 0, color: "#667085", fontSize: 11 }}>Modèle : {result.model}</p>
+                    {typeof result.httpStatus === "number" && <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 11 }}>HTTP {result.httpStatus}</p>}
+                    {typeof result.latencyMs === "number" && <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 11 }}>Temps : {result.latencyMs} ms</p>}
+                    {result.errorType && <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 11 }}>Détail : {result.errorType}</p>}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          <p style={{ color: "#7b8292", fontSize: 10, margin: "12px 0 0" }}>Le test effectue une très petite génération facturable selon les tarifs des fournisseurs. Il est réservé aux administrateurs.</p>
+        </section>
 
         <section style={{ display: "grid", gridTemplateColumns: "minmax(0,1.4fr) minmax(260px,.6fr)", gap: 18, alignItems: "center", background: "#fff", border: "1px solid #e2e4ef", borderRadius: 18, padding: 20, marginBottom: 20 }}>
           <div>
