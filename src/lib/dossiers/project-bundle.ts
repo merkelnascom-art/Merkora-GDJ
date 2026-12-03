@@ -105,20 +105,26 @@ export async function persistMerkoraProjectBundle(
   return persistDossierAndSync(storage, dossier, fetcher);
 }
 
-/** Client helper used by DRT screens to update the same cloud dossier. */
+let projectBundleSyncQueue: Promise<unknown> = Promise.resolve();
+
+/** Client helper used by DRT screens to update the same cloud dossier in order. */
 export async function persistCurrentProjectArtifacts(
   patch: MerkoraProjectBundlePatch,
 ): Promise<PersistDossierResult<MerkoraProjectBundlePayload> | null> {
-  if (typeof window === "undefined") return null;
-  let source: unknown;
-  try {
-    const raw = window.sessionStorage.getItem("merkora-v2-understanding-session");
-    source = raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-  if (!isDrtUnderstandingSessionPayload(source)) return null;
-  const storage = browserDossierStorage();
-  if (!storage) return null;
-  return persistMerkoraProjectBundle(storage, source as UnderstandingSession, patch);
+  const task = projectBundleSyncQueue.then(async () => {
+    if (typeof window === "undefined") return null;
+    let source: unknown;
+    try {
+      const raw = window.sessionStorage.getItem("merkora-v2-understanding-session");
+      source = raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+    if (!isDrtUnderstandingSessionPayload(source)) return null;
+    const storage = browserDossierStorage();
+    if (!storage) return null;
+    return persistMerkoraProjectBundle(storage, source as UnderstandingSession, patch);
+  });
+  projectBundleSyncQueue = task.then(() => undefined, () => undefined);
+  return task;
 }
