@@ -16,54 +16,33 @@ describe("verifyMerkoraGitHubReadWrite", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it("authenticates, reads, writes, reads back, and removes its temporary branch", async () => {
     vi.stubEnv("MERKORA_GITHUB_APP_ID", "5627977");
     vi.stubEnv("MERKORA_GITHUB_APP_INSTALLATION_ID", "178929095");
     vi.stubEnv("MERKORA_GITHUB_APP_PRIVATE_KEY", privateKey);
+    vi.spyOn(Date, "now").mockReturnValue(1234567890);
 
+    const probeId = (1234567890).toString(36);
+    const branch = "merkora/connection-check-" + probeId;
     const marker = JSON.stringify({
       service: "MerKora GDJ",
       purpose: "temporary GitHub read-write verification",
-      probeId: expect.any(String),
+      probeId,
     });
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ token: "installation-token", permissions: { contents: "write" } }, 201))
       .mockResolvedValueOnce(jsonResponse({ full_name: "merkelnascom-art/Merkora-GDJ" }))
       .mockResolvedValueOnce(jsonResponse({ object: { sha: "base-sha" } }))
-      .mockResolvedValueOnce(jsonResponse({ ref: "refs/heads/merkora/connection-check-test" }, 201))
+      .mockResolvedValueOnce(jsonResponse({ ref: "refs/heads/" + branch }, 201))
       .mockResolvedValueOnce(jsonResponse({ content: { sha: "file-sha" } }, 201))
-      .mockImplementationOnce(async (_url: string, init?: RequestInit) => {
-        const url = String(_url);
-        const branch = new URL(url).searchParams.get("ref");
-        const body = JSON.parse(String(init?.body ?? "{}")) as { branch?: string };
-        const content = JSON.stringify({
-          service: "MerKora GDJ",
-          purpose: "temporary GitHub read-write verification",
-          probeId: expect.any(String),
-        });
-        expect(branch).toMatch(/^merkora%2Fconnection-check|^merkora\/connection-check/);
-        expect(body.branch).toMatch(/^merkora\/connection-check-/);
-        return jsonResponse({ content: Buffer.from(content).toString("base64"), encoding: "base64" });
-      })
+      .mockResolvedValueOnce(jsonResponse({
+        content: Buffer.from(marker).toString("base64"),
+        encoding: "base64",
+      }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
-
-    // Replace the readback response with the exact marker value for the generated probe ID.
-    fetchMock.mockImplementationOnce(async (_url: string, init?: RequestInit) => {
-      const url = String(_url);
-      if (init?.method === "DELETE") return new Response(null, { status: 204 });
-      if (url.includes("/contents/") && url.includes("?ref=")) {
-        const probeId = url.match(/connection-check-([^.?]+)/)?.[1] ?? "";
-        const value = JSON.stringify({
-          service: "MerKora GDJ",
-          purpose: "temporary GitHub read-write verification",
-          probeId,
-        });
-        return jsonResponse({ content: Buffer.from(value).toString("base64"), encoding: "base64" });
-      }
-      return jsonResponse({});
-    });
     vi.stubGlobal("fetch", fetchMock);
 
     const result = await verifyMerkoraGitHubReadWrite();
@@ -75,8 +54,17 @@ describe("verifyMerkoraGitHubReadWrite", () => {
       repository: "merkelnascom-art/Merkora-GDJ",
       testedBranch: "integration/merkora-ai-centralized",
     });
-    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/git/refs/heads/" + encodeURIComponent(String(result.ok ? "none" : ""))))).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(7);
+    expect(fetchMock.mock.calls[0][0]).toContain("/app/installations/178929095/access_tokens");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      permissions: { contents: "write" },
+    });
+    expect(fetchMock.mock.calls[3][0]).toContain("/git/refs");
+    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body)).ref).toBe("refs/heads/" + branch);
+    expect(fetchMock.mock.calls[4][1]?.method).toBe("PUT");
+    expect(fetchMock.mock.calls[5][1]?.method).toBeUndefined();
+    expect(fetchMock.mock.calls[6][1]?.method).toBe("DELETE");
+    expect(String(fetchMock.mock.calls[6][0])).toContain(encodeURIComponent(branch));
   });
 
   it("does not call GitHub when credentials are missing", async () => {
