@@ -13,11 +13,19 @@ const profile: SolutionProductProfile = {
   brandingMode: "to_define",
 };
 
-const tariffRules: ManagedTariffRule[] = [{
-  id: "game-lobby", name: "Salle de jeu", capabilityId: "game.lobby", domainIds: ["game"],
-  unitPriceXof: 15000, billingMode: "fixed", unitLabel: "module", status: "active",
-  version: 1, updatedAt: "2026-12-01T10:00:00.000Z",
-}];
+const tariffRules: ManagedTariffRule[] = [
+  {
+    id: "game-lobby", name: "Salle de jeu", capabilityId: "game.lobby", domainIds: ["game"],
+    unitPriceXof: 15000, billingMode: "fixed", unitLabel: "module", status: "active",
+    version: 1, updatedAt: "2026-12-01T10:00:00.000Z",
+  },
+  {
+    id: "custom-product-base", name: "Logiciel métier personnalisé", capabilityId: "APP-005", domainIds: ["applications"],
+    unitPriceXof: 60000, billingMode: "fixed", unitLabel: "projet",
+    complexityMultipliers: { simple: 0.8, standard: 1, complex: 1.35, very_complex: 1.75 },
+    status: "active", version: 1, updatedAt: "2026-12-01T10:00:00.000Z",
+  },
+];
 
 const proposal: SolutionProposal = {
   id: "solution-bubble",
@@ -31,6 +39,7 @@ const proposal: SolutionProposal = {
   components: [
     { id: "rooms", title: "Salle de jeu", description: "Créer des parties.", status: "accepted", source: "validated_definition", sourceIds: [] },
     { id: "leaderboard", title: "Classement", description: "Comparer les scores.", status: "suggested", source: "catalog_suggestion", sourceIds: [] },
+    { id: "notifications", title: "Notifications", description: "Informer les joueurs.", status: "accepted", source: "validated_definition", sourceIds: [] },
   ],
   coherenceNotes: [],
   unresolvedPoints: ["Règles de modération à préciser"],
@@ -40,7 +49,7 @@ const proposal: SolutionProposal = {
 };
 
 describe("buildScreenSevenSubmission", () => {
-  it("creates a server-priced quote preview from validated components and active tariff rules", () => {
+  it("creates one global project quote while retaining selected capabilities in the dossier", () => {
     const result = buildScreenSevenSubmission({
       proposal,
       plan: buildWorkspacePlan(profile),
@@ -58,19 +67,30 @@ describe("buildScreenSevenSubmission", () => {
       proposalVersion: 3,
       visual: { palette: "violet", device: "mobile" },
     });
+    expect(result.payload.pctdScopeItems).toHaveLength(1);
     expect(result.payload.pctdScopeItems).toMatchObject([
-      { id: "rooms", capabilityId: "game.lobby", tariffRuleId: "game-lobby", billingTreatment: "billable", quantity: 1 },
+      { id: "project-package", capabilityId: "APP-005", tariffRuleId: "custom-product-base", billingTreatment: "billable", commercialRole: "package", quantity: 1, complexity: "simple" },
     ]);
-    expect(result.payload.pctdPreparation).toMatchObject({ status: "quote_ready_for_publication", estimatedTotalXof: 15000, estimatedTotalGdj: 60000 });
-    expect(result.payload.pctdQuotePreview).toMatchObject({ status: "ready", customerCanAccept: true, totalXof: 15000, customerTotalGdj: 60000 });
+    expect(result.payload.pctdProjectPricing).toMatchObject({
+      selection: "product_type_fallback",
+      selectedTariffId: "custom-product-base",
+      complexity: "simple",
+      billingBasis: "one_global_project_price",
+    });
+    expect(result.payload.pctdPreparation).toMatchObject({ status: "quote_ready_for_publication", estimatedTotalXof: 48000, estimatedTotalGdj: 192000 });
+    expect(result.payload.pctdQuotePreview).toMatchObject({
+      status: "ready", customerCanAccept: true, commercialMode: "packaged_product",
+      totalXof: 48000, customerTotalGdj: 192000,
+    });
     const dossier = result.payload.projectDossier as { proposal: SolutionProposal; visualModel: { family: string; heroAction: string; sections: Array<{ id: string; status: string }> } };
-    expect(dossier.proposal.components.map((item) => item.status)).toEqual(["accepted", "suggested"]);
+    expect(dossier.proposal.components.map((item) => item.status)).toEqual(["accepted", "suggested", "accepted"]);
+    expect(dossier.proposal.components.find((item) => item.id === "notifications")).toBeDefined();
     expect(dossier.visualModel.family).toBe("gaming");
     expect(dossier.visualModel.heroAction).toMatch(/jouer|aventure/i);
     expect(dossier.visualModel.sections.find((item) => item.id === "rooms")?.status).toBe("accepted");
     expect(dossier.proposal.unresolvedPoints).toContain("Règles de modération à préciser");
     const scopeSnapshot = JSON.stringify(result.payload.pctdScopeItems);
-    expect(scopeSnapshot).not.toMatch(/unitPriceXof|amountXof|FCFA|GDJ/i);
+    expect(scopeSnapshot).not.toMatch(/notification|whatsapp|unitPriceXof|amountXof|FCFA|GDJ/i);
     expect(JSON.stringify(result.payload.pctdQuotePreview)).toContain("amountXof");
   });
 
