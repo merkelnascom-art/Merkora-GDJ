@@ -15,7 +15,7 @@
 - No database migrations, schema changes, resets, or deletions in this implementation tranche.
 - Preserve the existing PCTD pricing contract: one global initial project price selected from the product-type base and eligible métier tariff, then the project-wide complexity multiplier (0.8 / 1 / 1.35 / 1.75). Never price every selected feature, role, integration, notification, or workspace as a separate initial project line.
 - Preserve all subscription plans, quotas, entitlements, GDJ rules, payment rules, and provider webhook contracts. The AI cannot modify these policies.
-- The active Test Supabase catalogue currently contains 233 PCTD tariff rows, 228 active rows, and 175 fixed project-price rows. The catalogue and tariff records are authoritative; the model must not invent prices.
+- The active Test Supabase catalogue currently contains 233 PCTD tariff rows, 228 active rows, and 175 fixed project-price rows. The checked-in master price list declares 201 client services + 6 internal costs (207 entries), while PR #83 describes 200 + 6 (206 entries). Reconcile this difference against the live rows before any catalogue seed or edit. The catalogue and tariff records are authoritative; the model must not invent prices.
 - Existing project evidence, user-confirmed facts, AI deductions, AI hypotheses, and client/admin approvals must remain distinguishable and versioned.
 - Ask adaptive questions one at a time. Reuse confirmed information and do not ask clients to decide technical details the system can safely recommend.
 - Client confirmation is required for scope, visual identity, material changes, and project acceptance. Admin authorization is required for quote publication, commercial exceptions, paid factory execution, and delivery release.
