@@ -35,8 +35,7 @@ const STOP_WORDS = new Set([
   "avec", "dans", "pour", "par", "sur", "les", "des", "une", "aux", "qui", "que", "son", "ses",
   "leur", "leurs", "est", "sont", "être", "avoir", "faire", "plus", "moins", "tous", "toutes",
   "projet", "produit", "solution", "outil", "plateforme", "application", "site", "web", "mobile",
-  "logiciel", "système", "numerique", "numérique", "gestion", "service", "professionnel",
-  "professionnelle", "simple", "personnalise", "personnalisé", "personnalisee", "personnalisée",
+  "logiciel", "système", "numerique", "numérique", "gestion", "service",
 ]);
 
 const CROSS_CUTTING_COMPONENTS = [
