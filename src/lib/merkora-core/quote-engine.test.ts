@@ -112,6 +112,7 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.totalXof).toBe(0);
     expect(quote.reviewReasons).toEqual([
       expect.objectContaining({ itemId: "learners", code: "missing_tariff" }),
+      expect.objectContaining({ itemId: "__quote__", code: "missing_primary_line" }),
     ]);
   });
 
@@ -302,6 +303,7 @@ describe("PCTD automatic quote engine", () => {
     expect(quote.lines.every((line) => line.status === "requires_review" && line.amountXof === 0)).toBe(true);
     expect(quote.reviewReasons).toEqual([
       expect.objectContaining({ itemId: "__quote__", code: "multiple_primary_lines" }),
+      expect.objectContaining({ itemId: "__quote__", code: "missing_primary_line" }),
     ]);
   });
 
