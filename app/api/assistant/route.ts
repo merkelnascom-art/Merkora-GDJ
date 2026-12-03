@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
  const requestBody = body as { mode?: unknown; drtNextStep?: unknown; drtStage?: unknown };
  const drtContextual = requestBody.mode === "drt_contextual";
  const drtNextStep = typeof requestBody.drtNextStep === "string"
-   ? requestBody.drtNextStep.replace(/[\\u0000-\\u001f\\u007f]/g, " ").trim().slice(0, 1800)
+   ? requestBody.drtNextStep.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 1800)
    : "";
  if (drtContextual && (!drtNextStep || !["clarification", "summary_validation", "complete"].includes(String(requestBody.drtStage)))) {
    return NextResponse.json({ error: "Contexte de compréhension invalide." }, { status: 400 });
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
        const answer=data.choices?.[0]?.message?.content;
        if(drtContextual){
          const acknowledgement=typeof answer==="string" ? answer.replace(/^["'«»\\s]+|["'«»\\s]+$/g,"").trim() : "";
-         if(acknowledgement && acknowledgement.length<=180 && acknowledgement.split(/\\s+/).length<=18 && !/[?\\n]/.test(acknowledgement)) {
+         if(acknowledgement && acknowledgement.length<=180 && acknowledgement.split(/\\s+/).length<=18 && !/[?\n]/.test(acknowledgement)) {
            return NextResponse.json({acknowledgement,mode:"ai"});
          }
        } else if(typeof answer==="string"&&answer.trim()) return NextResponse.json({answer:answer.trim(),mode:"ai"});
