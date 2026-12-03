@@ -31,6 +31,8 @@ describe("Merkora project agent context", () => {
               sections: [{ id: "dashboard", title: "Tableau de bord" }],
             },
             quotePreview: { status: "ready", totalXof: 125000 },
+        catalogOrderSnapshot: { offerId: "offer-1", offerVersion: 2, moduleIds: ["customers"], personalizationFieldsByModule: { customers: ["brand_name"] } },
+            catalogOrderSnapshot: { offerId: "offer-1", offerVersion: 2, productTypeId: "web_platform", domainIds: ["energie-utilities"], moduleIds: ["customers"], optionIds: [], pricingMode: "fixed", currency: "XOF", acceptedAt: "2026-12-03T00:00:00.000Z", personalizationFieldsByModule: { customers: ["brand_name"] } },
           },
         },
       },
