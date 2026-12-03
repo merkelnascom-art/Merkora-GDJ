@@ -45,7 +45,7 @@ describe("shared MerKora project bundle", () => {
     const session = beginUnderstanding("Je veux une plateforme web pour organiser mon activité.");
     const understanding = { id: "understanding-test" } as ProjectUnderstanding;
 
-    await persistMerkoraProjectBundle(storage, session, { understanding }, fetcher);
+    const first = await persistMerkoraProjectBundle(storage, session, { understanding }, fetcher);
     const next = await persistMerkoraProjectBundle(storage, session, {
       productDefinition: { id: "definition-test" } as never,
       solutionProposal: { id: "proposal-test" } as never,
@@ -56,8 +56,8 @@ describe("shared MerKora project bundle", () => {
       productDefinition: { id: "definition-test" },
       solutionProposal: { id: "proposal-test" },
     });
-    expect(next.dossier.version).toBe(2);
-    expect(next.sync).toMatchObject({ status: "synced", syncedVersion: 2 });
+    expect(next.dossier.version).toBe(first.dossier.version + 1);
+    expect(next.sync).toMatchObject({ status: "synced", syncedVersion: next.dossier.version });
   });
 
   it("keeps a local project bundle when cloud synchronization is unauthenticated", async () => {
