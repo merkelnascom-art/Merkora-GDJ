@@ -19,6 +19,13 @@ Suppression projet : sélectionner le bon projet, confirmation, puis saisir exac
 Différence de MerKora : compréhension en langage naturel, questionnement adaptatif, projets hybrides, dossier structuré, validation client et séparation claire entre proposition, devis, commande, paiement et réalisation. Ne prétends pas être supérieur à tous les concurrents.
 Tu n'accèdes pas au compte personnel, au solde, aux factures ni aux statuts temps réel. N'invente jamais de prix, délais, disponibilité, état de paiement ou fonction active. Oriente vers les paramètres ou la messagerie d'aide pour les demandes personnelles. Tu ne peux pas exécuter de suppression, paiement, commande ou modification de compte.`;
 
+function redactSensitiveText(value: string): string {
+ return value
+  .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "[redacted]")
+  .replace(/\b(?:password|mot[_ -]?de[_ -]?passe|api[_ -]?key|secret|token)\s*[:=]\s*[^\s,;]+/gi, "[redacted]")
+  .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, "[redacted]");
+}
+
 function fallback(text: string) {
  const q=text.toLowerCase();
  if (/abonnement|essentiel|créateur|organisation|découverte/.test(q)) return "MerKora propose les formules Découverte, Essentiel, Créateur et Organisation. Les quotas dépendent de la formule et de la période : consulte la page Abonnements pour vérifier les droits et conditions actuellement applicables.";
@@ -35,13 +42,13 @@ export async function POST(request: NextRequest) {
  try { body=await request.json(); } catch { return NextResponse.json({error:"Message invalide."},{status:400}); }
  const messages=(body && typeof body==="object" && "messages" in body ? (body as {messages:unknown}).messages : null);
  if (!Array.isArray(messages) || messages.length===0 || messages.length>16) return NextResponse.json({error:"Conversation invalide."},{status:400});
- const safe=messages.slice(-12).filter((m):m is {role:"user"|"assistant";content:string} => !!m && typeof m==="object" && ((m as {role?:unknown}).role==="user"||(m as {role?:unknown}).role==="assistant") && typeof (m as {content?:unknown}).content==="string").map(m=>({role:m.role,content:m.content.slice(0,3000)}));
+ const safe=messages.slice(-12).filter((m):m is {role:"user"|"assistant";content:string} => !!m && typeof m==="object" && ((m as {role?:unknown}).role==="user"||(m as {role?:unknown}).role==="assistant") && typeof (m as {content?:unknown}).content==="string").map(m=>({role:m.role,content:redactSensitiveText(m.content).slice(0,3000)}));
  const latest=[...safe].reverse().find(m=>m.role==="user");
  if(!latest) return NextResponse.json({error:"Écris une question pour commencer."},{status:400});
  const requestBody = body as { mode?: unknown; drtNextStep?: unknown; drtStage?: unknown };
  const drtContextual = requestBody.mode === "drt_contextual";
  const drtNextStep = typeof requestBody.drtNextStep === "string"
-   ? requestBody.drtNextStep.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 1800)
+   ? redactSensitiveText(requestBody.drtNextStep).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 1800)
    : "";
  if (drtContextual && (!drtNextStep || !["clarification", "summary_validation", "complete"].includes(String(requestBody.drtStage)))) {
    return NextResponse.json({ error: "Contexte de compréhension invalide." }, { status: 400 });
