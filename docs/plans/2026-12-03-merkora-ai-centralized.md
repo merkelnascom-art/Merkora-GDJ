@@ -277,3 +277,8 @@ Expected: zero type errors, zero test failures, and a successful Next.js product
 - The generic energy regression uses the active Test tariff concepts: `APP-002` application base at 75,000 XOF and `ENE-001` customer-management energy tariff at 40,000 XOF, with other sector rows for readings, technical interventions and service billing.
 - Current global-price policy selects the higher product-type floor rather than adding four energy rows together. Therefore a web-platform energy project may use the application base line (then apply complexity) instead of the lower energy métier line. This is the current rule, not a confirmed Geek Electricorp quote; the actual project scope and desired override policy remain unverified.
 - The catalogue does not yet expose published commercial offers or a complete server/admin workflow for post-order change requests.
+
+
+### Catalogue change-request boundary
+- Test Supabase has RLS enabled on `client_requests` and no client INSERT policy was found. The client cannot safely submit a formal request directly to that table.
+- The copilot therefore classifies and explains changes only. It explicitly tells users it does not transmit a request to the MerKora team. A formal change-request queue needs an authenticated server-side route and admin review UI; no RLS policy or table was modified.
