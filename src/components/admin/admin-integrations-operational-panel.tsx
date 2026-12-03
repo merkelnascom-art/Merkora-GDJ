@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { MERKORA_INTEGRATIONS } from "@/lib/integrations/catalog";
 
 type ProviderResult = {
@@ -74,11 +74,6 @@ export default function AdminIntegrationsOperationalPanel() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
 
-  useMemo(() => MERKORA_INTEGRATIONS.reduce<Record<string, typeof MERKORA_INTEGRATIONS[number][]>>((acc, item) => {
-    (acc[item.category] ??= []).push(item);
-    return acc;
-  }, {}), []);
-
   async function loadControl() {
     try {
       const response = await fetch("/api/admin/integrations", { cache: "no-store" });
@@ -123,7 +118,7 @@ export default function AdminIntegrationsOperationalPanel() {
   }
 
   // Fetch the authoritative factory switch once; absence or error means disabled.
-  useMemo(() => { void loadControl(); return null; }, []);
+  useEffect(() => { void loadControl(); }, []);
 
   const groups = MERKORA_INTEGRATIONS.reduce<Record<string, typeof MERKORA_INTEGRATIONS[number][]>>((acc, item) => {
     (acc[item.category] ??= []).push(item);
