@@ -20,6 +20,7 @@ export interface MerkoraAgentProjectContext {
       domainIds: string[];
       candidateModuleIds: string[];
       answers: Array<{ question: string; value: string }>;
+      clientNotes: Array<{ stepId: string; content: string }>;
       unansweredStepIds: string[];
       skippedStepIds: string[];
       humanReviewRequired: true;
@@ -147,6 +148,12 @@ function safeCatalogueConfiguration(payload: UnknownRecord): MerkoraAgentProject
     domainIds: stringList(productContext?.domainIds, 20),
     candidateModuleIds: stringList(productContext?.candidateModuleIds, 50),
     answers,
+    clientNotes: Array.isArray(payload.evidence) ? payload.evidence.flatMap((entry) => {
+      const evidence = record(entry);
+      if (evidence?.kind !== "client_note") return [];
+      const content = stringValue(evidence.content, 700);
+      return content ? [{ stepId: stringValue(evidence.stepId, 100), content }] : [];
+    }).slice(0, 30) : [],
     unansweredStepIds: stringList(payload.unansweredStepIds, 40),
     skippedStepIds: stringList(payload.skippedStepIds, 40),
     humanReviewRequired: true,
