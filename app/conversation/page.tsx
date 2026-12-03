@@ -7,7 +7,7 @@ import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-b
 import React, { useEffect, useRef, useState } from "react";
 import { browserDossierStorage, getLatestLocalDossier, markDossierSyncedIfNotOlder, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
 import { syncDossierToCloud } from "../../src/lib/dossiers/cloud-sync";
-import { mergeMerkoraProjectBundle } from "@/lib/dossiers/project-bundle";
+import { mergeMerkoraProjectBundle, persistCurrentProjectArtifacts } from "@/lib/dossiers/project-bundle";
 import { getSupabaseBrowserClient } from "../../src/lib/supabase/client";
 import { isDrtUnderstandingSessionPayload } from "../../src/lib/merkora-core/journey-boundaries";
 import {
@@ -252,6 +252,7 @@ export default function ConversationPage() {
     try {
       window.sessionStorage.removeItem("merkora-v2-new-journey");
       window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+      void persistCurrentProjectArtifacts({});
       window.sessionStorage.removeItem(DRAFT_KEY);
       window.sessionStorage.removeItem(ANSWER_DRAFT_KEY);
       window.sessionStorage.removeItem(CORRECTION_DRAFT_KEY);
@@ -285,16 +286,30 @@ export default function ConversationPage() {
       content: item.content,
     }));
     try {
-      const response = await fetch("/api/assistant", {
+      const requestBody = {
+        mode: "drt_contextual",
+        projectId: nextSession.id,
+        messages: history,
+        drtNextStep: nextMessage.content,
+        drtStage: nextSession.stage,
+      };
+      let response = await fetch("/api/merkora-ai/agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: "drt_contextual",
-          messages: history,
-          drtNextStep: nextMessage.content,
-          drtStage: nextSession.stage,
-        }),
+        body: JSON.stringify(requestBody),
       });
+      if (!response.ok) {
+        response = await fetch("/api/assistant", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "drt_contextual",
+            messages: history,
+            drtNextStep: nextMessage.content,
+            drtStage: nextSession.stage,
+          }),
+        });
+      }
       if (!response.ok) return nextSession;
       const payload = await response.json() as { acknowledgement?: unknown };
       return typeof payload.acknowledgement === "string"
