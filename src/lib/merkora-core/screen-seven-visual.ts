@@ -228,3 +228,109 @@ function sectionsFor(proposal: SolutionProposal): ScreenSevenVisualSection[] {
     .slice(0, MAX_VISIBLE_SECTIONS);
 }
 
+
+export function validateScreenSevenReadiness(model: ScreenSevenVisualModel): string[] {
+  const issues: string[] = [];
+  if (model.projectName.trim().length < 3 || model.projectName.trim().length > 80) {
+    issues.push("Le nom du projet doit être un intitulé court (80 caractères maximum).");
+  }
+  if (!model.heroDescription.trim() || model.heroDescription.length > MAX_SECTION_DESCRIPTION_LENGTH) {
+    issues.push("La présentation principale de la maquette est absente ou trop longue.");
+  }
+  if (model.sections.length === 0) {
+    issues.push("Aucun écran ou espace exploitable n'a été préparé pour la maquette.");
+  }
+  if (model.sections.length > MAX_VISIBLE_SECTIONS) {
+    issues.push("La maquette contient trop d'écrans à présenter en même temps.");
+  }
+  if (model.sections.some((section) => section.title.length > MAX_SECTION_LABEL_LENGTH || section.title.split(" ").length > 7)) {
+    issues.push("Un intitulé d'écran est trop long pour la navigation.");
+  }
+  if (model.sections.some((section) => section.description.length > MAX_SECTION_DESCRIPTION_LENGTH)) {
+    issues.push("Une description d'écran dépasse la longueur prévue pour la maquette.");
+  }
+  return [...new Set(issues)];
+}
+
+export function buildScreenSevenVisualModel(
+  proposal: SolutionProposal,
+  plan: WorkspacePlan,
+  palette: ScreenSevenPalette,
+): ScreenSevenVisualModel {
+  const profile = proposal.productProfile;
+  const productTypeId = profile?.productTypeId ?? "operational_solution";
+  const productType = getProductType(productTypeId);
+  const domainIds = profile?.domainIds ?? [];
+  const domains = domainIds.map((id) => getDomainCatalog(id)).filter((item): item is NonNullable<typeof item> => Boolean(item));
+  const family = familyFor(profile);
+  const sections = sectionsFor(proposal);
+  const fallbackSections = productType?.baselineModules.map((id) => ({
+    id,
+    title: getBaselineModuleLabel(id),
+    description: visualDescription(productType.description),
+    status: "proposed" as const,
+    source: "product_baseline" as const,
+  })) ?? [];
+  const composedSections = sections.length > 0 ? sections : fallbackSections;
+  const brandingLabel = profile?.brandingMode === "existing_logo"
+    ? "Logo existant à intégrer"
+    : profile?.brandingMode === "create_logo" ? "Création de logo à prévoir" : "Identité visuelle à définir";
+  const domainLabels = domains.map((domain) => domain.label);
+  const roles = plan.roles.filter((role) => role.enabled).flatMap((role) => {
+    const label = visualLabel(role.label);
+    if (!label) return [];
+    return [{
+      id: role.id,
+      label,
+      description: visualDescription(role.description),
+      access: role.access,
+      permissions: [...role.permissions],
+      status: "proposed" as const,
+    }];
+  });
+  const mood = family === "hybrid"
+    ? [...new Set(domainIds.map((id) => domainFamily[id]).filter((item): item is ScreenSevenVisualFamily => Boolean(item)))].map((item) => visualMoods[item]).join(" ")
+    : visualMoods[family];
+  const projectContext = [
+    proposal.description,
+    proposal.problem,
+    proposal.objective,
+    proposal.operatingPrinciple,
+    ...proposal.components.filter((component) => component.status !== "rejected").map((component) => component.title + " : " + component.description),
+  ].filter(Boolean).join(" ").slice(0, 5000);
+  const projectName = normalizeVisualText(profile?.projectName || proposal.title || "Votre projet");
+  const projectSpecificBrief = [
+    `Projet : ${projectName}.`,
+    `Nature : ${productType?.label || "à déduire du dossier"}.`,
+    `Contexte réel : ${projectContext || "à déduire des choix et composants du dossier"}.`,
+    "Créer une direction artistique originale qui représente précisément ce projet, ses utilisateurs, son environnement et ses usages. Ne pas le transformer en tableau de bord générique et ne pas ajouter de fonctions, chiffres, marques, textes ou objets non demandés.",
+    "Ne jamais recopier une phrase du récit client comme titre de page, libellé de navigation ou nom de fonctionnalité. Les libellés d'interface doivent être des intitulés fonctionnels courts, uniquement déduits des besoins confirmés. Le récit complet sert au contexte, pas au texte affiché.",
+  ].join(" ");
+  const assets = family === "hybrid"
+    ? [...new Set(domainIds.flatMap((id) => assetBriefs[domainFamily[id] ?? "general"]))]
+    : family === "general"
+      ? [projectSpecificBrief, "Créer des visuels spécifiques au contexte décrit, avec des éléments visuels reconnaissables de cette activité ; si le domaine est inhabituel, privilégier une interprétation fidèle du brief plutôt que des images génériques."]
+      : assetBriefs[family];
+  return {
+    projectName,
+    productTypeId,
+    productTypeLabel: productType?.label ?? "Solution à préciser",
+    family,
+    domainLabels,
+    navigationStyle: profile?.navigationStyle ?? "not_applicable",
+    palette,
+    visualMood: family === "general" ? projectSpecificBrief : mood,
+    heroTitle: projectName,
+    heroDescription: shortHeroDescription(proposal, projectName),
+    heroAction: family === "education" ? "Découvrir le parcours" : defaultAction(productTypeId),
+    sections: composedSections,
+    roles,
+    assetBriefs: assets,
+    brandingLabel,
+    projectContext,
+    visualPrompt: projectSpecificBrief,
+    dataNotice: proposal.unresolvedPoints.length > 0
+      ? "Des points restent à confirmer. Les éléments proposés ne deviennent pas des décisions tant que le client ne les a pas validés."
+      : "Les fonctions acceptées proviennent du dossier. Les éléments proposés restent identifiés comme suggestions. Les données affichées sont des exemples de présentation, pas des données réelles.",
+  };
+}
