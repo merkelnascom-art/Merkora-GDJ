@@ -1,4 +1,5 @@
 import type { UnderstandingSession } from "@/lib/merkora-core/situation-intake-engine";
+import { isDrtUnderstandingSessionPayload } from "@/lib/merkora-core/journey-boundaries";
 import type { ProjectUnderstanding } from "@/lib/merkora-core/project-diagnostic";
 import type { ProductDefinitionSession } from "@/lib/merkora-core/product-definition";
 import type { SolutionProposal } from "@/lib/merkora-core/solution-proposal";
@@ -6,6 +7,7 @@ import type { SolutionProductProfile } from "@/lib/merkora-core/solution-catalog
 import type { WorkspacePlan } from "@/lib/merkora-core/screen-seven";
 import type { ScreenSevenVisualModel, ScreenSevenPalette } from "@/lib/merkora-core/screen-seven-visual";
 import {
+  browserDossierStorage,
   readLocalDossiers,
   type LocalDossier,
   type StorageLike,
@@ -101,4 +103,22 @@ export async function persistMerkoraProjectBundle(
     updatedAt: new Date().toISOString(),
   };
   return persistDossierAndSync(storage, dossier, fetcher);
+}
+
+/** Client helper used by DRT screens to update the same cloud dossier. */
+export async function persistCurrentProjectArtifacts(
+  patch: MerkoraProjectBundlePatch,
+): Promise<PersistDossierResult<MerkoraProjectBundlePayload> | null> {
+  if (typeof window === "undefined") return null;
+  let source: unknown;
+  try {
+    const raw = window.sessionStorage.getItem("merkora-v2-understanding-session");
+    source = raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+  if (!isDrtUnderstandingSessionPayload(source)) return null;
+  const storage = browserDossierStorage();
+  if (!storage) return null;
+  return persistMerkoraProjectBundle(storage, source as UnderstandingSession, patch);
 }
