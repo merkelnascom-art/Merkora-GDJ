@@ -86,12 +86,28 @@ export default function WorkspaceDesignPage() {
     try {
       const raw = window.sessionStorage.getItem(PROPOSAL_KEY);
       const stored = raw ? JSON.parse(raw) as { proposal?: SolutionProposal } : null;
-      const profile = stored?.proposal?.productProfile;
-      if (stored?.proposal) setProposal(stored.proposal);
-      if (!profile) {
+      const originalProposal = stored?.proposal;
+      const originalProfile = originalProposal?.productProfile;
+      if (!originalProposal || !originalProfile) {
         setProblem("La proposition de l'écran 06 est introuvable. Termine d'abord la composition du produit.");
         setLoaded(true);
         return;
+      }
+      const rawProjectName = originalProfile.projectName.trim();
+      const projectNameIsShort = rawProjectName.length >= 3 && rawProjectName.length <= 80 && !/[.!?;]/.test(rawProjectName);
+      const proposalFallbackName = originalProposal.title.trim().length >= 3 && originalProposal.title.trim().length <= 80 && !/[.!?;]/.test(originalProposal.title)
+        ? originalProposal.title.trim()
+        : "Projet personnalisé";
+      const profile = {
+        ...originalProfile,
+        projectName: projectNameIsShort ? originalProfile.projectName : proposalFallbackName,
+      };
+      const currentProposal = profile.projectName === originalProfile.projectName
+        ? originalProposal
+        : { ...originalProposal, productProfile: profile, title: proposalFallbackName };
+      setProposal(currentProposal);
+      if (currentProposal !== originalProposal) {
+        try { window.sessionStorage.setItem(PROPOSAL_KEY, JSON.stringify({ proposal: currentProposal })); } catch { /* The repaired in-memory proposal remains usable. */ }
       }
       const savedPlanRaw = window.sessionStorage.getItem(PLAN_KEY);
       const savedPlan = savedPlanRaw ? JSON.parse(savedPlanRaw) as WorkspacePlan : null;
