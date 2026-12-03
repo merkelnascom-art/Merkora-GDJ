@@ -25,6 +25,19 @@ describe("whole-message situation intake", () => {
     expect(session.evidence.every((item) => item.sourceMessageId && item.sourceQuote)).toBe(true);
   });
 
+  it("keeps the full client narrative in the dossier but presents a concise summary instead of repeating the raw text", () => {
+    const longNarrative = studentVision + "\n" + "Détails complémentaires à analyser et à organiser pour la conception du projet. ".repeat(45);
+    const session = beginUnderstanding(longNarrative);
+
+    expect(session.stage).toBe("summary_validation");
+    expect(session.originalDescription).toBe(longNarrative);
+    expect(session.summary).not.toContain("Description initiale intégrale");
+    expect(session.summary).not.toContain(longNarrative);
+    expect(session.summary.length).toBeLessThan(1800);
+    expect(session.summary).toContain("Student Vision");
+    expect(session.summary).toContain("Les informations absentes restent à préciser");
+  });
+
   it("builds source-backed relationships between the idea, its audience, goal and lived problem", () => {
     const session = beginUnderstanding(
       "Je veux créer un jeu interactif pour distraire les jeunes. Les jeunes sont stressés par les études et n'arrivent plus à se détendre."
