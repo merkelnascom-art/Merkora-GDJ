@@ -43,7 +43,7 @@ function makeProposal(overrides: Partial<SolutionProposal> = {}): SolutionPropos
 }
 
 describe("global project quote scope", () => {
-  it("selects one métier-level project tariff for an unfamiliar product name, not a price per selected feature", () => {
+  it("uses one product-type base price for an unfamiliar métier without pricing selected features", () => {
     const result = buildProjectQuoteScope({
       proposal: makeProposal(),
       plan: buildWorkspacePlan(profile),
@@ -53,14 +53,46 @@ describe("global project quote scope", () => {
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({
       id: "project-package",
-      tariffRuleId: "finance-payments",
-      capabilityId: "FIN-003",
+      tariffRuleId: "web-app-base",
+      capabilityId: "APP-002",
       commercialRole: "package",
       billingTreatment: "billable",
       quantity: 1,
     });
+    expect(result.selection).toBe("product_type_fallback");
     expect(result.items[0].complexity).toBeDefined();
     expect(result.items.some((item) => /notification|whatsapp/i.test(item.label))).toBe(false);
+  });
+
+  it("uses a more expensive matching métier tariff instead of adding it to the product base", () => {
+    const erpProfile: SolutionProductProfile = { ...profile, projectName: "ERP adapté", domainIds: ["digitization"] };
+    const erpRule: ManagedTariffRule = {
+      id: "erp-adapted", name: "ERP adapté", capabilityId: "APP-007", domainIds: ["applications"],
+      unitPriceXof: 100000, billingMode: "fixed", unitLabel: "projet",
+      complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    const proposal = makeProposal({
+      title: "ERP adapté",
+      productProfile: erpProfile,
+      description: "Un ERP adapté pour coordonner les opérations d'une organisation.",
+      problem: "Les processus doivent être réunis dans un ERP adapté.",
+      objective: "Centraliser les opérations.",
+      operatingPrinciple: "Les équipes utilisent le même système.",
+    });
+    const result = buildProjectQuoteScope({
+      proposal,
+      plan: buildWorkspacePlan(erpProfile),
+      tariffRules: [...rules, erpRule],
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      tariffRuleId: "erp-adapted",
+      capabilityId: "APP-007",
+      commercialRole: "package",
+      billingTreatment: "billable",
+    });
+    expect(result.selection).toBe("metier_match");
   });
 
   it("uses the product-type base tariff when no métier matches, and adjusts the whole project by complexity", () => {
