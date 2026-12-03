@@ -254,9 +254,9 @@ Expected: zero type errors, zero test failures, and a successful Next.js product
 
 
 ### Preview deployment and access verification
-- Preview deployed successfully: `https://merkoragdj-git-integration-merkora-ai-centralized-wall-trade.vercel.app`.
-- Deployment ID: `dpl_5FVUjTQzh1e4LRqgg9koTxM5sZvB`, commit `e75753247dfebbae24615cfe891e3c3a442e92fd`, status READY.
-- Smoke checks returned HTTP 200 for `/`, `/catalogue`, `/conversation`, `/solution-proposal` and `/workspace-design`. The two POST-only API routes returned the expected HTTP 405 to a GET request; this does not test provider credentials.
+- Latest code Preview deployed successfully: `https://merkoragdj-git-integration-merkora-ai-centralized-wall-trade.vercel.app`.
+- Deployment ID: `dpl_CFpG7tqt1Fd7Guk4F2TfQCQ1D3Cf`, commit `d8af359fe8a4d2de6af3abfc3ba75f46f93f3400`, status READY. The only later branch commits are documentation updates.
+- Smoke checks returned HTTP 200 for `/`, `/catalogue`, `/catalogue/configurer/ecommerce`, `/conversation`, `/solution-proposal` and `/workspace-design`. The POST-only `/api/merkora-ai/agent` and `/api/admin/ai-diagnostics` routes returned the expected HTTP 405 to GET; this does not test provider credentials.
 - Preview environment inventory (names only; secret values were not read): `AI_GATEWAY_API_KEY` and `OPENAI_API_KEY` are available for Preview; `GEMINI_API_KEY` is scoped to `test/ai-keys-diagnostic`, not the centralized branch. Gemini can use the shared AI Gateway path on the central Preview.
 - The centralized Preview does **not** currently have a branch-scoped Test service-role key (`SUPABASE_TEST_SERVICE_ROLE_KEY` or the supported `SUPABASE_SERVICE_ROLE_KEY` fallback). The user-scoped Supabase client is configured for Test, but admin routes that require the elevated client (PCTD quote drafting, some factory actions) will not be fully exercisable until the Test service-role key is configured for this Preview. No secret was copied, revealed, or changed.
 - Live OpenAI/Gemini diagnostics were not run: the admin diagnostics endpoint is POST-only and requires an authenticated MerKora admin session. No provider is declared healthy without that live response.
