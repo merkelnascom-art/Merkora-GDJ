@@ -46,6 +46,7 @@ export async function POST(request: NextRequest) {
    env:{
      openaiApiKey:process.env.OPENAI_API_KEY,
      geminiApiKey:process.env.GEMINI_API_KEY,
+     aiGatewayApiKey:process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY,
      openaiModel:process.env.MERKORA_OPENAI_TEST_MODEL || "gpt-4.1-mini",
      geminiModel:process.env.MERKORA_GEMINI_TEST_MODEL || "gemini-2.5-flash",
    },
