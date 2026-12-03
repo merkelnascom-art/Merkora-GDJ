@@ -298,7 +298,7 @@ export default function ConversationPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
       });
-      if (!response.ok) {
+      if (response.status === 401 || response.status === 404) {
         response = await fetch("/api/assistant", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
