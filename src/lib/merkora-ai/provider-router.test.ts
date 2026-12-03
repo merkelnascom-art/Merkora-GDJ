@@ -36,6 +36,18 @@ describe("MerKora AI provider routing", () => {
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 
+  it("uses Gemini when OpenAI is not configured and Gemini is available", async () => {
+    const invoke = vi.fn()
+      .mockResolvedValueOnce({ provider: "openai", status: "not_configured", httpStatus: null })
+      .mockResolvedValueOnce({ provider: "gemini", status: "valid", httpStatus: 200, text: "OK" });
+
+    const result = await routeWithProviderFallback({ invoke, geminiConfigured: true });
+
+    expect(result.provider).toBe("gemini");
+    expect(result.status).toBe("valid");
+    expect(invoke.mock.calls.map(([provider]) => provider)).toEqual(["openai", "gemini"]);
+  });
+
   it("does not call an unconfigured Gemini provider", async () => {
     const invoke = vi.fn()
       .mockResolvedValueOnce({ provider: "openai", status: "network_error", httpStatus: null });
