@@ -77,8 +77,8 @@ describe("global project quote scope", () => {
     });
     const complex = buildProjectQuoteScope({
       proposal: makeProposal({
-        description: "Une plateforme financière multi-sites avec paiements récurrents, automatisations, synchronisation API, contrôle et audit.",
-        problem: "Coordonner plusieurs équipes et des flux financiers complexes.",
+        description: "Une plateforme multi-sites avec automatisations, synchronisation API, contrôle et audit.",
+        problem: "Coordonner plusieurs équipes et des flux opérationnels complexes.",
         objective: "Automatiser les opérations de plusieurs établissements.",
         operatingPrinciple: "Les opérations suivent des validations et des échanges entre systèmes.",
         productProfile: { ...profile, domainIds: ["finance", "business_management", "commerce"] },
