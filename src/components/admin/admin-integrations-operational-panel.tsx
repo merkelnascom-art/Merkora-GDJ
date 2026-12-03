@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { MERKORA_INTEGRATIONS } from "@/lib/integrations/catalog";
 
 type ProviderResult = {
-  provider: "openai" | "gemini";
+  provider: "openai" | "gemini" | "gateway";
   status: string;
   model: string;
   httpStatus?: number;
@@ -52,7 +52,7 @@ const prerequisites: Record<string, string[]> = {
 };
 
 function resultLabel(status?: string) {
-  if (status === "valid") return "Test réussi · réponse réelle";
+  if (status === "valid") return "Authentification vérifiée";
   if (status === "invalid_key") return "Clé refusée";
   if (status === "permission_denied") return "Permission ou accès refusé";
   if (status === "quota_or_rate_limit") return "Quota ou limite atteinte";
@@ -136,15 +136,15 @@ export default function AdminIntegrationsOperationalPanel() {
 
       <section style={{ background: "#fff", border: "1px solid #e3e6ef", borderRadius: 18, padding: 20, marginBottom: 16 }}>
         <p style={{ color: "#6b62c8", fontSize: 10, fontWeight: 800, letterSpacing: 1.5 }}>DIAGNOSTIC FOURNISSEURS · APPELS RÉELS</p>
-        <h2 style={{ fontSize: 21, margin: "6px 0" }}>OpenAI et Google Gemini</h2>
-        <p style={{ color: "#667085", fontSize: 13, lineHeight: 1.6 }}>Le contrôle envoie une requête minimale aux fournisseurs depuis le serveur. Les clés ne sont jamais renvoyées au navigateur. Le test peut entraîner un coût minime selon le fournisseur.</p>
+        <h2 style={{ fontSize: 21, margin: "6px 0" }}>OpenAI, Google Gemini et Vercel AI Gateway</h2>
+        <p style={{ color: "#667085", fontSize: 13, lineHeight: 1.6 }}>Le contrôle vérifie les accès depuis le serveur. OpenAI et Gemini effectuent une génération minimale (coût minime possible) ; AI Gateway vérifie son authentification sans générer de contenu. Les clés ne sont jamais renvoyées au navigateur.</p>
         <button onClick={testProviders} disabled={loading} style={{ border: 0, borderRadius: 10, padding: "12px 18px", background: "#29245f", color: "#fff", fontWeight: 800, opacity: loading ? .6 : 1 }}>{loading ? "Vérification en cours…" : "Tester les clés IA"}</button>
         {error && <p role="alert" style={{ color: "#a12c2c", fontSize: 12 }}>{error}</p>}
         {results && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10, marginTop: 14 }}>
           {results.map((item) => <article key={item.provider} style={{ border: "1px solid #e5e7ef", borderRadius: 12, padding: 14 }}>
             <strong>{item.provider === "openai" ? "OpenAI" : "Google Gemini"}</strong>
             <p style={{ color: item.status === "valid" ? "#187044" : "#936000", fontWeight: 800, fontSize: 12 }}>{resultLabel(item.status)}</p>
-            <small style={{ color: "#667085" }}>Modèle : {item.model}{item.httpStatus ? ` · HTTP ${item.httpStatus}` : ""}{item.latencyMs ? ` · ${item.latencyMs} ms` : ""}</small>
+            <small style={{ color: "#667085" }}>Modèle : {item.model}{item.availableModels ? ` · ${item.availableModels} modèles` : ""}{item.httpStatus ? ` · HTTP ${item.httpStatus}` : ""}{item.latencyMs ? ` · ${item.latencyMs} ms` : ""}</small>
           </article>)}
         </div>}
       </section>
@@ -166,8 +166,8 @@ export default function AdminIntegrationsOperationalPanel() {
 
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10, marginBottom: 24 }}>
         <Stat label="Outils référencés" value={MERKORA_INTEGRATIONS.length} />
-        <Stat label="Fournisseurs IA testés avec succès" value={validProviders} />
-        <Stat label="Tests IA disponibles" value={2} />
+        <Stat label="Contrôles IA réussis" value={validProviders} />
+        <Stat label="Tests IA disponibles" value={3} />
         <Stat label="Intégrations avec prérequis" value={MERKORA_INTEGRATIONS.length} />
       </section>
 
