@@ -177,13 +177,14 @@ export function buildSolutionProposal(
   const problem = firstEvidence(evidence, ["problem", "causes", "current_situation"]);
   const objective = firstEvidence(evidence, ["objectives", "expected_outcome", "success_criteria"]);
   const context = firstEvidence(evidence, ["context", "operations"]);
-  const projectLabel = profile?.projectName.trim()
-    || activity
-    || dossier.originalDescription.trim().slice(0, 90)
-    || "votre projet";
-  const title = /^je veux\b/i.test(projectLabel)
-    ? projectLabel.replace(/^je veux\s+/i, "").replace(/[.!?]+$/, "")
-    : projectLabel;
+  const explicitIdentity = firstEvidence(evidence, ["project_identity"]);
+  const candidateProjectName = profile?.projectName.trim() || explicitIdentity || activity;
+  const isConciseProjectName = candidateProjectName.length >= 3 &&
+    candidateProjectName.length <= 80 &&
+    !/[.!?;:\\n]/.test(candidateProjectName) &&
+    !/^(?:je veux|nous voulons|j'aimerais|j’aimerais|ce que je veux|mon objectif)\\b/i.test(candidateProjectName);
+  const projectLabel = isConciseProjectName ? candidateProjectName : "Projet personnalisé";
+  const title = projectLabel;
 
   const unresolvedPoints = [
     ...answers.filter((answer) => answer.status === "unknown").map((answer) => answer.question.prompt),
