@@ -16,6 +16,7 @@ const toolLabels: Record<string, string> = {
   build_visual_model: "Maquette structurée",
   preview_project_quote: "Aperçu PCTD calculé",
   check_factory_readiness: "Préparation Fabrique vérifiée",
+  classify_catalogue_change: "Modification catalogue classée",
 };
 
 export function MerkoraProjectCopilot({ projectId, projectTitle }: MerkoraProjectCopilotProps) {
