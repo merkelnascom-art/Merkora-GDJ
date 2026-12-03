@@ -14,6 +14,7 @@ import {
   buildVisualModelForProject,
   previewProjectQuoteForProject,
   getFactoryReadinessForProject,
+  classifyCatalogueChangeForProject,
 } from "./project-agent-tools";
 
 const profile: SolutionProductProfile = {
@@ -113,4 +114,39 @@ describe("MerKora project agent tools", () => {
     ]));
     expect(Object.keys(tools)).not.toEqual(expect.arrayContaining(["publish_quote", "dispatch_factory_job", "charge_wallet"]));
   });
+  it("classifies catalogue modifications against a frozen accepted order", () => {
+    const dossier = source();
+    const payload = dossier.payload as Record<string, unknown>;
+    const bundle = payload.merkoraProjectBundle as Record<string, unknown>;
+    const artifacts = bundle.artifacts as Record<string, unknown>;
+    artifacts.catalogOrderSnapshot = {
+      offerId: "energy-starter",
+      offerVersion: 2,
+      productTypeId: "web_platform",
+      domainIds: ["energie-utilities"],
+      moduleIds: ["customer_management"],
+      optionIds: ["custom_domain"],
+      pricingMode: "fixed",
+      currency: "XOF",
+      acceptedAt: "2026-12-03T00:00:00.000Z",
+      personalizationFieldsByModule: { customer_management: ["brand_name"] },
+    };
+
+    expect(classifyCatalogueChangeForProject(dossier, {
+      kind: "field",
+      moduleId: "customer_management",
+      fieldId: "brand_name",
+    })).toMatchObject({ classification: "included_personalization", persisted: false });
+
+    expect(classifyCatalogueChangeForProject(dossier, {
+      kind: "module",
+      moduleId: "meter_readings",
+    })).toMatchObject({ classification: "scope_change", persisted: false });
+
+    expect(classifyCatalogueChangeForProject({ ...dossier, payload: {} }, {
+      kind: "unknown",
+      targetId: "missing",
+    })).toMatchObject({ classification: "needs_review", persisted: false });
+  });
+
 });
