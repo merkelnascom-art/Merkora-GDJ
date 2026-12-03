@@ -48,3 +48,8 @@ npm run build
 ## Vercel
 
 Le projet Vercel est configuré pour détecter Next.js et son répertoire de sortie automatiquement. Les branches de travail doivent être vérifiées en prévisualisation avant de promouvoir un changement en production.
+
+
+## API Actions ChatGPT
+
+Le service FastAPI indépendant, ses opérations, son déploiement et ses limites de synchronisation sont décrits dans [CHATGPT_ACTIONS.md](./CHATGPT_ACTIONS.md). Il utilise SQLite isolé à ce stade et ne doit pas être considéré comme connecté aux données réelles de MerKora/Supabase.
