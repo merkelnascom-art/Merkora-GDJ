@@ -120,7 +120,7 @@ export default function AdminIntegrationsOperationalPanel() {
   // Fetch the authoritative factory switch once; absence or error means disabled.
   useEffect(() => { void loadControl(); }, []);
 
-  const groups = MERKORA_INTEGRATIONS.reduce<Record<string, typeof MERKORA_INTEGRATIONS[number][]>>((acc, item) => {
+  const groups = MERKORA_INTEGRATIONS.reduce<Record<string, (typeof MERKORA_INTEGRATIONS)[number][]>>((acc, item) => {
     (acc[item.category] ??= []).push(item);
     return acc;
   }, {});
