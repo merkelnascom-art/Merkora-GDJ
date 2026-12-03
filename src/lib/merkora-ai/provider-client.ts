@@ -13,6 +13,7 @@ export interface MerkoraProviderMessage {
 export interface MerkoraProviderEnvironment {
   openaiApiKey?: string;
   geminiApiKey?: string;
+  aiGatewayApiKey?: string;
   openaiModel?: string;
   geminiModel?: string;
 }
@@ -69,7 +70,8 @@ async function invokeProvider(
   input: GenerateAssistantResponseInput,
   fetcher: typeof fetch,
 ): Promise<ProviderAttempt> {
-  const apiKey = provider === "openai" ? input.env.openaiApiKey : input.env.geminiApiKey;
+  const useGatewayForGemini = provider === "gemini" && !input.env.geminiApiKey && Boolean(input.env.aiGatewayApiKey);
+  const apiKey = provider === "openai" ? input.env.openaiApiKey : input.env.geminiApiKey || input.env.aiGatewayApiKey;
   if (!apiKey) {
     return { provider, status: "not_configured", httpStatus: null, errorCode: "provider_key_missing" };
   }
@@ -79,22 +81,27 @@ async function invokeProvider(
     : input.env.geminiModel || "gemini-2.5-flash";
 
   try {
-    const response = provider === "openai"
-      ? await fetcher("https://api.openai.com/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
+    const response = provider === "openai" || useGatewayForGemini
+      ? await fetcher(
+          provider === "openai"
+            ? "https://api.openai.com/v1/chat/completions"
+            : "https://ai-gateway.vercel.sh/v1/chat/completions",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              model: provider === "openai" ? model : (model.includes("/") ? model : `google/${model}`),
+              messages: input.messages,
+              temperature: 0.25,
+              max_tokens: 700,
+            }),
+            signal: AbortSignal.timeout(25000),
+            cache: "no-store",
           },
-          body: JSON.stringify({
-            model,
-            messages: input.messages,
-            temperature: 0.25,
-            max_tokens: 700,
-          }),
-          signal: AbortSignal.timeout(25000),
-          cache: "no-store",
-        })
+        )
       : await fetcher(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
           {
@@ -152,7 +159,7 @@ export async function generateAssistantResponse(
 ): Promise<ProviderRouteResult> {
   const fetcher = input.fetcher ?? fetch;
   return routeWithProviderFallback({
-    geminiConfigured: Boolean(input.env.geminiApiKey),
+    geminiConfigured: Boolean(input.env.geminiApiKey || input.env.aiGatewayApiKey),
     invoke: (provider) => invokeProvider(provider, input, fetcher),
   });
 }
