@@ -130,4 +130,24 @@ describe("specialized project dossier", () => {
     }));
   });
 
+  it("uses a concise customer project name and rejects a long narrative as the title", () => {
+    const named = buildSpecializedProjectDossier({
+      id: "kipage-catalogue",
+      configuratorId: "ecommerce",
+      projectName: "Kipage",
+      answers: { selling_model: ["physical_products"] },
+      notes: {},
+    });
+    const narrative = buildSpecializedProjectDossier({
+      id: "unnamed-catalogue",
+      configuratorId: "ecommerce",
+      projectName: "Je veux une plateforme complète pour gérer mes clients, mes stocks, les paiements et les livraisons.",
+      answers: { selling_model: ["physical_products"] },
+      notes: {},
+    });
+
+    expect(named?.title).toBe("Kipage");
+    expect(narrative?.title).toBe("Boutique en ligne");
+  });
+
 });
