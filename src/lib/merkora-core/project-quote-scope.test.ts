@@ -16,6 +16,7 @@ const profile: SolutionProductProfile = {
 };
 const rules: ManagedTariffRule[] = [
   { id: "web-app-base", name: "Application web professionnelle", capabilityId: "APP-002", domainIds: ["applications"], unitPriceXof: 75000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+  { id: "web-app-simple", name: "Application web simple", capabilityId: "APP-001", domainIds: ["applications"], unitPriceXof: 50000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
   { id: "finance-payments", name: "Suivi des paiements", capabilityId: "FIN-003", domainIds: ["finance"], unitPriceXof: 25000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
   { id: "notification-feature", name: "Notifications", capabilityId: "EVOL-NOTIF-001", domainIds: ["finance"], unitPriceXof: 1000, billingMode: "fixed", unitLabel: "module", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
 ];
@@ -63,6 +64,32 @@ describe("global project quote scope", () => {
     expect(result.selection).toBe("product_type_fallback");
     expect(result.items[0].complexity).toBeDefined();
     expect(result.items.some((item) => /notification|whatsapp/i.test(item.label))).toBe(false);
+  });
+
+  it("uses the simple application tariff when the selected product is a web application", () => {
+    const applicationProfile: SolutionProductProfile = {
+      ...profile,
+      productTypeId: "web_application",
+      domainIds: ["digitization"],
+    };
+    const result = buildProjectQuoteScope({
+      proposal: makeProposal({
+        productProfile: applicationProfile,
+        description: "Une application pour consulter et enregistrer quelques informations.",
+        problem: "Centraliser quelques opérations simples.",
+        objective: "Suivre les informations essentielles.",
+      }),
+      plan: buildWorkspacePlan(applicationProfile),
+      tariffRules: rules,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      tariffRuleId: "web-app-simple",
+      capabilityId: "APP-001",
+      commercialRole: "package",
+      billingTreatment: "billable",
+    });
   });
 
   it("uses a more expensive matching métier tariff instead of adding it to the product base", () => {
