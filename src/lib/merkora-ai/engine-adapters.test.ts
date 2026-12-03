@@ -79,14 +79,6 @@ function definition(project: ProjectUnderstanding): ProductDefinitionSession {
   };
 }
 
-function proposal(project: ProjectUnderstanding): SolutionProposal {
-  return buildSolutionProposal(dossierForProposal(project), definition(dossierForProposal(project)), profile);
-}
-
-function dossierForProposal(_project: ProjectUnderstanding): ProjectUnderstanding {
-  return dossier();
-}
-
 describe("MerKora AI engine adapters", () => {
   it("returns only the next adaptive diagnostic question from the diagnostic engine", () => {
     const project = dossier();
