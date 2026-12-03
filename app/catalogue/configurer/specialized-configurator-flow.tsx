@@ -266,6 +266,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
 
   function updateAnswer(stepId: string, value: ConfiguratorAnswer) {
     setAnswers((current) => ({ ...current, [stepId]: value }));
+    setCopilotDossierId(null);
     setValidationMessage("");
   }
 
@@ -335,7 +336,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
               <textarea
                 rows={3}
                 value={notes[currentStep.id] ?? ""}
-                onChange={(event) => setNotes((current) => ({ ...current, [currentStep.id]: event.target.value }))}
+                onChange={(event) => { setNotes((current) => ({ ...current, [currentStep.id]: event.target.value })); setCopilotDossierId(null); }}
                 placeholder="Tu peux donner un exemple, expliquer une règle particulière ou ajouter une idée…"
               />
             </label>
