@@ -227,3 +227,27 @@ Expected: zero type errors, zero test failures, and a successful Next.js product
 - PR #85's visual studio branch is divergent from the test branch and must be ported selectively. PR #87 is currently not mergeable and must be resolved by reviewing its individual changes, not by forcing a merge.
 - Prior AI checks recorded OpenAI `gpt-4.1-mini` HTTP 400, Gemini `gemini-2.5-flash` HTTP 404, and a Gemini AI Gateway 403 associated with Vercel billing permission. These are historical observations, not current health status. Re-run the protected admin diagnostics on the new Preview before declaring either provider healthy.
 - The Test database is the only target for functional smoke tests. No payment is to be captured, no GDJ wallet debited, no customer quote published, no paid factory job dispatched, and no Production deployment performed during acceptance testing.
+
+
+## Progress snapshot — 2026-12-03
+
+### Implemented on `integration/merkora-ai-centralized`
+- Provider runtime: OpenAI primary, Gemini alternative, direct Gemini key or Vercel AI Gateway route; safe error states and bounded calls.
+- Admin provider diagnostics: Gemini can be tested through the direct API or Gateway. Live provider health is not asserted until the protected admin Preview check is run.
+- DRT co-pilot: an optional contextual acknowledgement is generated through the shared provider runtime, then prepended to the deterministic engine's next response. The deterministic engine remains authoritative for questions, evidence, stage and validation.
+- Shared DRT dossier: diagnosis, product definition, solution proposal, workspace plan and visual model are stored as versioned artifacts in the same local/cloud dossier, with optimistic sync and conflict preservation.
+- Typed engine adapter: next diagnostic question, next product-definition question, proposal, visual model, PCTD preview and factory readiness can be invoked through one typed contract. Factory readiness remains preparation-only; no dispatch.
+- Catalogue: the catalogue landing page, specialized configurators, provisional dossier generation, local/cloud save and explicit optional hand-off to DRT are present in this branch. The hand-off is customer-triggered; catalog answers are not silently converted into confirmed facts.
+- Visual Studio: readiness validation now checks concise project identity and usable mockup sections; invalid mockups cannot be submitted to PCTD. AI image generation remains behind the existing authenticated quota/wallet confirmation flow; no image-generation request was run during this integration.
+- Project identity: long narrative text is no longer accepted as a project name; an explicit short project identity takes precedence.
+
+### PCTD / Test catalogue evidence
+- PR #86 is merged into `test/ai-keys-diagnostic`; the global initial project price and project-wide complexity approach is present in the integration branch. One project package is priced once; selected features remain scope evidence and do not each become initial quote lines.
+- Read-only Test Supabase check on 2026-12-03: 233 tariff rows total, 228 active, and **170 active fixed project-price rows** where `unit_label='projet'`. The earlier figure of 175 in this plan is stale and is superseded by this live count.
+- The Test tariff registry has four active `energie-utilities` rules: ENE-001 Gestion de clientèle énergie (40,000 XOF/projet), ENE-002 Relevés et consommation (30,000 XOF/projet), ENE-003 Suivi des interventions techniques (30,000 XOF/projet), and ENE-004 Facturation de services (30,000 XOF/projet). These are candidate tariff capabilities, not a confirmed Geek Electricorp quote. The global PCTD resolver must still select one applicable project tariff or mark ambiguity for review; it must not add these four rows together.
+- The exact names Geek Electricorp and Kipage were not found in Test `client_requests`, `user_project_dossiers`, `user_projects`, client quote snapshots, or PCTD evaluation snapshots during the read-only checks. Their original project requirements and requested changes remain unverified; do not fabricate them or modify another customer's dossier.
+
+### Current verification status
+- A regression in the contextual acknowledgement helper was found and corrected; GitHub Verify passed on commit `e8149607`.
+- Follow-up project-name and Studio-readiness changes are awaiting the latest GitHub Actions result. Do not describe the current branch as fully green until both Verify and Quality checks pass on its latest commit.
+- No Test or Production database writes, migrations, wallet debits, quote publications, factory dispatches, merges, or Production deployments were performed.
