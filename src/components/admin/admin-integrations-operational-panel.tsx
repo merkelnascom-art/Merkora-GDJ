@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { MERKORA_INTEGRATIONS } from "@/lib/integrations/catalog";
 
 type ProviderResult = {
-  provider: "openai" | "gemini" | "gateway";
+  provider: "openai" | "gemini" | "ai-gateway";
   status: string;
   model: string;
   httpStatus?: number;
   latencyMs?: number;
   errorType?: string;
+  availableModels?: number;
 };
 
 const labels: Record<string, string> = {
@@ -40,6 +41,7 @@ const prerequisites: Record<string, string[]> = {
   supabase: ["Sélectionner le projet Supabase de test.", "Utiliser une clé serveur conservée exclusivement côté serveur.", "Vérifier les permissions et migrations sans modifier les données existantes."],
   render: ["Fournir un jeton API Render côté serveur.", "Limiter les services accessibles.", "Vérifier les quotas et coûts avant toute modification."],
   netlify: ["Autoriser le site Netlify concerné.", "Limiter les permissions aux sites nécessaires.", "Interdire les publications sans confirmation explicite."],
+  "ai-gateway": ["Configurer AI_GATEWAY_API_KEY ou utiliser VERCEL_OIDC_TOKEN sur un déploiement Vercel.", "Tester l’authentification de la passerelle et vérifier les modèles accessibles.", "Définir des budgets et les modèles autorisés."],
   openai: ["Configurer OPENAI_API_KEY ou le fournisseur IA central retenu dans l'environnement Vercel.", "Lancer le test réel du fournisseur depuis ce centre.", "Définir un modèle autorisé et un plafond de consommation."],
   gemini: ["Configurer GEMINI_API_KEY dans l'environnement Vercel.", "Lancer le test réel du fournisseur depuis ce centre.", "Définir les modèles autorisés et un plafond de consommation."],
   anthropic: ["Configurer la clé Anthropic côté serveur.", "Définir les modèles autorisés.", "Tester l'accès et fixer un budget fournisseur."],
@@ -142,7 +144,7 @@ export default function AdminIntegrationsOperationalPanel() {
         {error && <p role="alert" style={{ color: "#a12c2c", fontSize: 12 }}>{error}</p>}
         {results && <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 10, marginTop: 14 }}>
           {results.map((item) => <article key={item.provider} style={{ border: "1px solid #e5e7ef", borderRadius: 12, padding: 14 }}>
-            <strong>{item.provider === "openai" ? "OpenAI" : "Google Gemini"}</strong>
+            <strong>{item.provider === "openai" ? "OpenAI" : item.provider === "gemini" ? "Google Gemini" : "Vercel AI Gateway"}</strong>
             <p style={{ color: item.status === "valid" ? "#187044" : "#936000", fontWeight: 800, fontSize: 12 }}>{resultLabel(item.status)}</p>
             <small style={{ color: "#667085" }}>Modèle : {item.model}{item.availableModels ? ` · ${item.availableModels} modèles` : ""}{item.httpStatus ? ` · HTTP ${item.httpStatus}` : ""}{item.latencyMs ? ` · ${item.latencyMs} ms` : ""}</small>
           </article>)}
@@ -176,7 +178,7 @@ export default function AdminIntegrationsOperationalPanel() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", gap: 13 }}>
           {items.map((item) => {
             const open = expanded === item.id;
-            const provider = results?.find((result) => result.provider === item.id);
+            const provider = results?.find((result) => result.provider === (item.id === "ai-gateway" ? "ai-gateway" : item.id));
             return <article key={item.id} style={{ background: "#fff", border: "1px solid #e4e7ef", borderRadius: 16, padding: 17, boxShadow: "0 4px 15px rgba(20,25,50,.035)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
                 <h3 style={{ fontSize: 17, margin: 0 }}>{item.name}</h3>
