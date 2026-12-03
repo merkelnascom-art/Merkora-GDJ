@@ -17,6 +17,7 @@ const profile: SolutionProductProfile = {
 const rules: ManagedTariffRule[] = [
   { id: "web-app-base", name: "Application web professionnelle", capabilityId: "APP-002", domainIds: ["applications"], unitPriceXof: 75000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
   { id: "web-app-simple", name: "Application web simple", capabilityId: "APP-001", domainIds: ["applications"], unitPriceXof: 50000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+  { id: "professional-website", name: "Site professionnel", capabilityId: "WEB-002", domainIds: ["web-presence"], unitPriceXof: 25000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
   { id: "finance-payments", name: "Suivi des paiements", capabilityId: "FIN-003", domainIds: ["finance"], unitPriceXof: 25000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
   { id: "notification-feature", name: "Notifications", capabilityId: "EVOL-NOTIF-001", domainIds: ["finance"], unitPriceXof: 1000, billingMode: "fixed", unitLabel: "module", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
 ];
@@ -64,6 +65,35 @@ describe("global project quote scope", () => {
     expect(result.selection).toBe("product_type_fallback");
     expect(result.items[0].complexity).toBeDefined();
     expect(result.items.some((item) => /notification|whatsapp/i.test(item.label))).toBe(false);
+  });
+
+  it("raises a showcase website to its professional métier tariff when the dossier supports it", () => {
+    const siteProfile: SolutionProductProfile = {
+      ...profile,
+      projectName: "Site professionnel",
+      productTypeId: "showcase_website",
+      domainIds: ["digitization"],
+    };
+    const result = buildProjectQuoteScope({
+      proposal: makeProposal({
+        title: "Site professionnel",
+        productProfile: siteProfile,
+        description: "Un site professionnel pour présenter une entreprise et ses services.",
+        problem: "L'entreprise doit présenter son activité.",
+        objective: "Donner une présence professionnelle sur Internet.",
+      }),
+      plan: buildWorkspacePlan(siteProfile),
+      tariffRules: rules,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      tariffRuleId: "professional-website",
+      capabilityId: "WEB-002",
+      commercialRole: "package",
+      billingTreatment: "billable",
+    });
+    expect(result.selection).toBe("metier_match");
   });
 
   it("uses the simple application tariff when the selected product is a web application", () => {
