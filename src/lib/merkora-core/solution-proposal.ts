@@ -123,7 +123,10 @@ export function buildSolutionProposal(
         id: makeComponentId(answer.id, index),
         title,
         description: answer.question.purpose,
-        status: "suggested",
+        // An answered definition question represents an explicit client choice.
+        // Keep it accepted in the proposal and visual navigation; only catalogue
+        // and knowledge-map additions remain suggestions.
+        status: "accepted",
         source: "validated_definition",
         familyId: answer.familyId,
         sourceIds: [answer.id, ...answer.question.evidenceIds],
