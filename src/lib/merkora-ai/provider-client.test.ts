@@ -45,6 +45,28 @@ describe("MerKora AI provider client", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("uses the Vercel AI Gateway Gemini route when no direct Gemini key is configured", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: "server_error" } }), { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        choices: [{ message: { content: "Réponse Gemini via Gateway." } }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } }));
+
+    const result = await generateAssistantResponse({
+      messages,
+      env: { openaiApiKey: "openai-test-secret", aiGatewayApiKey: "gateway-test-secret" },
+      fetcher,
+    });
+
+    expect(result.provider).toBe("gemini");
+    expect(result.status).toBe("valid");
+    expect(result.text).toBe("Réponse Gemini via Gateway.");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[1][0]).toBe("https://ai-gateway.vercel.sh/v1/chat/completions");
+    expect(fetcher.mock.calls[1][1]?.headers).toMatchObject({ Authorization: "Bearer gateway-test-secret" });
+    expect(JSON.stringify(result)).not.toContain("gateway-test-secret");
+  });
+
   it("returns not_configured without making network requests when no provider key exists", async () => {
     const fetcher = vi.fn();
 
