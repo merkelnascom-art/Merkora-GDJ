@@ -31,6 +31,7 @@ const categoryLabels: Record<string, string> = {
 const authLabels: Record<string, string> = {
   oauth: "Autorisation sécurisée (OAuth)",
   api_key: "Clé API (à configurer)",
+  github_app: "Application GitHub MerKora (installation)",
   manual: "Utilisation manuelle",
   external_link: "Lien externe",
   none: "Aucune authentification",
@@ -52,6 +53,7 @@ const workspaceLabels: Record<string, string> = {
 
 const transportLabels: Record<string, string> = {
   oauth: "OAuth",
+  github_app: "GitHub App API",
   rest_api: "API REST",
   mcp: "MCP",
   manual_handoff: "Passage manuel",
