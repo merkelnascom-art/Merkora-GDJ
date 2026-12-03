@@ -76,7 +76,7 @@ describe("screen 06 — solution proposal", () => {
       "Inscrire un apprenant",
       "Suivre les présences",
     ]);
-    expect(proposal.components.every((component) => component.status === "suggested")).toBe(true);
+    expect(proposal.components.every((component) => component.status === "accepted")).toBe(true);
     expect(proposal.components.some((component) => /flux financiers/i.test(component.title))).toBe(false);
   });
 
