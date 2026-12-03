@@ -72,6 +72,16 @@ export default function AdminIntegrationsPage() {
   const [diagnosticLoading, setDiagnosticLoading] = useState(false);
   const [expandedIntegrationId, setExpandedIntegrationId] = useState<string | null>(null);
   const [diagnosticError, setDiagnosticError] = useState("");
+  const [githubLoading, setGithubLoading] = useState(false);
+  const [githubDiagnostic, setGithubDiagnostic] = useState<{
+    verified: boolean;
+    message: string;
+    read?: boolean;
+    write?: boolean;
+    cleanup?: string;
+    reason?: string;
+    cleanupBranch?: string;
+  } | null>(null);
   const [diagnosticResults, setDiagnosticResults] = useState<Array<{
     provider: "openai" | "gemini" | "vercel_ai_gateway";
     status: string;
@@ -113,6 +123,45 @@ export default function AdminIntegrationsPage() {
       setDiagnosticError(cause instanceof Error ? cause.message : "Impossible de joindre le contrôle IA.");
     } finally {
       setDiagnosticLoading(false);
+    }
+  }
+
+  async function runGitHubConnectionCheck() {
+    setGithubLoading(true);
+    setGithubDiagnostic(null);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/integrations/github/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+        cache: "no-store",
+      });
+      const payload = await response.json() as {
+        verified?: boolean;
+        read?: boolean;
+        write?: boolean;
+        cleanup?: string;
+        message?: string;
+        reason?: string;
+        cleanupBranch?: string;
+      };
+      setGithubDiagnostic({
+        verified: response.ok && payload.verified === true,
+        message: payload.message || "Le contrôle GitHub n'a pas abouti.",
+        read: payload.read,
+        write: payload.write,
+        cleanup: payload.cleanup,
+        reason: payload.reason,
+        cleanupBranch: payload.cleanupBranch,
+      });
+    } catch (cause) {
+      setGithubDiagnostic({
+        verified: false,
+        message: cause instanceof Error ? cause.message : "Impossible de joindre le contrôle GitHub.",
+      });
+    } finally {
+      setGithubLoading(false);
     }
   }
 
@@ -284,7 +333,11 @@ export default function AdminIntegrationsPage() {
               {items.map((item) => {
                 const diagnosticProvider = item.id === "vercel_ai_gateway" ? "vercel_ai_gateway" : item.id === "openai" || item.id === "gemini" ? item.id : null;
                 const diagnostic = diagnosticProvider ? diagnosticResults?.find((result) => result.provider === diagnosticProvider) : undefined;
-                const status = getIntegrationStatusPresentation(diagnostic?.status === "valid" ? "connected" : diagnostic ? "error" : item.initialStatus);
+                const status = getIntegrationStatusPresentation(
+                  item.id === "github"
+                    ? githubDiagnostic?.verified ? "connected" : githubDiagnostic ? "error" : item.initialStatus
+                    : diagnostic?.status === "valid" ? "connected" : diagnostic ? "error" : item.initialStatus,
+                );
                 return (
                   <article key={item.id} style={{ background: "#fff", border: "1px solid #e6e8ef", borderRadius: 18, padding: 20, boxShadow: "0 5px 18px rgba(25, 30, 60, .04)" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
@@ -308,6 +361,10 @@ export default function AdminIntegrationsPage() {
                     </div>
                     <button type="button"
                       onClick={() => {
+                        if (item.id === "github") {
+                          void runGitHubConnectionCheck();
+                          return;
+                        }
                         if (item.id === "openai" || item.id === "gemini" || item.id === "vercel_ai_gateway") {
                           void runAiDiagnostics();
                           return;
@@ -315,8 +372,18 @@ export default function AdminIntegrationsPage() {
                         setExpandedIntegrationId((current) => current === item.id ? null : item.id);
                       }}
                       style={{ marginTop: 18, width: "100%", border: 0, borderRadius: 10, padding: 11, background: "#29245f", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
-                      {item.id === "openai" || item.id === "gemini" || item.id === "vercel_ai_gateway" ? "Tester la connexion" : expandedIntegrationId === item.id ? "Fermer le guide" : "Préparer la connexion"}
+                      {item.id === "github" ? githubLoading ? "Vérification GitHub…" : "Tester lecture et écriture" : item.id === "openai" || item.id === "gemini" || item.id === "vercel_ai_gateway" ? "Tester la connexion" : expandedIntegrationId === item.id ? "Fermer le guide" : "Préparer la connexion"}
                     </button>
+                    {item.id === "github" && githubDiagnostic && (
+                      <div role="status" aria-live="polite" style={{ marginTop: 12, padding: 13, borderRadius: 10, background: githubDiagnostic.verified ? "#edf8f0" : "#fff5e8", border: "1px solid #e4e5ef" }}>
+                        <strong style={{ fontSize: 12, color: githubDiagnostic.verified ? "#176b3a" : "#8a5a00" }}>
+                          {githubDiagnostic.verified ? "Accès GitHub confirmé" : "Vérification GitHub non concluante"}
+                        </strong>
+                        <p style={{ margin: "6px 0", fontSize: 11, lineHeight: 1.5, color: "#475467" }}>{githubDiagnostic.message}</p>
+                        {githubDiagnostic.verified && <p style={{ margin: 0, fontSize: 11, color: "#176b3a" }}>Lecture : confirmée · Écriture : confirmée · Branche de contrôle : supprimée</p>}
+                        {githubDiagnostic.cleanupBranch && <p style={{ margin: 0, fontSize: 11, color: "#9b2922" }}>Branche temporaire à nettoyer : {githubDiagnostic.cleanupBranch}</p>}
+                      </div>
+                    )}
                     {expandedIntegrationId === item.id && (
                       <div style={{ marginTop: 12, padding: 13, borderRadius: 10, background: "#f7f7fb", border: "1px solid #e4e5ef" }}>
                         <strong style={{ fontSize: 12 }}>Parcours de connexion · {item.name}</strong>
