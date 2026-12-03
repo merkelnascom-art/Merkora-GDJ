@@ -21,7 +21,7 @@ const PRODUCT_TYPE_BASE_CAPABILITY: Record<string, string> = {
   showcase_website: "WEB-001",
   web_platform: "APP-002",
   mobile_app: "APP-003",
-  web_application: "APP-002",
+  web_application: "APP-001",
   booking_solution: "WEB-009",
   ecommerce: "WEB-007",
   game: "APP-005",
