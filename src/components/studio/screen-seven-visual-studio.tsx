@@ -67,6 +67,8 @@ export function ScreenSevenVisualStudio({
     const activeOperationId = operationId || globalThis.crypto.randomUUID();
     setOperationId(activeOperationId);
     setAssetNotice("MerKora vérifie ton quota de maquettes…");
+    let billingRecoveryRequired = false;
+    let providerDiagnostic = "";
     try {
       const response = await fetch("/api/visual-studio/generate-image", {
         method: "POST",
@@ -84,7 +86,9 @@ export function ScreenSevenVisualStudio({
           device,
         }),
       });
-      const payload = await response.json() as { image?: string; error?: string; paymentRequired?: boolean; priceXof?: number; amountGdj?: number; billing?: { included?: boolean; priceXof?: number; amountGdj?: number } };
+      const payload = await response.json() as { image?: string; error?: string; diagnostic?: string; billingRecoveryRequired?: boolean; paymentRequired?: boolean; priceXof?: number; amountGdj?: number; billing?: { included?: boolean; priceXof?: number; amountGdj?: number } };
+      billingRecoveryRequired = payload.billingRecoveryRequired === true;
+      providerDiagnostic = typeof payload.diagnostic === "string" ? payload.diagnostic : "";
       if (response.status === 402 && payload.paymentRequired) {
         setPaymentRequired(true);
         setAssetNotice("Quota atteint : génération supplémentaire à " + new Intl.NumberFormat("fr-FR").format(payload.priceXof ?? 500) + " FCFA (" + new Intl.NumberFormat("fr-FR").format(payload.amountGdj ?? 2000) + " GDJ). Saisis ton code portefeuille pour confirmer.");
@@ -99,8 +103,16 @@ export function ScreenSevenVisualStudio({
       setAssetNotice(payload.billing?.included ? "Visuel généré. Une maquette de ton quota d’abonnement a été utilisée." : "Visuel généré et débité : " + new Intl.NumberFormat("fr-FR").format(payload.billing?.priceXof ?? 0) + " FCFA.");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Impossible de générer ce visuel pour le moment.";
-      setAssetNotice(message);
-      if (!message.toLowerCase().includes("code portefeuille incorrect")) { setOperationId(""); setPaymentRequired(false); setWalletPin(""); }
+      setAssetNotice(providerDiagnostic ? message + " Diagnostic fournisseur : " + providerDiagnostic : message);
+      if (billingRecoveryRequired) {
+        setOperationId(activeOperationId);
+        setPaymentRequired(false);
+        setWalletPin("");
+      } else if (!message.toLowerCase().includes("code portefeuille incorrect")) {
+        setOperationId("");
+        setPaymentRequired(false);
+        setWalletPin("");
+      }
     } finally {
       setIsGeneratingHero(false);
     }
