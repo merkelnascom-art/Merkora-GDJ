@@ -30,19 +30,18 @@ export async function POST(request: NextRequest) {
   }
 
   const result = await verifyMerkoraGitHubReadWrite();
-  const messages: Record<typeof result.reason, string> = {
-    not_configured: "Les identifiants de l'application GitHub MerKora sont incomplets dans cette Preview.",
-    invalid_configuration: "La configuration de l'application GitHub MerKora est invalide.",
-    app_auth_rejected: "GitHub a refusé l'authentification de l'application. Vérifie son App ID, sa clé privée et son installation.",
-    repository_access_denied: "L'application est authentifiée, mais n'accède pas au dépôt MerKora-GDJ.",
-    read_access_denied: "L'application n'a pas pu lire la branche centralisée.",
-    write_access_denied: "La lecture fonctionne peut-être, mais GitHub n'a pas accordé contents:write à l'application.",
-    readback_failed: "Le fichier de contrôle a été écrit, mais sa relecture n'a pas pu être confirmée.",
-    cleanup_pending: "Le test a créé une branche temporaire qui n'a pas pu être supprimée automatiquement.",
-    network_error: "La vérification GitHub a rencontré une erreur réseau.",
-  };
-
   if (!result.ok) {
+    const messages: Record<typeof result.reason, string> = {
+      not_configured: "Les identifiants de l'application GitHub MerKora sont incomplets dans cette Preview.",
+      invalid_configuration: "La configuration de l'application GitHub MerKora est invalide.",
+      app_auth_rejected: "GitHub a refusé l'authentification de l'application. Vérifie son App ID, sa clé privée et son installation.",
+      repository_access_denied: "L'application est authentifiée, mais n'accède pas au dépôt MerKora-GDJ.",
+      read_access_denied: "L'application n'a pas pu lire la branche centralisée.",
+      write_access_denied: "La lecture fonctionne peut-être, mais GitHub n'a pas accordé contents:write à l'application.",
+      readback_failed: "Le fichier de contrôle a été écrit, mais sa relecture n'a pas pu être confirmée.",
+      cleanup_pending: "Le test a créé une branche temporaire qui n'a pas pu être supprimée automatiquement.",
+      network_error: "La vérification GitHub a rencontré une erreur réseau.",
+    };
     return NextResponse.json({
       verified: false,
       reason: result.reason,
