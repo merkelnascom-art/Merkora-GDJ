@@ -4,6 +4,11 @@ import { generateAssistantResponse } from "@/lib/merkora-ai/provider-client";
 import { NextResponse, type NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
+const DRT_ACK_SYSTEM = `Tu es le co-pilote conversationnel de MerKora GDJ pendant la compréhension d'un projet.
+Lis le dernier message du client et l'historique. Réponds par UNE phrase courte en français, 18 mots maximum, qui reconnaît un détail concret du message.
+N'invente aucun fait, rôle, fonctionnalité, prix ou contrainte. N'ajoute aucune question et ne répète pas la prochaine question.
+Si le client corrige MerKora ou dit ne pas avoir été compris, reconnais le décalage et excuse-toi sans te justifier.
+Évite les formules vides. Retourne uniquement la phrase, sans titre ni guillemets.`;
 const SYSTEM = `Tu es l'Assistant MerKora, le guide officiel de MerKora GDJ. Réponds en français simple, naturellement et avec bienveillance.
 MerKora GDJ aide les personnes et organisations à transformer leurs idées et problèmes en solutions numériques : sites, applications web/mobile, plateformes, boutiques, logiciels métiers, ERP/CRM, portails, réservations, outils d'analyse et projets hybrides.
 Parcours : Catalogue (découvrir/configurer), DRT (décrire le besoin avec questions adaptatives et structurer le dossier), IDP (accompagnement humain lorsqu'il est disponible). Le client décrit son activité avec ses mots ; l'assistant clarifie, structure et propose. Le diagnostic et la maquette ne sont pas une commande de réalisation.
@@ -33,16 +38,31 @@ export async function POST(request: NextRequest) {
  const safe=messages.slice(-12).filter((m):m is {role:"user"|"assistant";content:string} => !!m && typeof m==="object" && ((m as {role?:unknown}).role==="user"||(m as {role?:unknown}).role==="assistant") && typeof (m as {content?:unknown}).content==="string").map(m=>({role:m.role,content:m.content.slice(0,3000)}));
  const latest=[...safe].reverse().find(m=>m.role==="user");
  if(!latest) return NextResponse.json({error:"Écris une question pour commencer."},{status:400});
+ const requestBody = body as { mode?: unknown; drtNextStep?: unknown; drtStage?: unknown };
+ const drtContextual = requestBody.mode === "drt_contextual";
+ const drtNextStep = typeof requestBody.drtNextStep === "string"
+   ? requestBody.drtNextStep.replace(/[\\u0000-\\u001f\\u007f]/g, " ").trim().slice(0, 1800)
+   : "";
+ if (drtContextual && (!drtNextStep || !["clarification", "summary_validation", "complete"].includes(String(requestBody.drtStage)))) {
+   return NextResponse.json({ error: "Contexte de compréhension invalide." }, { status: 400 });
+ }
  const quotaKey=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY;
  const supabase=await getSupabaseServerClient();
- if(!supabase)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
+ if(!supabase)return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {answer:fallback(latest.content),mode:"guide"});
  const forwarded=request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
  const quotaHash=createHmac("sha256",quotaKey || process.env.NEXT_PUBLIC_SITE_URL || "merkora-public-assistant").update(forwarded).digest("hex");
  const {data:allowed,error:quotaError}=await supabase.rpc("merkora_consume_assistant_quota",{p_ip_hash:quotaHash});
- if(quotaError)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
- if(allowed!==true)return NextResponse.json({error:"Tu as atteint la limite temporaire de questions. Réessaie dans un moment."},{status:429});
+ if(quotaError)return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {answer:fallback(latest.content),mode:"guide"});
+ if(allowed!==true)return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {error:"Tu as atteint la limite temporaire de questions. Réessaie dans un moment."},{status:drtContextual ? 200 : 429});
+ const providerMessages = drtContextual
+   ? [
+       { role: "system" as const, content: DRT_ACK_SYSTEM },
+       ...safe,
+       { role: "user" as const, content: `Prochaine étape déjà décidée par le moteur (ne pas la répéter) : ${drtNextStep}` },
+     ]
+   : [{role:"system" as const,content:SYSTEM},...safe];
  const providerResult=await generateAssistantResponse({
-   messages:[{role:"system",content:SYSTEM},...safe],
+   messages:providerMessages,
    env:{
      openaiApiKey:process.env.OPENAI_API_KEY,
      geminiApiKey:process.env.GEMINI_API_KEY,
@@ -51,6 +71,22 @@ export async function POST(request: NextRequest) {
      geminiModel:process.env.MERKORA_GEMINI_TEST_MODEL || "gemini-2.5-flash",
    },
  });
+ if (drtContextual) {
+   const acknowledgement = providerResult.status === "valid" && providerResult.text
+     ? providerResult.text.replace(/^[\"'«»\\s]+|[\"'«»\\s]+$/g, "").trim()
+     : "";
+   const safeAcknowledgement = acknowledgement.length <= 180 &&
+     acknowledgement.split(/\\s+/).length <= 18 &&
+     !/[?\\n]/.test(acknowledgement)
+     ? acknowledgement
+     : "";
+   return NextResponse.json({
+     acknowledgement: safeAcknowledgement,
+     mode: safeAcknowledgement ? "ai" : "guide",
+     provider: providerResult.provider,
+     providerStatus: providerResult.status,
+   });
+ }
  if(providerResult.status==="valid" && providerResult.text){
    return NextResponse.json({answer:providerResult.text,mode:"ai",provider:providerResult.provider});
  }
