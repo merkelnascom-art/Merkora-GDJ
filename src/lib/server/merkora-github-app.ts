@@ -40,10 +40,9 @@ async function githubRequest(url: string, token: string, method = "GET", body?: 
 }
 
 /**
- * Performs an explicit, reversible GitHub App permission check.
- * It reads the target branch, creates a short-lived probe branch, writes and
- * reads one marker file, then deletes the probe branch. It never touches the
- * protected branch or dispatches the factory workflow.
+ * Reversible permission probe. Reads the central branch, creates a temporary
+ * branch, writes and reads a marker file, then deletes the temporary branch.
+ * It never changes the protected branch or dispatches a factory workflow.
  */
 export async function verifyMerkoraGitHubReadWrite(): Promise<VerifyResult> {
   const appId = process.env.MERKORA_GITHUB_APP_ID;
@@ -51,12 +50,29 @@ export async function verifyMerkoraGitHubReadWrite(): Promise<VerifyResult> {
   const privateKey = process.env.MERKORA_GITHUB_APP_PRIVATE_KEY;
 
   if (!appId || !installationId || !privateKey) return { ok: false, reason: "not_configured" };
-  if (!/^\\d+$/.test(appId) || !/^\\d+$/.test(installationId) || privateKey.length < 100) {
+  if (!/^\d+$/.test(appId) || !/^\d+$/.test(installationId) || privateKey.length < 100) {
     return { ok: false, reason: "invalid_configuration" };
   }
 
   let probeBranch: string | undefined;
-  let writeVerified = false;
+  let token = "";
+  const cleanupBranch = async () => {
+    if (!probeBranch || !token) return true;
+    try {
+      const response = await githubRequest(
+        API + "/repos/" + OWNER + "/" + REPOSITORY + "/git/refs/heads/" + encodeURIComponent(probeBranch),
+        token,
+        "DELETE",
+      );
+      if (response.status === 204 || response.status === 404) {
+        probeBranch = undefined;
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
 
   try {
     const jwt = appJwt(appId, privateKey);
@@ -69,7 +85,7 @@ export async function verifyMerkoraGitHubReadWrite(): Promise<VerifyResult> {
     if (!tokenResponse.ok) return { ok: false, reason: "app_auth_rejected", httpStatus: tokenResponse.status };
 
     const tokenPayload = await tokenResponse.json().catch(() => null);
-    const token = tokenPayload && typeof tokenPayload.token === "string" ? tokenPayload.token : "";
+    token = tokenPayload && typeof tokenPayload.token === "string" ? tokenPayload.token : "";
     if (!token || tokenPayload?.permissions?.contents !== "write") {
       return { ok: false, reason: "write_access_denied" };
     }
@@ -103,24 +119,33 @@ export async function verifyMerkoraGitHubReadWrite(): Promise<VerifyResult> {
       content: Buffer.from(marker, "utf8").toString("base64"),
       branch: probeBranch,
     });
-    if (!writeResponse.ok) return { ok: false, reason: "write_access_denied", httpStatus: writeResponse.status };
-    writeVerified = true;
+    if (!writeResponse.ok) {
+      const cleaned = await cleanupBranch();
+      return cleaned
+        ? { ok: false, reason: "write_access_denied", httpStatus: writeResponse.status }
+        : { ok: false, reason: "cleanup_pending", cleanupBranch: probeBranch };
+    }
 
-    const readUrl = contentUrl + "?ref=" + encodeURIComponent(probeBranch);
-    const readResponse = await githubRequest(readUrl, token);
-    if (!readResponse.ok) return { ok: false, reason: "readback_failed", httpStatus: readResponse.status };
+    const readResponse = await githubRequest(contentUrl + "?ref=" + encodeURIComponent(probeBranch), token);
+    if (!readResponse.ok) {
+      const cleaned = await cleanupBranch();
+      return cleaned
+        ? { ok: false, reason: "readback_failed", httpStatus: readResponse.status }
+        : { ok: false, reason: "cleanup_pending", cleanupBranch: probeBranch };
+    }
     const readPayload = await readResponse.json().catch(() => null);
     const decoded = typeof readPayload?.content === "string"
       ? Buffer.from(readPayload.content.replace(/\\n/g, ""), "base64").toString("utf8")
       : "";
-    if (decoded !== marker) return { ok: false, reason: "readback_failed" };
+    if (decoded !== marker) {
+      const cleaned = await cleanupBranch();
+      return cleaned
+        ? { ok: false, reason: "readback_failed" }
+        : { ok: false, reason: "cleanup_pending", cleanupBranch: probeBranch };
+    }
 
-    const cleanup = await githubRequest(
-      API + "/repos/" + OWNER + "/" + REPOSITORY + "/git/refs/heads/" + encodeURIComponent(probeBranch),
-      token,
-      "DELETE",
-    );
-    if (cleanup.status !== 204) return { ok: false, reason: "cleanup_pending", httpStatus: cleanup.status, cleanupBranch: probeBranch };
+    const cleaned = await cleanupBranch();
+    if (!cleaned) return { ok: false, reason: "cleanup_pending", cleanupBranch: probeBranch };
 
     return {
       ok: true,
@@ -131,9 +156,8 @@ export async function verifyMerkoraGitHubReadWrite(): Promise<VerifyResult> {
       testedBranch: TARGET_BRANCH,
     };
   } catch {
-    if (probeBranch && writeVerified) {
-      return { ok: false, reason: "cleanup_pending", cleanupBranch: probeBranch };
-    }
+    const cleaned = await cleanupBranch();
+    if (!cleaned) return { ok: false, reason: "cleanup_pending", cleanupBranch: probeBranch };
     return { ok: false, reason: "network_error" };
   }
 }
