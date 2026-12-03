@@ -81,7 +81,7 @@ async function checkGemini() {
           cache: "no-store",
         })
       : await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.replace(/^google\\//, ""))}:generateContent`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent((model.startsWith("google/") ? model.slice(7) : model))}:generateContent`,
           {
             method: "POST",
             headers: {
