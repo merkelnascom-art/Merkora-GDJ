@@ -32,7 +32,7 @@ info:
   title: MerKora GDJ Actions API
   version: 1.0.0
 servers:
-  - url: https://VOTRE-DOMAINE-TEST
+  - url: https://merkoragdj-git-feat-merkora-supabase-chatgpt-actions-wall-trade.vercel.app
 security:
   - ApiKeyAuth: []
 components:
