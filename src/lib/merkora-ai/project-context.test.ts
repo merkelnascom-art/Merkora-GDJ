@@ -112,6 +112,7 @@ describe("Merkora project agent context", () => {
         source: { journey: "catalogue_specialized_configurator", configuratorId: "ecommerce" },
         productContext: { domainIds: ["commerce"], candidateModuleIds: ["catalog", "payments"] },
         answers: [{ question: "Quels produits vends-tu ?", value: ["physical_products", "services"] }],
+        evidence: [{ stepId: "catalogue-scope", kind: "client_note", content: "Nous voulons aussi gérer les commandes par téléphone." }],
         unansweredStepIds: ["shipping"],
         skippedStepIds: [],
         interpretation: { facts: [], deductions: [], hypotheses: [], humanReviewRequired: true },
@@ -125,6 +126,7 @@ describe("Merkora project agent context", () => {
       domainIds: ["commerce"],
       candidateModuleIds: ["catalog", "payments"],
       answers: [{ question: "Quels produits vends-tu ?", value: "physical_products, services" }],
+      clientNotes: [{ stepId: "catalogue-scope", content: "Nous voulons aussi gérer les commandes par téléphone." }],
       unansweredStepIds: ["shipping"],
       humanReviewRequired: true,
     });
