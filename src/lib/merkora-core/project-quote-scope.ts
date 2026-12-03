@@ -128,7 +128,7 @@ function findMetierTariff(
   ].join(" "));
   const candidates = rules
     .filter(isProjectTariff)
-    // HST-* rows are imported market-reference benchmarks, not MerKora's
+    // HST-* rows are imported reference-price rows, not MerKora's
     // accessible client tariff list. Prefer the canonical active price rows.
     .filter((rule) => !rule.capabilityId.startsWith("HST-"))
     .filter((rule) => !rule.domainIds?.length || profileDomains.length === 0 ||
