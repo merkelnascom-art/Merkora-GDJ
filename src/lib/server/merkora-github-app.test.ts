@@ -60,11 +60,11 @@ describe("verifyMerkoraGitHubReadWrite", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
       permissions: { contents: "write", actions: "write" },
     });
-    expect(String(fetchMock.mock.calls[3][0])).toContain("/actions/workflows/merkora-factory-worker.yml");
-    expect(String(fetchMock.mock.calls[4][0])).toContain("/git/ref/heads/");
-    expect(String(fetchMock.mock.calls[5][0])).toContain("/git/refs");
-    expect(JSON.parse(String(fetchMock.mock.calls[5][1]?.body)).ref).toBe("refs/heads/" + branch);
-    expect(fetchMock.mock.calls[6][1]?.method).toBe("PUT");
+    expect(String(fetchMock.mock.calls[2][0])).toContain("/actions/workflows/merkora-factory-worker.yml");
+    expect(String(fetchMock.mock.calls[3][0])).toContain("/git/ref/heads/");
+    expect(String(fetchMock.mock.calls[4][0])).toContain("/git/refs");
+    expect(JSON.parse(String(fetchMock.mock.calls[4][1]?.body)).ref).toBe("refs/heads/" + branch);
+    expect(fetchMock.mock.calls[5][1]?.method).toBe("PUT");
     expect(fetchMock.mock.calls[7][1]?.method).toBe("DELETE");
     expect(String(fetchMock.mock.calls[7][0])).toContain(encodeURIComponent(branch));
   });
