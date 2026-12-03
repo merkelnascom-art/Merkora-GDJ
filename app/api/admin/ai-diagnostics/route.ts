@@ -36,10 +36,15 @@ async function checkOpenAI() {
       signal: AbortSignal.timeout(15000),
       cache: "no-store",
     });
+    const payload = await response.json().catch(() => null);
+    const providerError = payload?.error;
     const result = classifyProviderResponse(response.status);
     return {
       provider: "openai" as const,
       ...result,
+      providerCode: typeof providerError?.code === "string" ? providerError.code.slice(0, 120) : null,
+      providerErrorType: typeof providerError?.type === "string" ? providerError.type.slice(0, 120) : null,
+      providerMessage: typeof providerError?.message === "string" ? providerError.message.slice(0, 300) : null,
       model,
       latencyMs: Date.now() - startedAt,
       responseReceived: response.ok,
@@ -78,10 +83,15 @@ async function checkGemini() {
         cache: "no-store",
       },
     );
+    const payload = await response.json().catch(() => null);
+    const providerError = payload?.error;
     const result = classifyProviderResponse(response.status);
     return {
       provider: "gemini" as const,
       ...result,
+      providerCode: typeof providerError?.status === "string" ? providerError.status.slice(0, 120) : null,
+      providerErrorType: typeof providerError?.code === "number" ? String(providerError.code) : null,
+      providerMessage: typeof providerError?.message === "string" ? providerError.message.slice(0, 300) : null,
       model,
       latencyMs: Date.now() - startedAt,
       responseReceived: response.ok,
