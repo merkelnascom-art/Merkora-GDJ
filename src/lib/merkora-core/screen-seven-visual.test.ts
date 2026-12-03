@@ -131,6 +131,16 @@ describe("buildScreenSevenVisualModel", () => {
     expect(model.projectContext).toContain("notifications");
   });
 
+  it("does not display a long project description as the mockup identity or visual prompt", () => {
+    const longName = "Je veux créer une plateforme pour gérer les clients, les paiements, les équipes, les réservations et toutes les opérations de mon entreprise.";
+    const profile = { ...ecommerceProfile, projectName: longName };
+    const model = buildScreenSevenVisualModel(makeProposal(profile), buildWorkspacePlan(profile), "blue");
+
+    expect(model.projectName).toBe("Projet personnalisé");
+    expect(model.visualPrompt).not.toContain(longName);
+    expect(validateScreenSevenReadiness(model)).toContain("Le nom du projet doit être un intitulé court (80 caractères maximum).");
+  });
+
   it("blocks a mockup from being marked ready when the project identity or preview structure is invalid", () => {
     const valid = buildScreenSevenVisualModel(makeProposal(ecommerceProfile), buildWorkspacePlan(ecommerceProfile), "blue");
     expect(validateScreenSevenReadiness(valid)).toEqual([]);
