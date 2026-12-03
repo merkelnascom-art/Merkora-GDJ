@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { persistCurrentProjectArtifacts } from "@/lib/dossiers/project-bundle";
 import {
   addWorkspaceRole,
   buildWorkspacePlan,
@@ -14,7 +15,7 @@ import {
 } from "../../src/lib/merkora-core/screen-seven";
 import type { SolutionProposal } from "../../src/lib/merkora-core/solution-proposal";
 import { ScreenSevenVisualStudio } from "../../src/components/studio/screen-seven-visual-studio";
-import type { ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven-visual";
+import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven-visual";
 import { expandTariffDomainIds } from "../../src/lib/merkora-core/tariff-domain-mapping";
 
 const PROPOSAL_KEY = "merkora-v2-solution-proposal";
@@ -203,6 +204,16 @@ export default function WorkspaceDesignPage() {
     } catch {
       setNotice("Les changements sont visibles, mais le navigateur n'a pas pu les conserver.");
     }
+    if (proposal) {
+      void persistCurrentProjectArtifacts({
+        solutionProposal: proposal,
+        workspacePlan: next,
+        visualModel: buildScreenSevenVisualModel(proposal, next, visualPalette),
+        visualSettings: { palette: visualPalette, device: previewDevice },
+      }).then((result) => {
+        if (result?.sync.status === "conflict") setNotice("Une version différente du dossier existe sur le cloud. Tes modifications locales sont conservées.");
+      });
+    }
   }
 
   function updateRoleLabel(roleId: string, label: string) {
@@ -345,6 +356,14 @@ export default function WorkspaceDesignPage() {
                 setSubmission(null);
                 setSubmissionError("");
                 try { window.sessionStorage.setItem("merkora-v2-screen-seven-palette", next); } catch { setNotice("La couleur est appliquée à cet aperçu, mais n'a pas pu être conservée dans cette session."); }
+                if (proposal && plan) {
+                  void persistCurrentProjectArtifacts({
+                    solutionProposal: proposal,
+                    workspacePlan: plan,
+                    visualModel: buildScreenSevenVisualModel(proposal, plan, next),
+                    visualSettings: { palette: next, device: previewDevice },
+                  });
+                }
               }}
               device={previewDevice}
               onDeviceChange={(next) => {
@@ -352,6 +371,14 @@ export default function WorkspaceDesignPage() {
                 setSubmission(null);
                 setSubmissionError("");
                 try { window.sessionStorage.setItem("merkora-v2-screen-seven-device", next); } catch { setNotice("L'appareil est appliqué à cet aperçu, mais n'a pas pu être conservé dans cette session."); }
+                if (proposal && plan) {
+                  void persistCurrentProjectArtifacts({
+                    solutionProposal: proposal,
+                    workspacePlan: plan,
+                    visualModel: buildScreenSevenVisualModel(proposal, plan, visualPalette),
+                    visualSettings: { palette: visualPalette, device: next },
+                  });
+                }
               }}
             />}
 
