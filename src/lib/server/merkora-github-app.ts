@@ -8,7 +8,7 @@ const TARGET_BRANCH = "integration/merkora-ai-centralized";
 
 type VerifyResult =
   | { ok: true; readVerified: true; writeVerified: true; cleanup: "complete"; repository: string; testedBranch: string }
-  | { ok: false; reason: "not_configured" | "invalid_configuration" | "app_auth_rejected" | "repository_access_denied" | "read_access_denied" | "write_access_denied" | "readback_failed" | "cleanup_pending" | "network_error"; httpStatus?: number; cleanupBranch?: string };
+  | { ok: false; reason: "not_configured" | "invalid_configuration" | "app_auth_rejected" | "repository_access_denied" | "read_access_denied" | "write_access_denied" | "workflow_access_denied" | "readback_failed" | "cleanup_pending" | "network_error"; httpStatus?: number; cleanupBranch?: string };
 
 function base64url(value: string | Buffer): string {
   return Buffer.from(value).toString("base64url");
@@ -80,18 +80,28 @@ export async function verifyMerkoraGitHubReadWrite(): Promise<VerifyResult> {
       API + "/app/installations/" + installationId + "/access_tokens",
       jwt,
       "POST",
-      { permissions: { contents: "write" } },
+      { permissions: { contents: "write", actions: "write" } },
     );
     if (!tokenResponse.ok) return { ok: false, reason: "app_auth_rejected", httpStatus: tokenResponse.status };
 
     const tokenPayload = await tokenResponse.json().catch(() => null);
     token = tokenPayload && typeof tokenPayload.token === "string" ? tokenPayload.token : "";
-    if (!token || tokenPayload?.permissions?.contents !== "write") {
+    if (!token || tokenPayload?.permissions?.contents !== "write" || tokenPayload?.permissions?.actions !== "write") {
       return { ok: false, reason: "write_access_denied" };
     }
 
     const repositoryResponse = await githubRequest(API + "/repos/" + OWNER + "/" + REPOSITORY, token);
     if (!repositoryResponse.ok) return { ok: false, reason: "repository_access_denied", httpStatus: repositoryResponse.status };
+
+    const workflowResponse = await githubRequest(
+      API + "/repos/" + OWNER + "/" + REPOSITORY + "/actions/workflows/merkora-factory-worker.yml",
+      token,
+    );
+    if (!workflowResponse.ok) return { ok: false, reason: "workflow_access_denied", httpStatus: workflowResponse.status };
+    const workflowPayload = await workflowResponse.json().catch(() => null);
+    if (workflowPayload?.state !== "active" || workflowPayload?.path !== ".github/workflows/merkora-factory-worker.yml") {
+      return { ok: false, reason: "workflow_access_denied" };
+    }
 
     const refUrl = API + "/repos/" + OWNER + "/" + REPOSITORY +
       "/git/ref/heads/" + encodeURIComponent(TARGET_BRANCH);
