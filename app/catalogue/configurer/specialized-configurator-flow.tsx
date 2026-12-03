@@ -332,6 +332,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
         <label className="mk-configurator-project-name">
           <span>Nom du projet <small>(facultatif)</small></span>
           <input value={projectName} maxLength={80} onChange={(event) => { setProjectName(event.target.value); setCopilotDossierId(null); setCopilotDossierTitle(""); }} placeholder="Ex. : Kipage" />
+          <small>Un nom court pour identifier le dossier ; décris ton activité dans les réponses.</small>
         </label>
 
         {!review && currentStep && (
