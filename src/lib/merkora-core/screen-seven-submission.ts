@@ -1,7 +1,7 @@
 import type { SolutionProposal } from "./solution-proposal";
 import type { WorkspacePlan } from "./screen-seven";
 import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "./screen-seven-visual";
-import { buildAutomaticScopeItems } from "./automatic-quote-scope";
+import { buildProjectQuoteScope } from "./project-quote-scope";
 import { evaluateQuoteWithRegistry, type ManagedTariffRule } from "./tariff-registry";
 
 export type ScreenSevenPreviewDevice = "desktop" | "tablet" | "mobile";
@@ -24,8 +24,8 @@ export interface ScreenSevenSubmission {
 
 /**
  * Creates the durable client-facing handoff snapshot.
- * It snapshots the client-approved dossier and a server-calculated quote preview.
- * Only the server-side tariff registry supplies prices; unresolved lines stay provisional.
+ * The initial quote contains one global product price; selected capabilities
+ * remain in the dossier and are not priced as separate initial line items.
  */
 export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): ScreenSevenSubmission {
   const { proposal, plan } = input;
@@ -47,17 +47,18 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
   }
 
   const visualModel = buildScreenSevenVisualModel(proposal, plan, input.palette);
-  const pctdScopeItems = buildAutomaticScopeItems({
-    domainIds: proposal.productProfile?.domainIds ?? [],
-    components: proposal.components,
+  const projectPricing = buildProjectQuoteScope({
+    proposal,
+    plan,
     tariffRules: input.tariffRules,
   });
+  const pctdScopeItems = projectPricing.items;
   const unresolvedPricingItems = pctdScopeItems.filter((item) => item.billingTreatment === "manual_review");
   const tariffVersion = input.tariffRules.map((rule) => `${rule.id}@${rule.version}`).sort().join("|") || "no-active-tariffs";
   const quoteEvaluation = evaluateQuoteWithRegistry({
     quoteId: `preview-${projectId}-p${proposal.version}-w${plan.version}`,
     journey: "drt",
-    commercialMode: "custom_modular",
+    commercialMode: "packaged_product",
     tariffVersion,
     items: pctdScopeItems,
     tariffRules: input.tariffRules,
@@ -119,6 +120,12 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
         visualModel,
       },
       pctdScopeItems,
+      pctdProjectPricing: {
+        selection: projectPricing.selection,
+        selectedTariffId: projectPricing.selectedTariffId ?? null,
+        complexity: projectPricing.complexity,
+        billingBasis: "one_global_project_price",
+      },
       pctdQuotePreview: quoteEvaluation.quote,
       pctdTariffResolutions: quoteEvaluation.resolutions,
       pctdPreparation: {
@@ -129,8 +136,8 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
         estimatedTotalGdj: quoteEvaluation.quote.customerTotalGdj,
         unresolvedItemIds: [...new Set([...unresolvedPricingItems.map((item) => item.id), ...quoteEvaluation.quote.reviewReasons.map((reason) => reason.itemId)])],
         note: quoteEvaluation.quote.status === "ready"
-          ? "Le devis a été calculé à partir des choix validés et des tarifs actifs. Le serveur conservera une version définitive avant publication."
-          : "Le devis reste provisoire : les éléments sans correspondance tarifaire exacte ou les décisions manquantes sont signalés. Aucun prix n'est inventé.",
+          ? "Le prix initial couvre le projet global. Les fonctions, rôles, notifications et intégrations décrivent le périmètre et ne sont pas facturés individuellement. Le montant est ajusté à la complexité du projet."
+          : "Le devis reste provisoire : aucun tarif global fiable n'a pu être résolu. Les composants du dossier ne sont pas convertis en lignes facturables individuelles.",
       },
     },
   };
