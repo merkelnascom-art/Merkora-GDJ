@@ -1,6 +1,6 @@
 export type IntegrationCategory = "development" | "infrastructure" | "ai" | "design" | "video" | "builder";
-export type IntegrationAuthMethod = "oauth" | "api_key" | "manual" | "external_link" | "none";
-export type IntegrationTransport = "oauth" | "rest_api" | "mcp" | "manual_handoff" | "verified_webhook";
+export type IntegrationAuthMethod = "oauth" | "api_key" | "github_app" | "manual" | "external_link" | "none";
+export type IntegrationTransport = "oauth" | "rest_api" | "github_app" | "mcp" | "manual_handoff" | "verified_webhook";
 
 export interface MerKoraIntegration {
   id: string;
@@ -22,7 +22,7 @@ export interface MerKoraIntegration {
  * credentials, scopes and a live verification have been completed.
  */
 export const MERKORA_INTEGRATIONS: readonly MerKoraIntegration[] = [
-  { id: "github", name: "GitHub", category: "development", description: "Dépôts, branches, issues, pull requests et preuves de réalisation.", authMethod: "oauth", directions: ["outbound", "inbound"], transport: "oauth", capabilities: ["Code source", "Branches", "Pull requests", "CI/CD"], initialStatus: "not_configured", verificationRequired: true, connectionNotes: "Autoriser uniquement les dépôts et organisations nécessaires. Toute écriture doit rester soumise aux permissions du projet.", workspaces: ["admin", "fabrique"] },
+  { id: "github", name: "GitHub", category: "development", description: "Dépôts, branches, issues, pull requests et preuves de réalisation.", authMethod: "github_app", directions: ["outbound", "inbound"], transport: "github_app", capabilities: ["Code source", "Branches", "Pull requests", "CI/CD"], initialStatus: "not_configured", verificationRequired: true, connectionNotes: "Application GitHub MerKora installée sur le dépôt autorisé ; les permissions de lecture et d’écriture sont vérifiées par un test réversible sur une branche temporaire.", workspaces: ["admin", "fabrique"] },
   { id: "vercel", name: "Vercel", category: "infrastructure", description: "Projets web, previews, déploiements et observabilité.", authMethod: "oauth", directions: ["outbound", "inbound"], transport: "rest_api", capabilities: ["Projets", "Previews", "Déploiements", "Logs"], initialStatus: "not_configured", verificationRequired: true, connectionNotes: "Aucun déploiement de production sans autorisation distincte.", workspaces: ["admin", "fabrique"] },
   { id: "supabase", name: "Supabase", category: "infrastructure", description: "Base de données, authentification, stockage, fonctions et politiques.", authMethod: "oauth", directions: ["outbound", "inbound"], transport: "rest_api", capabilities: ["PostgreSQL", "Auth", "Storage", "Edge Functions"], initialStatus: "not_configured", verificationRequired: true, connectionNotes: "Les migrations doivent être additives, testées et approuvées avant toute application en production.", workspaces: ["admin", "fabrique"] },
   { id: "render", name: "Render", category: "infrastructure", description: "Services applicatifs, bases et journaux d'exploitation.", authMethod: "api_key", directions: ["outbound", "inbound"], transport: "rest_api", capabilities: ["Services", "Databases", "Logs", "Deploys"], initialStatus: "not_configured", verificationRequired: true, connectionNotes: "Vérifier les coûts, quotas et services ciblés avant toute création ou modification.", workspaces: ["admin", "fabrique"] },
