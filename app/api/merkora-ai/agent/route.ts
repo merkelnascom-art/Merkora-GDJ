@@ -247,10 +247,10 @@ export async function POST(request: NextRequest) {
             "DOSSIER CLIENT :",
             JSON.stringify(context),
             "DEMANDE ET ANALYSE DU PREMIER MOTEUR :",
-            messages.map((message) => typeof message.content === "string" ? message.content : "").join("\\n"),
+            messages.map((message) => typeof message.content === "string" ? message.content : "").join("\n"),
             safeAnswer,
             "Fais une seconde lecture indépendante et propose les corrections nécessaires, sans inventer de faits.",
-          ].join("\\n\\n"),
+          ].join("\n\n"),
           maxOutputTokens: 500,
           temperature: 0.1,
           maxRetries: 0,
@@ -259,7 +259,7 @@ export async function POST(request: NextRequest) {
         const reviewText = review.text.trim();
         if (reviewText) {
           collaboration = { ...collaboration, reviewer: review.response.modelId, reviewerStatus: "completed" };
-          finalAnswer = safeAnswer + "\\n\\nSeconde lecture " + review.response.modelId + " :\\n" + reviewText;
+          finalAnswer = safeAnswer + "\n\nSeconde lecture " + review.response.modelId + " :\n" + reviewText;
         }
       } catch (reviewError) {
         collaboration = { ...collaboration, reviewerStatus: "unavailable" };
