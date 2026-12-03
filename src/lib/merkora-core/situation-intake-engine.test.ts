@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerUnderstanding, beginUnderstanding } from "./situation-intake-engine";
+import { answerUnderstanding, beginUnderstanding, appendContextualAcknowledgement } from "./situation-intake-engine";
 
 const studentVision = `Ça s'appelle Student Vision.
 J'ai remarqué que les élèves après avoir obtenu leur BAC se perdent et entrent dans les filières en désordre. De base ils ne savent pas quel métier faire et s'engagent dans n'importe quoi.
@@ -36,6 +36,24 @@ describe("whole-message situation intake", () => {
     expect(session.summary.length).toBeLessThan(1800);
     expect(session.summary).toContain("Student Vision");
     expect(session.summary).toContain("Les informations absentes restent à préciser");
+  });
+
+  it("adds a contextual AI acknowledgement without changing the engine's validated next question or evidence", () => {
+    const session = beginUnderstanding("Je veux créer une application pour suivre les livraisons de mes clients.");
+    expect(session.stage).toBe("clarification");
+    const originalQuestion = session.pendingQuestion;
+    const originalEvidence = session.evidence;
+    const acknowledged = appendContextualAcknowledgement(
+      session,
+      "Je retiens que tu veux suivre les livraisons de tes clients.",
+    );
+
+    expect(acknowledged.messages.at(-1)?.content).toMatch(/^Je retiens que tu veux suivre les livraisons de tes clients\./);
+    expect(acknowledged.messages.at(-1)?.content).toContain(originalQuestion?.prompt);
+    expect(acknowledged.pendingQuestion).toEqual(originalQuestion);
+    expect(acknowledged.evidence).toEqual(originalEvidence);
+    expect(appendContextualAcknowledgement(acknowledged, "Je retiens que tu veux suivre les livraisons de tes clients."))
+      .toEqual(acknowledged);
   });
 
   it("builds source-backed relationships between the idea, its audience, goal and lived problem", () => {
