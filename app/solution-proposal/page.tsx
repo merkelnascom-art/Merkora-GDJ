@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { persistCurrentProjectArtifacts } from "@/lib/dossiers/project-bundle";
 import {
   acceptSolutionComponent,
   buildSolutionProposal,
@@ -133,6 +134,17 @@ export default function SolutionProposalPage() {
     } catch {
       setProblem("La modification est visible, mais le navigateur n'a pas pu la conserver. Garde cet onglet ouvert.");
     }
+    void persistCurrentProjectArtifacts({
+      ...(dossier ? { understanding: dossier } : {}),
+      ...(definition ? { productDefinition: definition } : {}),
+      solutionProposal: next,
+      ...(next.productProfile ? { productProfile: next.productProfile } : {}),
+      validations: {
+        solutionProposal: { status: nextValidated ? "confirmed" : "proposed", version: next.version },
+      },
+    }).then((result) => {
+      if (result?.sync.status === "conflict") setProblem("Une version différente existe sur le cloud. Ta copie locale est conservée.");
+    });
   }
 
   function updateProfileDraft(patch: Partial<ProfileDraft>) {
@@ -176,6 +188,15 @@ export default function SolutionProposalPage() {
         proposal: next,
         validated: false,
       } satisfies StoredProposal));
+      void persistCurrentProjectArtifacts({
+        understanding: dossier,
+        productDefinition: definition,
+        solutionProposal: next,
+        productProfile: profile,
+        validations: { solutionProposal: { status: "proposed", version: next.version } },
+      }).then((result) => {
+        if (result?.sync.status === "conflict") setProblem("Une version différente existe sur le cloud. Ta copie locale est conservée.");
+      });
     } catch {
       setProblem("La proposition est prête, mais le navigateur n'a pas pu conserver le cadrage. Garde cet onglet ouvert.");
     }
