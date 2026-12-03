@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { buildProjectQuoteScope } from "./project-quote-scope";
+import type { SolutionProposal } from "./solution-proposal";
+import { buildWorkspacePlan } from "./screen-seven";
+import type { SolutionProductProfile } from "./solution-catalog";
+import type { ManagedTariffRule } from "./tariff-registry";
+
+const multipliers = { simple: 0.8, standard: 1, complex: 1.35, very_complex: 1.75 };
+const profile: SolutionProductProfile = {
+  projectName: "MerK PI Pay",
+  productTypeId: "web_platform",
+  domainIds: ["finance"],
+  navigationStyle: "sidebar",
+  brandingMode: "to_define",
+};
+const rules: ManagedTariffRule[] = [
+  { id: "web-app-base", name: "Application web professionnelle", capabilityId: "APP-002", domainIds: ["applications"], unitPriceXof: 75000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+  { id: "finance-payments", name: "Suivi des paiements", capabilityId: "FIN-003", domainIds: ["finance"], unitPriceXof: 25000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+  { id: "notification-feature", name: "Notifications", capabilityId: "EVOL-NOTIF-001", domainIds: ["finance"], unitPriceXof: 1000, billingMode: "fixed", unitLabel: "module", status: "active", version: 1, updatedAt: "2026-12-01T00:00:00.000Z" },
+];
+
+function makeProposal(overrides: Partial<SolutionProposal> = {}): SolutionProposal {
+  return {
+    id: "solution-mer-kpi",
+    projectId: "project-mer-kpi",
+    title: "MerK PI Pay",
+    description: "Un portefeuille électronique pour encaisser et suivre les paiements mobiles.",
+    problem: "Les clients ont besoin de gérer leurs paiements.",
+    objective: "Centraliser les paiements et les opérations financières.",
+    operatingPrinciple: "Les utilisateurs alimentent leur portefeuille et règlent des opérations.",
+    architectures: [],
+    components: [
+      { id: "notifications", title: "Notifications", description: "Informer les utilisateurs.", status: "accepted", source: "validated_definition", sourceIds: [] },
+      { id: "whatsapp", title: "WhatsApp", description: "Envoyer des messages.", status: "accepted", source: "validated_definition", sourceIds: [] },
+    ],
+    coherenceNotes: [],
+    unresolvedPoints: [],
+    productProfile: profile,
+    version: 1,
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("global project quote scope", () => {
+  it("selects one métier-level project tariff for an unfamiliar product name, not a price per selected feature", () => {
+    const result = buildProjectQuoteScope({
+      proposal: makeProposal(),
+      plan: buildWorkspacePlan(profile),
+      tariffRules: rules,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      id: "project-package",
+      tariffRuleId: "finance-payments",
+      capabilityId: "FIN-003",
+      commercialRole: "package",
+      billingTreatment: "billable",
+      quantity: 1,
+    });
+    expect(result.items[0].complexity).toBeDefined();
+    expect(result.items.some((item) => /notification|whatsapp/i.test(item.label))).toBe(false);
+  });
+
+  it("uses the product-type base tariff when no métier matches, and adjusts the whole project by complexity", () => {
+    const simple = buildProjectQuoteScope({
+      proposal: makeProposal({
+        description: "Un espace web pour présenter une petite activité.",
+        problem: "Présenter quelques informations.",
+        objective: "Afficher les informations principales.",
+        operatingPrinciple: "Les visiteurs consultent les informations.",
+        components: [{ id: "pages", title: "Pages publiques", description: "Contenus.", status: "accepted", source: "validated_definition", sourceIds: [] }],
+      }),
+      plan: buildWorkspacePlan(profile),
+      tariffRules: rules,
+    });
+    const complex = buildProjectQuoteScope({
+      proposal: makeProposal({
+        description: "Une plateforme financière multi-sites avec paiements récurrents, automatisations, synchronisation API, contrôle et audit.",
+        problem: "Coordonner plusieurs équipes et des flux financiers complexes.",
+        objective: "Automatiser les opérations de plusieurs établissements.",
+        operatingPrinciple: "Les opérations suivent des validations et des échanges entre systèmes.",
+        productProfile: { ...profile, domainIds: ["finance", "business_management", "commerce"] },
+        components: Array.from({ length: 10 }, (_, index) => ({
+          id: `business-process-${index}`, title: `Processus métier ${index}`, description: "Traitement opérationnel.", status: "accepted" as const, source: "validated_definition" as const, sourceIds: [],
+        })),
+      }),
+      plan: { ...buildWorkspacePlan(profile), roles: Array.from({ length: 6 }, (_, index) => ({
+        id: `role-${index}`, label: `Rôle ${index}`, scope: "operational" as const, description: "Opérations.", access: "authenticated" as const, enabled: true, permissions: [], origin: "custom" as const,
+      })), events: Array.from({ length: 4 }, (_, index) => ({
+        id: `event-${index}`, kind: "project_action" as const, title: `Action ${index}`, description: "Action métier.", visibleToRoleIds: [], createdAt: "2026-12-01T00:00:00.000Z",
+      })) },
+      tariffRules: rules,
+    });
+
+    expect(simple.items).toHaveLength(1);
+    expect(complex.items).toHaveLength(1);
+    expect(simple.items[0].tariffRuleId).toBe("web-app-base");
+    expect(complex.items[0].tariffRuleId).toBe("web-app-base");
+    expect(complex.items[0].complexity).not.toBe(simple.items[0].complexity);
+  });
+
+  it("does not invent a project price when neither a métier tariff nor a product-type base tariff exists", () => {
+    const result = buildProjectQuoteScope({
+      proposal: makeProposal(),
+      plan: buildWorkspacePlan(profile),
+      tariffRules: [],
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      commercialRole: "package",
+      billingTreatment: "manual_review",
+    });
+    expect(result.items[0].tariffRuleId).toBeUndefined();
+  });
+});
