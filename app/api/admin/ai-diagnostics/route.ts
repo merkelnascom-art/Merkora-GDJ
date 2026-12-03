@@ -30,7 +30,7 @@ async function checkOpenAI() {
       body: JSON.stringify({
         model,
         input: "Réponds uniquement par le mot OK.",
-        max_output_tokens: 8,
+        max_output_tokens: 32,
         store: false,
       }),
       signal: AbortSignal.timeout(15000),
