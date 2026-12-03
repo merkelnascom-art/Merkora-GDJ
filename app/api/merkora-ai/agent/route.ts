@@ -26,6 +26,13 @@ const DRT_ACK_SYSTEM = "Tu es le co-pilote conversationnel de MerKora GDJ pendan
   "Si le client corrige MerKora ou dit ne pas avoir été compris, reconnais le décalage et excuse-toi sans te justifier.\n" +
   "Retourne uniquement la phrase, sans titre ni guillemets.";
 
+function redactSensitiveText(value: string): string {
+  return value
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "[redacted]")
+    .replace(/\b(?:password|mot[_ -]?de[_ -]?passe|api[_ -]?key|secret|token)\s*[:=]\s*[^\s,;]+/gi, "[redacted]")
+    .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, "[redacted]");
+}
+
 function sanitizeMessages(value: unknown): ModelMessage[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 16) return [];
   return value.slice(-12).flatMap((entry) => {
@@ -33,7 +40,7 @@ function sanitizeMessages(value: unknown): ModelMessage[] {
     const item = entry as Record<string, unknown>;
     if (item.role !== "user" && item.role !== "assistant") return [];
     if (typeof item.content !== "string") return [];
-    const content = item.content
+    const content = redactSensitiveText(item.content)
       .replace(/[\u0000-\u001f\u007f]/g, " ")
       .replace(/\s+/g, " ")
       .trim()
@@ -92,7 +99,7 @@ export async function POST(request: NextRequest) {
   }
 
   const drtNextStep = typeof input.drtNextStep === "string"
-    ? input.drtNextStep.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 1800)
+    ? redactSensitiveText(input.drtNextStep).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 1800)
     : "";
   if (mode === "drt_contextual" && (
     !drtNextStep ||
