@@ -297,6 +297,7 @@ export default function WorkspaceDesignPage() {
   }
 
   const enabledCount = plan?.roles.filter((role) => role.enabled).length ?? 0;
+  const readinessIssues = proposal && plan ? validateScreenSevenReadiness(buildScreenSevenVisualModel(proposal, plan, visualPalette)) : [];
   const selectedEvents = plan?.events.filter((event) => selectedRole && event.visibleToRoleIds.includes(selectedRole.id)) ?? [];
 
   return (
@@ -562,11 +563,12 @@ export default function WorkspaceDesignPage() {
                   )}
                 </div>
               ) : (
-                <button type="button" className="mk-continue-button" onClick={() => void submitDesign()} disabled={isSubmitting}>
-                  {isSubmitting ? "Transmission du dossier…" : "Je valide ma maquette et transmets mon dossier au PCTD"} <span>→</span>
+                <button type="button" className="mk-continue-button" onClick={() => void submitDesign()} disabled={isSubmitting || readinessIssues.length > 0}>
+                  {isSubmitting ? "Transmission du dossier…" : readinessIssues.length > 0 ? "Corrige la maquette avant transmission" : "Je valide ma maquette et transmets mon dossier au PCTD"} <span>→</span>
                 </button>
               )}
-              {submissionError && <p role="alert" style={{ color: "#a33a2b", marginTop: 12 }}>{submissionError}</p>}
+              {readinessIssues.length > 0 && !submission && <div role="alert" style={{ border: "1px solid #e9c5a9", background: "#fff8f2", borderRadius: 10, padding: 12, color: "#8a3f1d", marginTop: 12 }}><strong>Contrôle de la maquette</strong><ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{readinessIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
+              {submissionError && <p role="alert" style={{ color: "#a33a2b", marginTop: 12 }}>{submissionError}</p>
               <p style={{ ...styles.muted, marginTop: 14 }}>Important : cette validation ne lance pas la réalisation et ne déclenche aucun paiement. La Fabrique ne recevra le projet qu'après acceptation du devis, paiement GDJ confirmé et contrôles requis.</p>
             </section>
             {notice && <p className="mk-stage-notice" role="status">{notice}</p>}
