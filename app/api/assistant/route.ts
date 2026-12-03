@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
  const requestBody = body as { mode?: unknown; drtNextStep?: unknown; drtStage?: unknown };
  const drtContextual = requestBody.mode === "drt_contextual";
  const drtNextStep = typeof requestBody.drtNextStep === "string"
-   ? requestBody.drtNextStep.replace(/[\\u0000-\\u001f\\u007f]/g, " ").trim().slice(0, 1800)
+   ? requestBody.drtNextStep.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 1800)
    : "";
  if (drtContextual && (!drtNextStep || !["clarification", "summary_validation", "complete"].includes(String(requestBody.drtStage)))) {
    return NextResponse.json({ error: "Contexte de compréhension invalide." }, { status: 400 });
@@ -73,11 +73,11 @@ export async function POST(request: NextRequest) {
  });
  if (drtContextual) {
    const acknowledgement = providerResult.status === "valid" && providerResult.text
-     ? providerResult.text.replace(/^[\"'«»\\s]+|[\"'«»\\s]+$/g, "").trim()
+     ? providerResult.text.replace(/^[\"'«»\s]+|[\"'«»\s]+$/g, "").trim()
      : "";
    const safeAcknowledgement = acknowledgement.length <= 180 &&
-     acknowledgement.split(/\\s+/).length <= 18 &&
-     !/[?\\n]/.test(acknowledgement)
+     acknowledgement.split(/\s+/).length <= 18 &&
+     !/[?\n]/.test(acknowledgement)
      ? acknowledgement
      : "";
    return NextResponse.json({
