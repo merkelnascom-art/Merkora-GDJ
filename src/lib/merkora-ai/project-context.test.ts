@@ -129,6 +129,8 @@ describe("Merkora project agent context", () => {
       clientNotes: [{ stepId: "catalogue-scope", content: "Nous voulons aussi gérer les commandes par téléphone." }],
       unansweredStepIds: ["shipping"],
       humanReviewRequired: true,
+      quoteCreated: false,
+      orderCreated: false,
     });
     expect(context.artifacts.catalogOrderSnapshot).toBeUndefined();
   });
