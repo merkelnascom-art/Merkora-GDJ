@@ -76,8 +76,22 @@ describe("screen 06 — solution proposal", () => {
       "Inscrire un apprenant",
       "Suivre les présences",
     ]);
-    expect(proposal.components.every((component) => component.status === "suggested")).toBe(true);
+    expect(proposal.components.every((component) => component.status === "accepted")).toBe(true);
     expect(proposal.components.some((component) => /flux financiers/i.test(component.title))).toBe(false);
+  });
+
+  it("does not turn a long activity sentence into a project title", () => {
+    const source = dossier();
+    const longDescription = "Je veux créer une plateforme complète pour gérer mes clients, les paiements, les équipes, les rendez-vous et les opérations de mon entreprise.";
+    source.items = [{
+      ...source.items[0],
+      value: longDescription,
+      sourceQuote: longDescription,
+    }];
+    source.originalDescription = longDescription;
+    const proposal = buildSolutionProposal(source, definition());
+    expect(proposal.title).toBe("Projet personnalisé");
+    expect(proposal.title.length).toBeLessThanOrEqual(80);
   });
 
   it("keeps client decisions explicit when a component is accepted, modified, or rejected", () => {

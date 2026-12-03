@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { persistCurrentProjectArtifacts } from "@/lib/dossiers/project-bundle";
 import {
   createProductDefinitionSession,
   deferProductDefinitionQuestion,
@@ -123,12 +124,7 @@ export default function ProductDefinitionPage() {
   useEffect(() => {
     if (!loaded || !session || !dossier || currentQuestion || session.status === "ready_for_review") return;
     const ready = markProductDefinitionReady(session);
-    setSession(ready);
-    try {
-      window.sessionStorage.setItem(DEFINITION_KEY, JSON.stringify(ready));
-    } catch {
-      setNotice("La progression reste visible dans cet onglet, mais le navigateur n'a pas pu la conserver.");
-    }
+    persist(ready);
   }, [loaded, dossier, session, currentQuestion]);
 
   function persist(next: ProductDefinitionSession) {
@@ -137,6 +133,13 @@ export default function ProductDefinitionPage() {
       window.sessionStorage.setItem(DEFINITION_KEY, JSON.stringify(next));
     } catch {
       setNotice("Le navigateur n'a pas pu conserver cette mise à jour. Garde cet onglet ouvert.");
+    }
+    if (dossier) {
+      void persistCurrentProjectArtifacts({ understanding: dossier, productDefinition: next }).then((result) => {
+        if (result?.sync.status === "conflict") {
+          setNotice("Une autre version du dossier existe sur le cloud. Ta copie locale est conservée.");
+        }
+      });
     }
   }
 

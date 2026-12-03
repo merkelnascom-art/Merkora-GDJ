@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "./screen-seven-visual";
+import { buildScreenSevenVisualModel, validateScreenSevenReadiness, type ScreenSevenPalette } from "./screen-seven-visual";
 import { buildWorkspacePlan } from "./screen-seven";
 import type { SolutionProposal } from "./solution-proposal";
 import type { SolutionProductProfile } from "./solution-catalog";
@@ -109,6 +109,47 @@ describe("buildScreenSevenVisualModel", () => {
     expect(model.family).toBe("general");
     expect(model.sections.map((item) => item.title)).toEqual(expect.arrayContaining(["Carte interactive des archives sonores", "Récits audio géolocalisés"]));
     expect(model.visualPrompt).toMatch(/Atlas des mémoires sonores/);
+  });
+
+  it("never turns long free-form client text into mockup navigation labels or hero copy", () => {
+    const longBrief = "Je veux créer une plateforme pour gérer toute mon activité avec les clients, les employés, les paiements, les notifications, les réservations et plusieurs autres fonctionnalités qui seront précisées plus tard.";
+    const profile: SolutionProductProfile = { ...ecommerceProfile, projectName: "Projet personnalisé", productTypeId: "web_platform", domainIds: ["commerce"], navigationStyle: "sidebar", brandingMode: "to_define" };
+    const proposal = makeProposal(profile, [
+      { id: "raw-free-text", title: longBrief, description: longBrief, status: "accepted", source: "validated_definition", sourceIds: [] },
+      { id: "orders", title: "Suivi des commandes", description: "Consulter et mettre à jour les commandes des clients.", status: "accepted", source: "validated_definition", sourceIds: [] },
+    ]);
+    proposal.description = longBrief;
+    proposal.objective = longBrief;
+    const model = buildScreenSevenVisualModel(proposal, buildWorkspacePlan(profile), "blue");
+
+    expect(model.sections.map((section) => section.title)).not.toContain(longBrief);
+    expect(model.sections.map((section) => section.title)).toContain("Suivi des commandes");
+    expect(model.sections.every((section) => section.title.length <= 48)).toBe(true);
+    expect(model.sections.length).toBeLessThanOrEqual(10);
+    expect(model.heroDescription).not.toBe(longBrief);
+    expect(model.heroDescription.length).toBeLessThanOrEqual(180);
+    expect(model.projectContext).toContain("notifications");
+  });
+
+  it("does not display a long project description as the mockup identity or visual prompt", () => {
+    const longName = "Je veux créer une plateforme pour gérer les clients, les paiements, les équipes, les réservations et toutes les opérations de mon entreprise.";
+    const profile = { ...ecommerceProfile, projectName: longName };
+    const model = buildScreenSevenVisualModel(makeProposal(profile), buildWorkspacePlan(profile), "blue");
+
+    expect(model.projectName).toBe("Projet personnalisé");
+    expect(model.visualPrompt).not.toContain(longName);
+    expect(validateScreenSevenReadiness(model)).toContain("Le nom du projet doit être un intitulé court (80 caractères maximum).");
+  });
+
+  it("blocks a mockup from being marked ready when the project identity or preview structure is invalid", () => {
+    const valid = buildScreenSevenVisualModel(makeProposal(ecommerceProfile), buildWorkspacePlan(ecommerceProfile), "blue");
+    expect(validateScreenSevenReadiness(valid)).toEqual([]);
+
+    expect(validateScreenSevenReadiness({
+      ...valid,
+      projectName: "Projet client avec un titre tellement long qu'il ressemble à une description entière au lieu d'un vrai nom de projet",
+    })).toContain("Le nom du projet doit être un intitulé court (80 caractères maximum).");
+    expect(validateScreenSevenReadiness({ ...valid, sections: [] })).toContain("Aucun écran ou espace exploitable n'a été préparé pour la maquette.");
   });
 
   it("accepts every supported visual palette", () => {

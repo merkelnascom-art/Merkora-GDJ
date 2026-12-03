@@ -8,6 +8,7 @@ import {
 export interface SpecializedProjectDossierInput {
   id: string;
   configuratorId: string;
+  projectName?: string;
   answers: Record<string, ConfiguratorAnswer>;
   notes?: Record<string, string>;
   generatedAt?: string;
@@ -60,6 +61,17 @@ export interface SpecializedProjectDossier {
     quoteCreated: false;
     orderCreated: false;
   };
+}
+
+function resolveProjectTitle(raw: string | undefined, fallback: string): string {
+  const value = raw?.replace(/\s+/g, " ").trim() ?? "";
+  if (
+    value.length < 3 ||
+    value.length > 80 ||
+    /[.!?;:\n]/.test(value) ||
+    /^(?:je veux|nous voulons|j'aimerais|j’aimerais|ce que je veux|mon objectif)\b/i.test(value)
+  ) return fallback;
+  return value;
 }
 
 function hasAnswer(value: ConfiguratorAnswer | undefined): value is ConfiguratorAnswer {
@@ -133,7 +145,7 @@ export function buildSpecializedProjectDossier(
   return {
     schemaVersion: 1,
     id: input.id,
-    title: configurator.title,
+    title: resolveProjectTitle(input.projectName, configurator.title),
     status: "draft_needs_review",
     createdAt: input.generatedAt ?? new Date().toISOString(),
     source: {

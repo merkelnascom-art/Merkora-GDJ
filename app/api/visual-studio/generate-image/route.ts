@@ -116,11 +116,33 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    await supabase.rpc("gdj_cancel_mockup_generation", { p_operation_id: operationId });
-    const message = error instanceof Error ? error.message : "Erreur inconnue";
-    console.error("MerKora visual generation failed:", message);
+    const cancellation = await supabase.rpc("gdj_cancel_mockup_generation", { p_operation_id: operationId });
+    const cancellationPayload = cancellation.data && typeof cancellation.data === "object"
+      ? cancellation.data as Record<string, unknown>
+      : null;
+    const billingRecovered = !cancellation.error && Boolean(cancellationPayload) &&
+      ["cancelled", "canceled", "released", "already_cancelled", "not_charged"].includes(
+        String(cancellationPayload?.status ?? "").toLowerCase(),
+      );
+    const rawMessage = error instanceof Error ? error.message : "Erreur inconnue";
+    const safeMessage = rawMessage
+      .replace(/Bearer\\s+[A-Za-z0-9._~+/-]+=*/gi, "[secret masqué]")
+      .replace(/\\bsk-[A-Za-z0-9_-]{8,}\\b/g, "[secret masqué]")
+      .replace(/(?:api[_ -]?key|secret|token)\\s*[:=]\\s*[^\\s,;]+/gi, "[secret masqué]")
+      .slice(0, 320);
+    console.error("MerKora visual generation failed:", {
+      model: "google/gemini-3.1-flash-image-preview",
+      error: safeMessage,
+      billingRecovered,
+      cancellationError: cancellation.error?.message,
+    });
     return Response.json({
-      error: "La génération visuelle a échoué. Le quota réservé a été libéré ou le montant GDJ n’a pas été débité.",
+      error: billingRecovered
+        ? "Le fournisseur IA n’a pas pu créer le visuel. La réservation GDJ a été annulée ; aucun débit n’est conservé."
+        : "La génération a échoué et le remboursement automatique de la réservation n’a pas pu être confirmé. N’effectue pas un second paiement ; contacte l’assistance avec la référence ci-dessous.",
+      diagnostic: safeMessage,
+      billingRecoveryRequired: !billingRecovered,
+      operationId,
     }, { status: 503 });
   }
 }

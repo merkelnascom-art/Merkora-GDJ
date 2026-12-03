@@ -201,4 +201,48 @@ describe("global project quote scope", () => {
     });
     expect(result.items[0].tariffRuleId).toBeUndefined();
   });
+  it("keeps an energy-sector project to one global line and does not add its four sector tariffs together", () => {
+    const energyProfile: SolutionProductProfile = {
+      projectName: "Projet énergie",
+      productTypeId: "web_platform",
+      domainIds: ["energie-utilities"],
+      navigationStyle: "sidebar",
+      brandingMode: "to_define",
+    };
+    const energyRules: ManagedTariffRule[] = [
+      { id: "app-base", name: "Application web professionnelle", capabilityId: "APP-002", domainIds: ["applications"], unitPriceXof: 75000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-03T00:00:00.000Z" },
+      { id: "ene-001", name: "Gestion de clientèle énergie", capabilityId: "ENE-001", domainIds: ["energie-utilities"], unitPriceXof: 40000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-03T00:00:00.000Z" },
+      { id: "ene-002", name: "Relevés et consommation", capabilityId: "ENE-002", domainIds: ["energie-utilities"], unitPriceXof: 30000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-03T00:00:00.000Z" },
+      { id: "ene-003", name: "Suivi des interventions techniques", capabilityId: "ENE-003", domainIds: ["energie-utilities"], unitPriceXof: 30000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-03T00:00:00.000Z" },
+      { id: "ene-004", name: "Facturation de services", capabilityId: "ENE-004", domainIds: ["energie-utilities"], unitPriceXof: 30000, billingMode: "fixed", unitLabel: "projet", complexityMultipliers: multipliers, status: "active", version: 1, updatedAt: "2026-12-03T00:00:00.000Z" },
+    ];
+    const proposal = makeProposal({
+      title: "Gestion de clientèle énergie",
+      productProfile: energyProfile,
+      description: "Gestion de clientèle énergie avec relevés, interventions techniques et facturation de services.",
+      components: [
+        { id: "customers", title: "Gestion des clients", description: "Dossier client.", status: "accepted", source: "validated_definition", sourceIds: [] },
+        { id: "meter-readings", title: "Relevés et consommation", description: "Suivi des relevés.", status: "accepted", source: "validated_definition", sourceIds: [] },
+        { id: "field-work", title: "Suivi des interventions techniques", description: "Interventions.", status: "accepted", source: "validated_definition", sourceIds: [] },
+        { id: "invoices", title: "Facturation de services", description: "Factures.", status: "accepted", source: "validated_definition", sourceIds: [] },
+      ],
+    });
+    const result = buildProjectQuoteScope({
+      proposal,
+      plan: buildWorkspacePlan(energyProfile),
+      tariffRules: energyRules,
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      id: "project-package",
+      tariffRuleId: "app-base",
+      capabilityId: "APP-002",
+      quantity: 1,
+      billingTreatment: "billable",
+    });
+    expect(result.selection).toBe("product_type_fallback");
+    expect(result.items.some((item) => /ENE-00[1-4]/.test(item.capabilityId))).toBe(false);
+  });
+
 });
