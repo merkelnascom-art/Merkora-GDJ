@@ -252,7 +252,7 @@ export default function ConversationPage() {
     try {
       window.sessionStorage.removeItem("merkora-v2-new-journey");
       window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
-      void persistCurrentProjectArtifacts({});
+      void persistCurrentProjectArtifacts({}).catch(() => undefined);
       window.sessionStorage.removeItem(DRAFT_KEY);
       window.sessionStorage.removeItem(ANSWER_DRAFT_KEY);
       window.sessionStorage.removeItem(CORRECTION_DRAFT_KEY);
