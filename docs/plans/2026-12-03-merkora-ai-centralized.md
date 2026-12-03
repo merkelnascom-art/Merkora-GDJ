@@ -251,3 +251,13 @@ Expected: zero type errors, zero test failures, and a successful Next.js product
 - A regression in the contextual acknowledgement helper was found and corrected; GitHub Verify passed on commit `e8149607`.
 - Follow-up project-name and Studio-readiness changes are awaiting the latest GitHub Actions result. Do not describe the current branch as fully green until both Verify and Quality checks pass on its latest commit.
 - No Test or Production database writes, migrations, wallet debits, quote publications, factory dispatches, merges, or Production deployments were performed.
+
+
+### Preview deployment and access verification
+- Preview deployed successfully: `https://merkoragdj-git-integration-merkora-ai-centralized-wall-trade.vercel.app`.
+- Deployment ID: `dpl_5FVUjTQzh1e4LRqgg9koTxM5sZvB`, commit `e75753247dfebbae24615cfe891e3c3a442e92fd`, status READY.
+- Smoke checks returned HTTP 200 for `/`, `/catalogue`, `/conversation`, `/solution-proposal` and `/workspace-design`. The two POST-only API routes returned the expected HTTP 405 to a GET request; this does not test provider credentials.
+- Preview environment inventory (names only; secret values were not read): `AI_GATEWAY_API_KEY` and `OPENAI_API_KEY` are available for Preview; `GEMINI_API_KEY` is scoped to `test/ai-keys-diagnostic`, not the centralized branch. Gemini can use the shared AI Gateway path on the central Preview.
+- The centralized Preview does **not** currently have a branch-scoped `SUPABASE_TEST_SERVICE_ROLE_KEY`. The user-scoped Supabase client is configured for Test, but admin routes that require the elevated client (PCTD quote drafting, some factory actions) will not be fully exercisable until the Test service-role key is configured for this Preview. No secret was copied, revealed, or changed.
+- Live OpenAI/Gemini diagnostics were not run: the admin diagnostics endpoint is POST-only and requires an authenticated MerKora admin session. No provider is declared healthy without that live response.
+- The generated visual image remains transient in the Studio component; Test Supabase has no project-assets Storage bucket. The structured visual model and design settings are persisted in the shared dossier. Durable image storage needs a deliberate bucket/policy decision; no bucket was created.
