@@ -147,7 +147,7 @@ describe("specialized project dossier", () => {
     });
 
     expect(named?.title).toBe("Kipage");
-    expect(narrative?.title).toBe("Boutique en ligne");
+    expect(narrative?.title).toBe("Commerce et vente en ligne");
   });
 
 });
