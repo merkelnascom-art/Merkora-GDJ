@@ -95,7 +95,7 @@ export function MerkoraProjectCopilot({ projectId, projectTitle }: MerkoraProjec
 
           <div className="mk-project-copilot-messages" aria-live="polite">
             {messages.length === 0 ? (
-              <p className="mk-project-copilot-empty">Pose une question sur ce projet, sa maquette, ses fonctions ou son aperçu de devis.</p>
+              <p className="mk-project-copilot-empty">Pose une question sur ce dossier, ses choix, ses fonctions, les modifications possibles ou le PCTD.</p>
             ) : messages.map((message, index) => (
               <article className={message.role === "user" ? "mk-copilot-message is-user" : "mk-copilot-message"} key={String(index) + "-" + message.role}>
                 <span>{message.role === "user" ? "Toi" : "MerKora AI"}</span>
