@@ -15,6 +15,7 @@ import {
 import { browserDossierStorage } from "../../../src/lib/dossiers/local-dossiers";
 import { persistDossierAndSync } from "../../../src/lib/dossiers/save-and-sync";
 import { canTransitionJourney } from "../../../src/lib/merkora-core/journey-boundaries";
+import { MerkoraProjectCopilot } from "../../../src/components/studio/merkora-project-copilot";
 
 const optionLabels: Record<string, string> = {
   physical_products: "Produits physiques", digital_products: "Produits numériques", services: "Prestations de services",
@@ -172,6 +173,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [dossierId, setDossierId] = useState(() => `specialized-${configurator.id}-${Date.now()}`);
   const [validationMessage, setValidationMessage] = useState("");
+  const [copilotDossierId, setCopilotDossierId] = useState<string | null>(null);
 
   useEffect(() => {
     const draft = readDraft(configurator.id);
@@ -233,6 +235,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
       }).then(({ sync }) => {
         if (sync.status === "synced" || sync.status === "unchanged") {
           setValidationMessage("Configuration enregistrée sur cet appareil et synchronisée sur ton compte.");
+          setCopilotDossierId(dossier.id);
         } else if (sync.status === "conflict") {
           setValidationMessage("Ta configuration est conservée sur cet appareil. Une autre version existe dans le cloud ; vérifie-la dans Mes projets.");
         } else if (sync.status === "unavailable" || sync.status === "error") {
@@ -376,11 +379,12 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
                 <button className="mk-config-button mk-config-button-primary" type="button" onClick={continueInDrt}>Passer volontairement en conception sur mesure →</button>
               </div>
               {validationMessage && <p className="mk-configurator-feedback" role="status">{validationMessage}</p>}
+              {copilotDossierId && <MerkoraProjectCopilot projectId={copilotDossierId} projectTitle={configurator.title} />}
             </div>
           </section>
         )}
 
-        <p className="mk-configurator-privacy">Tes réponses restent enregistrées localement sur cet appareil dans ce prototype. Elles ne sont pas encore envoyées à l'équipe MerKora.</p>
+        <p className="mk-configurator-privacy">Tes réponses sont enregistrées sur cet appareil et synchronisées à ton compte si tu es connecté. Elles ne sont pas encore transmises à l'équipe MerKora ni converties en commande ou devis.</p>
       </section>
     </main>
   );
