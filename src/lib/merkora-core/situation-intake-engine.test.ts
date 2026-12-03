@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerUnderstanding, beginUnderstanding } from "./situation-intake-engine";
+import { answerUnderstanding, beginUnderstanding, appendContextualAcknowledgement } from "./situation-intake-engine";
 
 const studentVision = `Ça s'appelle Student Vision.
 J'ai remarqué que les élèves après avoir obtenu leur BAC se perdent et entrent dans les filières en désordre. De base ils ne savent pas quel métier faire et s'engagent dans n'importe quoi.
@@ -23,6 +23,37 @@ describe("whole-message situation intake", () => {
     expect(session.evidence.some((item) => item.dimension === "resource" && /relevés/i.test(item.value))).toBe(true);
     expect(session.evidence.some((item) => item.dimension === "constraint" && /connecter/i.test(item.value))).toBe(true);
     expect(session.evidence.every((item) => item.sourceMessageId && item.sourceQuote)).toBe(true);
+  });
+
+  it("keeps the full client narrative in the dossier but presents a concise summary instead of repeating the raw text", () => {
+    const longNarrative = studentVision + "\n" + "Détails complémentaires à analyser et à organiser pour la conception du projet. ".repeat(45);
+    const session = beginUnderstanding(longNarrative);
+
+    expect(session.stage).toBe("summary_validation");
+    expect(session.originalDescription).toBe(longNarrative.trim());
+    expect(session.summary).not.toContain("Description initiale intégrale");
+    expect(session.summary).not.toContain(longNarrative);
+    expect(session.summary.length).toBeLessThan(1800);
+    expect(session.summary).toContain("Student Vision");
+    expect(session.summary).toContain("Les informations absentes restent à préciser");
+  });
+
+  it("adds a contextual AI acknowledgement without changing the engine's validated next question or evidence", () => {
+    const session = beginUnderstanding("Je veux créer une application pour suivre les livraisons de mes clients.");
+    expect(session.stage).toBe("clarification");
+    const originalQuestion = session.pendingQuestion;
+    const originalEvidence = session.evidence;
+    const acknowledged = appendContextualAcknowledgement(
+      session,
+      "Je retiens que tu veux suivre les livraisons de tes clients.",
+    );
+
+    expect(acknowledged.messages.at(-1)?.content).toMatch(/^Je retiens que tu veux suivre les livraisons de tes clients\./);
+    expect(acknowledged.messages.at(-1)?.content).toContain(originalQuestion?.prompt);
+    expect(acknowledged.pendingQuestion).toEqual(originalQuestion);
+    expect(acknowledged.evidence).toEqual(originalEvidence);
+    expect(appendContextualAcknowledgement(acknowledged, "Je retiens que tu veux suivre les livraisons de tes clients."))
+      .toEqual(acknowledged);
   });
 
   it("builds source-backed relationships between the idea, its audience, goal and lived problem", () => {

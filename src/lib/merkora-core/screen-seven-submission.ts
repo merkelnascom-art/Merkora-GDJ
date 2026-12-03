@@ -1,6 +1,6 @@
 import type { SolutionProposal } from "./solution-proposal";
 import type { WorkspacePlan } from "./screen-seven";
-import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "./screen-seven-visual";
+import { buildScreenSevenVisualModel, validateScreenSevenReadiness, type ScreenSevenPalette } from "./screen-seven-visual";
 import { buildProjectQuoteScope } from "./project-quote-scope";
 import { evaluateQuoteWithRegistry, type ManagedTariffRule } from "./tariff-registry";
 
@@ -47,6 +47,10 @@ export function buildScreenSevenSubmission(input: ScreenSevenSubmissionInput): S
   }
 
   const visualModel = buildScreenSevenVisualModel(proposal, plan, input.palette);
+  const readinessIssues = validateScreenSevenReadiness(visualModel);
+  if (readinessIssues.length > 0) {
+    throw new Error("La maquette ne peut pas être transmise : " + readinessIssues.join(" "));
+  }
   const projectPricing = buildProjectQuoteScope({
     proposal,
     plan,

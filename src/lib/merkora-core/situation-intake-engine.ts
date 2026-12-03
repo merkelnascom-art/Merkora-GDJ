@@ -139,6 +139,33 @@ function newMessage(conversationId: string, role: ConversationMessage["role"], c
   return { id: makeId("message"), conversationId, role, content, createdAt: now() };
 }
 
+/**
+ * Adds a short model-generated acknowledgement to the deterministic next step.
+ * The model may improve conversational tone, but it cannot replace the engine's
+ * question, summary, evidence, stage, or validation decisions.
+ */
+export function appendContextualAcknowledgement(
+  session: UnderstandingSession,
+  rawAcknowledgement: string,
+): UnderstandingSession {
+  const acknowledgement = rawAcknowledgement
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!acknowledgement || acknowledgement.length > 180 ||
+      acknowledgement.split(" ").length > 26 || /[?\n]/.test(acknowledgement)) {
+    return session;
+  }
+  const lastIndex = session.messages.length - 1;
+  const lastMessage = session.messages[lastIndex];
+  if (!lastMessage || lastMessage.role !== "merkora" || lastMessage.content.startsWith(acknowledgement)) {
+    return session;
+  }
+  const messages = [...session.messages];
+  messages[lastIndex] = { ...lastMessage, content: acknowledgement + " " + lastMessage.content };
+  return { ...session, messages };
+}
+
 function makeQuestion(dimension: NeedDimension, prompt: string, rationale: string): QuestionCandidate {
   return {
     id: "missing-" + dimension + "-v2",
@@ -181,22 +208,27 @@ function makeSummary(session: UnderstandingSession): string {
     "project_scope", "problem", "audience", "actor", "goal", "preference",
     "activity", "feature", "context", "resource", "constraint", "cause",
   ];
+  const compact = (value: string, max = 110): string => {
+    const normalized = value.replace(/\\s+/g, " ").trim();
+    if (normalized.length <= max) return normalized;
+    const excerpt = normalized.slice(0, max - 1);
+    const lastSpace = excerpt.lastIndexOf(" ");
+    return (lastSpace > 55 ? excerpt.slice(0, lastSpace) : excerpt).trimEnd() + "…";
+  };
   const lines = order.flatMap((dimension) => {
     const items = session.evidence.filter((item) => item.dimension === dimension);
-    return items.length
-      ? [labels[dimension] || dimension, ...items.map((item) => "• " + item.value)]
-      : [];
+    if (items.length === 0) return [];
+    const selected = dimension === "feature" ? items.slice(0, 2) : items.slice(0, 1);
+    const value = compact(selected.map((item) => item.value).join(" ; "), 125);
+    return [labels[dimension] || dimension, "• " + value];
   });
 
   return [
-    "Voici ce que j'ai compris à partir de l'ensemble de ton récit. Les informations ci-dessous viennent de tes propres messages.",
-    "",
-    "Description initiale intégrale :",
-    session.originalDescription,
+    "Voici une synthèse de ton projet, construite à partir de tes réponses.",
     "",
     ...lines,
     "",
-    "Les informations absentes restent à préciser. Je ne les transforme pas en faits et je ne te redemanderai pas ce que tu as déjà expliqué.",
+    "Ton récit complet reste conservé dans le dossier. Les informations absentes restent à préciser ; je ne les transforme pas en faits et je ne te redemanderai pas ce que tu as déjà expliqué.",
     "",
     "Cette compréhension est provisoire : tu peux la corriger ou la confirmer.",
   ].join("\n");

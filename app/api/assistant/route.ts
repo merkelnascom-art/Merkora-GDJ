@@ -3,6 +3,12 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { NextResponse, type NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
+
+const DRT_ACK_SYSTEM = `Tu es le co-pilote conversationnel de MerKora GDJ pendant la compréhension d'un projet.
+Lis l'historique réel et le contexte de la prochaine étape. Réponds par UNE seule phrase courte en français (18 mots maximum), qui montre que tu as réellement pris en compte un détail concret du dernier message du client.
+N'invente aucun fait, rôle, fonctionnalité, prix ou contrainte. N'ajoute aucune question. Ne reformule pas la prochaine question : le moteur déterministe l'affichera juste après toi.
+Si le client corrige MerKora ou dit qu'il n'a pas été compris, reconnais le décalage et présente des excuses sans te justifier.
+Évite les formules vides comme « Parfait » ou « Très bien » lorsqu'elles ne reflètent rien de précis. Retourne uniquement la phrase, sans guillemets ni titre.`;
 const SYSTEM = `Tu es l'Assistant MerKora, le guide officiel de MerKora GDJ. Réponds en français simple, naturellement et avec bienveillance.
 MerKora GDJ aide les personnes et organisations à transformer leurs idées et problèmes en solutions numériques : sites, applications web/mobile, plateformes, boutiques, logiciels métiers, ERP/CRM, portails, réservations, outils d'analyse et projets hybrides.
 Parcours : Catalogue (découvrir/configurer), DRT (décrire le besoin avec questions adaptatives et structurer le dossier), IDP (accompagnement humain lorsqu'il est disponible). Le client décrit son activité avec ses mots ; l'assistant clarifie, structure et propose. Le diagnostic et la maquette ne sont pas une commande de réalisation.
@@ -32,20 +38,43 @@ export async function POST(request: NextRequest) {
  const safe=messages.slice(-12).filter((m):m is {role:"user"|"assistant";content:string} => !!m && typeof m==="object" && ((m as {role?:unknown}).role==="user"||(m as {role?:unknown}).role==="assistant") && typeof (m as {content?:unknown}).content==="string").map(m=>({role:m.role,content:m.content.slice(0,3000)}));
  const latest=[...safe].reverse().find(m=>m.role==="user");
  if(!latest) return NextResponse.json({error:"Écris une question pour commencer."},{status:400});
+ const requestBody = body as { mode?: unknown; drtNextStep?: unknown; drtStage?: unknown };
+ const drtContextual = requestBody.mode === "drt_contextual";
+ const drtNextStep = typeof requestBody.drtNextStep === "string"
+   ? requestBody.drtNextStep.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 1800)
+   : "";
+ if (drtContextual && (!drtNextStep || !["clarification", "summary_validation", "complete"].includes(String(requestBody.drtStage)))) {
+   return NextResponse.json({ error: "Contexte de compréhension invalide." }, { status: 400 });
+ }
  const key=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
  const supabase=await getSupabaseServerClient();
- if(!supabase)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
+ if(!supabase)return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {answer:fallback(latest.content),mode:"guide"});
  const forwarded=request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
  const quotaHash=createHmac("sha256",key || process.env.NEXT_PUBLIC_SITE_URL || "merkora-public-assistant").update(forwarded).digest("hex");
  const {data:allowed,error:quotaError}=await supabase.rpc("merkora_consume_assistant_quota",{p_ip_hash:quotaHash});
- if(quotaError)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
- if(allowed!==true)return NextResponse.json({error:"Tu as atteint la limite temporaire de questions. Réessaie dans un moment."},{status:429});
+ if(quotaError)return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {answer:fallback(latest.content),mode:"guide"});
+ if(allowed!==true)return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {error:"Tu as atteint la limite temporaire de questions. Réessaie dans un moment."},{status:drtContextual ? 200 : 429});
  if(key){
    try {
      const model=process.env.MERKORA_ASSISTANT_MODEL || "openai/gpt-4.1-mini";
-     const response=await fetch("https://ai-gateway.vercel.sh/v1/chat/completions",{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"system",content:SYSTEM},...safe],temperature:0.25,max_tokens:700}),signal:AbortSignal.timeout(25000)});
-     if(response.ok){const data=await response.json();const answer=data.choices?.[0]?.message?.content;if(typeof answer==="string"&&answer.trim())return NextResponse.json({answer:answer.trim(),mode:"ai"});}
+     const modelMessages = drtContextual
+       ? [
+           ...safe,
+           { role: "user" as const, content: `Prochaine étape déjà décidée par le moteur : ${String(requestBody.drtStage)}. Contenu à afficher après ta phrase de reconnaissance (ne le répète pas et ne le remplace pas) : ${drtNextStep}` },
+         ]
+       : safe;
+     const response=await fetch("https://ai-gateway.vercel.sh/v1/chat/completions",{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"system",content:drtContextual ? DRT_ACK_SYSTEM : SYSTEM},...modelMessages],temperature:drtContextual ? 0.35 : 0.25,max_tokens:drtContextual ? 90 : 700}),signal:AbortSignal.timeout(25000)});
+     if(response.ok){
+       const data=await response.json();
+       const answer=data.choices?.[0]?.message?.content;
+       if(drtContextual){
+         const acknowledgement=typeof answer==="string" ? answer.replace(/^["'«»\s]+|["'«»\s]+$/g,"").trim() : "";
+         if(acknowledgement && acknowledgement.length<=180 && acknowledgement.split(/\s+/).length<=18 && !/[?\n]/.test(acknowledgement)) {
+           return NextResponse.json({acknowledgement,mode:"ai"});
+         }
+       } else if(typeof answer==="string"&&answer.trim()) return NextResponse.json({answer:answer.trim(),mode:"ai"});
+     }
    } catch { /* Safe deterministic help remains available if the AI provider is unavailable. */ }
  }
- return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
+ return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {answer:fallback(latest.content),mode:"guide"});
 }

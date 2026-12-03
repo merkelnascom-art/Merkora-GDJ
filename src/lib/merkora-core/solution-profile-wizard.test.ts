@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAdvanceSolutionProfileStep,
   SOLUTION_PROFILE_QUESTIONS,
+  suggestProjectName,
 } from "./solution-profile-wizard";
 
 describe("screen 06 sequential product profile", () => {
@@ -20,6 +21,33 @@ describe("screen 06 sequential product profile", () => {
     expect(canAdvanceSolutionProfileStep(0, { projectName: "Aéro Service", productTypeId: "" })).toBe(true);
     expect(canAdvanceSolutionProfileStep(1, { projectName: "Aéro Service", productTypeId: "" })).toBe(false);
     expect(canAdvanceSolutionProfileStep(1, { projectName: "Aéro Service", productTypeId: "web_platform" })).toBe(true);
+  });
+
+  it("rejects a project name that is really a long description", () => {
+    const longName = "Je veux une plateforme qui gère les clients, les paiements, les équipes et les réservations avec plusieurs espaces.";
+    expect(canAdvanceSolutionProfileStep(0, { projectName: longName, productTypeId: "" })).toBe(false);
+  });
+
+  it("prefers an explicit project identity and never turns a long activity sentence into the project name", () => {
+    const base = {
+      id: "dossier-1", projectId: "project-1", version: 1,
+      originalDescription: "Je veux créer une plateforme pour gérer toute mon activité avec mes clients et mes employés.",
+      items: [
+        { id: "activity", dimension: "activity", originalDimension: "activity", value: "Je veux créer une plateforme pour gérer toute mon activité avec mes clients et mes employés.", status: "user_stated", source: "conversation", sourceQuote: "Je veux créer une plateforme pour gérer toute mon activité avec mes clients et mes employés.", createdAt: "2026-12-03T00:00:00.000Z" },
+      ],
+      situationGraph: { entities: [], relations: [], unresolvedRelations: [] },
+      contradictions: [], unresolvedQuestions: [], privacyConsiderations: [],
+      activityVocabulary: "open" as const, validationStatus: "in_progress" as const,
+      sourceSessionVersion: 1, createdAt: "2026-12-03T00:00:00.000Z", updatedAt: "2026-12-03T00:00:00.000Z",
+    };
+    expect(suggestProjectName(base)).toBe("Projet personnalisé");
+    expect(suggestProjectName({
+      ...base,
+      items: [
+        ...base.items,
+        { ...base.items[0], id: "identity", dimension: "project_identity", originalDimension: "project_scope", value: "Student Vision" },
+      ],
+    })).toBe("Student Vision");
   });
 
   it("allows the domain, navigation and visual identity questions to be skipped", () => {

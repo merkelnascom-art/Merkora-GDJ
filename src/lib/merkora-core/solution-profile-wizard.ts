@@ -28,11 +28,26 @@ export const SOLUTION_PROFILE_QUESTIONS = [
   },
 ] as const;
 
+export function suggestProjectName(dossier: { items: Array<{ dimension: string; value: string }> }): string {
+  const isShortLabel = (raw: string) => {
+    const value = raw.replace(/\s+/g, " ").trim();
+    return value.length >= 3 && value.length <= 80 &&
+      !/[.!?;:\n]/.test(value) &&
+      !/^(?:je veux|nous voulons|j'aimerais|j’aimerais|ce que je veux|mon objectif)\b/i.test(value);
+  };
+  const identity = dossier.items.find((item) =>
+    (item.dimension === "project_identity" || item.dimension === "project_scope") && isShortLabel(item.value),
+  );
+  if (identity) return identity.value.replace(/\s+/g, " ").trim();
+  const activity = dossier.items.find((item) => item.dimension === "activity" && isShortLabel(item.value));
+  return activity?.value.replace(/\s+/g, " ").trim() ?? "Projet personnalisé";
+}
+
 export function canAdvanceSolutionProfileStep(
   step: number,
   answers: SolutionProfileAnswers,
 ): boolean {
-  if (step === 0) return answers.projectName.trim().length > 0;
+  if (step === 0) return answers.projectName.trim().length > 0 && answers.projectName.trim().length <= 80;
   if (step === 1) return Boolean(answers.productTypeId);
   return step >= 2 && step < SOLUTION_PROFILE_QUESTIONS.length;
 }
