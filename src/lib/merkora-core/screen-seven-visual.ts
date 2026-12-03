@@ -120,10 +120,8 @@ function visualDescription(value: string): string {
   const normalized = normalizeVisualText(value);
   if (!normalized) return "Détail à préciser avec le client.";
   const firstSentence = normalized.split(/(?<=[.!?])\s+/)[0] ?? normalized;
-  if (firstSentence.length <= MAX_SECTION_DESCRIPTION_LENGTH) return firstSentence;
-  const shortened = firstSentence.slice(0, MAX_SECTION_DESCRIPTION_LENGTH - 1);
-  const lastSpace = shortened.lastIndexOf(" ");
-  return (lastSpace > 90 ? shortened.slice(0, lastSpace) : shortened).trimEnd() + "…";
+  if (firstSentence.length <= MAX_SECTION_DESCRIPTION_LENGTH && firstSentence.split(" ").length <= 20) return firstSentence;
+  return "Détail à préciser avec le client.";
 }
 
 function shortHeroDescription(proposal: SolutionProposal, projectName: string): string {
