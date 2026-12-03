@@ -5,8 +5,6 @@ import { classifyProviderResponse } from "@/lib/ai/provider-diagnostics";
 
 export const dynamic = "force-dynamic";
 
-type ProviderName = "openai" | "gemini" | "gateway";
-
 function sameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
@@ -102,7 +100,7 @@ async function checkGateway() {
   // On Vercel, OIDC is available automatically; a configured API key takes precedence.
   const key = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
   const model = "Vercel AI Gateway · catalogue des modèles";
-  if (!key) return { provider: "gateway" as const, status: "not_configured", model };
+  if (!key) return { provider: "ai-gateway" as const, status: "not_configured", model };
 
   const startedAt = Date.now();
   try {
@@ -121,7 +119,7 @@ async function checkGateway() {
       } catch { /* A successful auth response remains useful even if metadata is not JSON. */ }
     }
     return {
-      provider: "gateway" as const,
+      provider: "ai-gateway" as const,
       ...result,
       model,
       availableModels,
@@ -130,7 +128,7 @@ async function checkGateway() {
     };
   } catch (error) {
     return {
-      provider: "gateway" as const,
+      provider: "ai-gateway" as const,
       status: "network_error" as const,
       model,
       latencyMs: Date.now() - startedAt,
