@@ -11,6 +11,7 @@ import {
   type ProductDefinitionSession,
 } from "@/lib/merkora-core/product-definition";
 import type { SolutionProposal } from "@/lib/merkora-core/solution-proposal";
+import { classifyCatalogChange, type CatalogChange, type CatalogOrderSnapshot } from "@/lib/merkora-core/catalog-order";
 import {
   buildScreenSevenVisualModel,
   validateScreenSevenReadiness,
@@ -173,6 +174,44 @@ export function previewProjectQuoteForProject(
   };
 }
 
+function isCatalogOrderSnapshot(value: unknown): value is CatalogOrderSnapshot {
+  const item = asRecord(value);
+  return Boolean(
+    item &&
+    typeof item.offerId === "string" &&
+    Number.isInteger(item.offerVersion) &&
+    typeof item.productTypeId === "string" &&
+    Array.isArray(item.domainIds) &&
+    Array.isArray(item.moduleIds) &&
+    Array.isArray(item.optionIds) &&
+    typeof item.pricingMode === "string" &&
+    typeof item.currency === "string" &&
+    typeof item.acceptedAt === "string" &&
+    asRecord(item.personalizationFieldsByModule),
+  );
+}
+
+export function classifyCatalogueChangeForProject(
+  source: ProjectDossierContextSource,
+  change: CatalogChange,
+) {
+  const snapshot = getRawArtifacts(source).catalogOrderSnapshot;
+  if (!isCatalogOrderSnapshot(snapshot)) {
+    return {
+      classification: "needs_review" as const,
+      reason: "Aucune commande de catalogue validée n'est enregistrée dans ce dossier. La demande doit être examinée par MerKora.",
+      persisted: false as const,
+      requiresAdminReview: true as const,
+    };
+  }
+  const decision = classifyCatalogChange(snapshot, change);
+  return {
+    ...decision,
+    persisted: false as const,
+    requiresAdminReview: decision.classification !== "included_personalization",
+  };
+}
+
 export function getFactoryReadinessForProject(source: ProjectDossierContextSource) {
   const readiness = asRecord(getRawArtifacts(source).factoryReadiness);
   if (!readiness) {
@@ -237,6 +276,30 @@ export function createMerkoraProjectAgentTools(
       description: "Calculer un aperçu non publiable avec les règles tarifaires actives du PCTD. Ne publie pas le devis, ne crée aucune ligne persistée et ne débite aucun portefeuille.",
       inputSchema: emptyObjectSchema,
       execute: async () => previewProjectQuoteForProject(source, tariffRules, new Date().toISOString().slice(0, 10)),
+    }),
+    classify_catalogue_change: tool({
+      description: "Classer une demande de modification après commande selon le périmètre exact accepté. Si aucune commande validée n'est enregistrée, retourner needs_review. Ne jamais enregistrer la demande.",
+      inputSchema: jsonSchema<{ kind: "field" | "module" | "option" | "unknown"; moduleId?: string; fieldId?: string; optionId?: string; targetId?: string }>({
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: ["field", "module", "option", "unknown"] },
+          moduleId: { type: "string" },
+          fieldId: { type: "string" },
+          optionId: { type: "string" },
+          targetId: { type: "string" },
+        },
+        required: ["kind"],
+        additionalProperties: false,
+      }),
+      execute: async (input) => {
+        let change: CatalogChange;
+        if (input.kind === "field" && input.moduleId && input.fieldId) change = { kind: "field", moduleId: input.moduleId, fieldId: input.fieldId };
+        else if (input.kind === "module" && input.moduleId) change = { kind: "module", moduleId: input.moduleId };
+        else if (input.kind === "option" && input.optionId) change = { kind: "option", optionId: input.optionId };
+        else if (input.kind === "unknown") change = { kind: "unknown", targetId: input.targetId ?? "unknown" };
+        else change = { kind: "unknown", targetId: input.targetId ?? "incomplete_change_request" };
+        return classifyCatalogueChangeForProject(source, change);
+      },
     }),
     check_factory_readiness: tool({
       description: "Vérifier la préparation de la Fabrique sans créer ni lancer de job. Aucun dispatch ni coût externe n'est autorisé par cet outil.",
