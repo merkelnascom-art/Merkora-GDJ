@@ -98,4 +98,37 @@ describe("Merkora project agent context", () => {
     expect(context.messages[0].content).toBe("Message 8");
     expect(context.messages.at(-1)?.content).toBe("Message 19");
   });
+  it("reads a specialized catalogue configuration without treating it as an accepted order", () => {
+    const context = buildMerkoraProjectContext({
+      id: "specialized-kipage-test",
+      title: "Catalogue boutique",
+      journey: "catalogue",
+      version: 1,
+      payload: {
+        schemaVersion: 1,
+        id: "specialized-kipage-test",
+        title: "Catalogue boutique",
+        status: "draft_needs_review",
+        source: { journey: "catalogue_specialized_configurator", configuratorId: "ecommerce" },
+        productContext: { domainIds: ["commerce"], candidateModuleIds: ["catalog", "payments"] },
+        answers: [{ question: "Quels produits vends-tu ?", value: ["physical_products", "services"] }],
+        unansweredStepIds: ["shipping"],
+        skippedStepIds: [],
+        interpretation: { facts: [], deductions: [], hypotheses: [], humanReviewRequired: true },
+        commercial: { quoteCreated: false, orderCreated: false },
+      },
+    });
+
+    expect(context.artifacts.catalogueConfiguration).toMatchObject({
+      configuratorId: "ecommerce",
+      status: "draft_needs_review",
+      domainIds: ["commerce"],
+      candidateModuleIds: ["catalog", "payments"],
+      answers: [{ question: "Quels produits vends-tu ?", value: "physical_products, services" }],
+      unansweredStepIds: ["shipping"],
+      humanReviewRequired: true,
+    });
+    expect(context.artifacts.catalogOrderSnapshot).toBeUndefined();
+  });
+
 });
