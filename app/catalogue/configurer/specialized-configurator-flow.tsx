@@ -183,7 +183,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
     if (draft) {
       setAnswers(draft.answers);
       setNotes(draft.notes);
-      setProjectName(draft.projectName?.trim() || configurator.title);
+      setProjectName(typeof draft.projectName === "string" && draft.projectName.trim() ? draft.projectName.trim() : configurator.title);
       setSavedAt(draft.savedAt);
       if (draft.dossierId) setDossierId(draft.dossierId);
       setRestored(true);
