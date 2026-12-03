@@ -313,7 +313,7 @@ export function buildScreenSevenVisualModel(
   const rawProjectName = normalizeVisualText(profile?.projectName || proposal.title || "");
   const projectNameValid = rawProjectName.length >= 3 && rawProjectName.length <= 80 &&
     !/[.!?;]/.test(rawProjectName) &&
-    !/^(?:je veux|nous voulons|j'aimerais|j’aimerais|ce que je veux|mon objectif)\\b/i.test(rawProjectName);
+    !/^(?:je veux|nous voulons|j'aimerais|j’aimerais|ce que je veux|mon objectif)\b/i.test(rawProjectName);
   const projectName = projectNameValid ? rawProjectName : "Projet personnalisé";
   const projectSpecificBrief = [
     `Projet : ${projectName}.`,
