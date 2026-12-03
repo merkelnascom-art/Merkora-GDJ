@@ -24,6 +24,8 @@ export interface MerkoraAgentProjectContext {
       unansweredStepIds: string[];
       skippedStepIds: string[];
       humanReviewRequired: true;
+      quoteCreated: boolean;
+      orderCreated: boolean;
     };
     understanding?: {
       items: Array<{ dimension: string; value: string; status: string; source: string }>;
@@ -128,6 +130,7 @@ function safeMessages(value: unknown): Array<{ role: "user" | "assistant"; conte
 function safeCatalogueConfiguration(payload: UnknownRecord): MerkoraAgentProjectContext["artifacts"]["catalogueConfiguration"] {
   const source = record(payload.source);
   const productContext = record(payload.productContext);
+  const commercial = record(payload.commercial);
   if (
     source?.journey !== "catalogue_specialized_configurator" ||
     typeof source.configuratorId !== "string" ||
@@ -157,6 +160,8 @@ function safeCatalogueConfiguration(payload: UnknownRecord): MerkoraAgentProject
     unansweredStepIds: stringList(payload.unansweredStepIds, 40),
     skippedStepIds: stringList(payload.skippedStepIds, 40),
     humanReviewRequired: true,
+    quoteCreated: commercial?.quoteCreated === true,
+    orderCreated: commercial?.orderCreated === true,
   };
 }
 
