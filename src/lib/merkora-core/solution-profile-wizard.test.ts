@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAdvanceSolutionProfileStep,
   SOLUTION_PROFILE_QUESTIONS,
+  suggestProjectName,
 } from "./solution-profile-wizard";
 
 describe("screen 06 sequential product profile", () => {
@@ -20,6 +21,19 @@ describe("screen 06 sequential product profile", () => {
     expect(canAdvanceSolutionProfileStep(0, { projectName: "Aéro Service", productTypeId: "" })).toBe(true);
     expect(canAdvanceSolutionProfileStep(1, { projectName: "Aéro Service", productTypeId: "" })).toBe(false);
     expect(canAdvanceSolutionProfileStep(1, { projectName: "Aéro Service", productTypeId: "web_platform" })).toBe(true);
+  });
+
+  it("rejects long descriptions as project names and prefers an explicit identity", () => {
+    const dossier = {
+      items: [
+        { dimension: "activity", value: "Je veux créer une plateforme complète pour gérer toute mon activité avec mes clients et employés." },
+        { dimension: "project_scope", value: "Student Vision" },
+      ],
+    };
+    expect(suggestProjectName({ items: [dossier.items[0]] })).toBe("Projet personnalisé");
+    expect(suggestProjectName(dossier)).toBe("Student Vision");
+    expect(canAdvanceSolutionProfileStep(0, { projectName: "Je veux une plateforme pour tout gérer", productTypeId: "" })).toBe(false);
+    expect(canAdvanceSolutionProfileStep(0, { projectName: "Aéro Service", productTypeId: "" })).toBe(true);
   });
 
   it("allows the domain, navigation and visual identity questions to be skipped", () => {
