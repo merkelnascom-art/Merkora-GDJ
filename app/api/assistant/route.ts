@@ -68,8 +68,8 @@ export async function POST(request: NextRequest) {
        const data=await response.json();
        const answer=data.choices?.[0]?.message?.content;
        if(drtContextual){
-         const acknowledgement=typeof answer==="string" ? answer.replace(/^["'«»\\s]+|["'«»\\s]+$/g,"").trim() : "";
-         if(acknowledgement && acknowledgement.length<=180 && acknowledgement.split(/\\s+/).length<=18 && !/[?\n]/.test(acknowledgement)) {
+         const acknowledgement=typeof answer==="string" ? answer.replace(/^["'«»\s]+|["'«»\s]+$/g,"").trim() : "";
+         if(acknowledgement && acknowledgement.length<=180 && acknowledgement.split(/\s+/).length<=18 && !/[?\n]/.test(acknowledgement)) {
            return NextResponse.json({acknowledgement,mode:"ai"});
          }
        } else if(typeof answer==="string"&&answer.trim()) return NextResponse.json({answer:answer.trim(),mode:"ai"});
