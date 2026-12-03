@@ -6,6 +6,7 @@ import type { SolutionProposal } from "@/lib/merkora-core/solution-proposal";
 import type { SolutionProductProfile } from "@/lib/merkora-core/solution-catalog";
 import type { WorkspacePlan } from "@/lib/merkora-core/screen-seven";
 import type { ScreenSevenVisualModel, ScreenSevenPalette } from "@/lib/merkora-core/screen-seven-visual";
+import type { CatalogOrderSnapshot } from "@/lib/merkora-core/catalog-order";
 import {
   browserDossierStorage,
   readLocalDossiers,
@@ -31,6 +32,7 @@ export interface MerkoraProjectArtifacts {
   deliveryReview?: unknown;
   aiInsights?: unknown;
   validations?: Record<string, { status: "proposed" | "confirmed" | "rejected" | "superseded"; version: number }>;
+  catalogOrderSnapshot?: CatalogOrderSnapshot;
 }
 
 export interface MerkoraProjectBundle {
