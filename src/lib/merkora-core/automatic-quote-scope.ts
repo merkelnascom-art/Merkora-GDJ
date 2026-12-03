@@ -35,6 +35,15 @@ function normalizeLabel(value: string): string {
     .replace(/\s+/g, " ");
 }
 
+function singularizeLabel(value: string): string {
+  const invariantWords = new Set(["plus", "tous", "sens", "frais"]);
+  return value.split(" ").map((word) =>
+    word.length > 3 && word.endsWith("s") && !invariantWords.has(word)
+      ? word.slice(0, -1)
+      : word
+  ).join(" ");
+}
+
 function matchesDomain(rule: ManagedTariffRule, domains: readonly string[]): boolean {
   return !rule.domainIds?.length || domains.some((domain) => rule.domainIds?.includes(domain));
 }
@@ -57,9 +66,8 @@ export function buildAutomaticScopeItems(input: BuildAutomaticScopeInput): Quote
       const normalizedTitle = normalizeLabel(component.title);
       const labelMatches = (rule: ManagedTariffRule) => {
         const normalizedRuleName = normalizeLabel(rule.name);
-        const singularTitle = normalizedTitle.endsWith("s") ? normalizedTitle.slice(0, -1) : normalizedTitle;
-        const singularRuleName = normalizedRuleName.endsWith("s") ? normalizedRuleName.slice(0, -1) : normalizedRuleName;
-        return normalizedRuleName === normalizedTitle || singularRuleName === singularTitle;
+        return normalizedRuleName === normalizedTitle ||
+          singularizeLabel(normalizedRuleName) === singularizeLabel(normalizedTitle);
       };
       const candidates = input.tariffRules.filter((rule) => {
         if (rule.status !== "active" || !matchesDomain(rule, tariffDomains) || !labelMatches(rule)) return false;
