@@ -15,6 +15,7 @@ import {
 } from "../../src/lib/merkora-core/screen-seven";
 import type { SolutionProposal } from "../../src/lib/merkora-core/solution-proposal";
 import { ScreenSevenVisualStudio } from "../../src/components/studio/screen-seven-visual-studio";
+import { MerkoraProjectCopilot } from "../../src/components/studio/merkora-project-copilot";
 import { buildScreenSevenVisualModel, validateScreenSevenReadiness, type ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven-visual";
 import { expandTariffDomainIds } from "../../src/lib/merkora-core/tariff-domain-mapping";
 
@@ -387,6 +388,7 @@ export default function WorkspaceDesignPage() {
                 }
               }}
             />}
+            {proposal && <MerkoraProjectCopilot projectId={proposal.projectId} projectTitle={proposal.title} />}
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,340px),1fr))", gap: 20 }}>
               <section style={styles.panel}>
