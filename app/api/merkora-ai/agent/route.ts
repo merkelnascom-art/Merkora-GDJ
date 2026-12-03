@@ -126,15 +126,38 @@ export async function POST(request: NextRequest) {
 
 
 
-  const { data: dossier, error: dossierError } = await supabase
+  // The DRT stores the cloud dossier with the UnderstandingSession.id,
+  // while the solution proposal carries UnderstandingSession.projectId.
+  // Resolve both identifiers so the Studio copilote opens the same owned dossier.
+  const dossierColumns = "id,title,journey,version,payload";
+  const byDossierId = await supabase
     .from("user_project_dossiers")
-    .select("id,title,journey,version,payload")
+    .select(dossierColumns)
     .eq("id", projectId)
     .eq("user_id", auth.user.id)
     .is("archived_at", null)
     .maybeSingle();
 
-  if (dossierError) return NextResponse.json({ error: "Le dossier du projet est momentanément indisponible." }, { status: 503 });
+  if (byDossierId.error) {
+    return NextResponse.json({ error: "Le dossier du projet est momentanément indisponible." }, { status: 503 });
+  }
+
+  let dossier = byDossierId.data;
+  if (!dossier) {
+    const byProjectId = await supabase
+      .from("user_project_dossiers")
+      .select(dossierColumns)
+      .eq("user_id", auth.user.id)
+      .contains("payload", { projectId })
+      .is("archived_at", null)
+      .maybeSingle();
+
+    if (byProjectId.error) {
+      return NextResponse.json({ error: "Le dossier du projet est momentanément indisponible." }, { status: 503 });
+    }
+    dossier = byProjectId.data;
+  }
+
   if (!dossier) return NextResponse.json({ error: "Dossier introuvable ou accès non autorisé." }, { status: 404 });
 
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
