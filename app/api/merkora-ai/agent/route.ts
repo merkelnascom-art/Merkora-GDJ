@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { ToolLoopAgent, stepCountIs, type ModelMessage } from "ai";
+import { ToolLoopAgent, generateText, stepCountIs, type ModelMessage } from "ai";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { ManagedTariffRule } from "@/lib/merkora-core/tariff-registry";
 import { buildMerkoraProjectContext, type ProjectDossierContextSource } from "@/lib/merkora-ai/project-context";
@@ -223,16 +223,56 @@ export async function POST(request: NextRequest) {
 
     const toolCalls = result.steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
     const safeAnswer = mode === "drt_contextual"
-      ? answer.replace(/^["'«»\s]+|["'«»\s]+$/g, "").trim().split(/\s+/).length <= 18 && !/[?\n]/.test(answer) && answer.length <= 180
+      ? answer.replace(/^["'«»\\s]+|["'«»\\s]+$/g, "").trim().split(/\\s+/).length <= 18 && !/[?\\n]/.test(answer) && answer.length <= 180
         ? answer
         : ""
       : answer;
 
+    // Primary model analyses the dossier and uses its tools; the other provider
+    // performs an independent review before a project-copilot answer is shown.
+    let collaboration: { primary: string; reviewer: string; reviewerStatus: "completed" | "unavailable" | "skipped" } = {
+      primary: result.response.modelId,
+      reviewer: result.response.modelId.toLowerCase().includes("google") || result.response.modelId.toLowerCase().includes("gemini")
+        ? primaryModel
+        : fallbackModel,
+      reviewerStatus: mode === "drt_contextual" ? "skipped" : "unavailable",
+    };
+    let finalAnswer = safeAnswer;
+    if (mode === "project_copilot") {
+      try {
+        const review = await generateText({
+          model: collaboration.reviewer,
+          system: "Tu es le second expert de contrôle qualité de MerKora GDJ. Vérifie l'analyse du premier moteur à partir du dossier fourni. Repère les oublis, contradictions, hypothèses non justifiées et risques de conception. Ne prétends jamais avoir modifié ou enregistré le dossier. Réponds en français, de façon concise et directement utile. Si tout est cohérent, confirme-le et indique les limites restantes.",
+          prompt: [
+            "DOSSIER CLIENT :",
+            context,
+            "DEMANDE ET ANALYSE DU PREMIER MOTEUR :",
+            messages.map((message) => typeof message.content === "string" ? message.content : "").join("\\n"),
+            safeAnswer,
+            "Fais une seconde lecture indépendante et propose les corrections nécessaires, sans inventer de faits.",
+          ].join("\\n\\n"),
+          maxOutputTokens: 500,
+          temperature: 0.1,
+          maxRetries: 0,
+          timeout: { totalMs: 12000 },
+        });
+        const reviewText = review.text.trim();
+        if (reviewText) {
+          collaboration = { ...collaboration, reviewer: review.response.modelId, reviewerStatus: "completed" };
+          finalAnswer = safeAnswer + "\\n\\nSeconde lecture " + review.response.modelId + " :\\n" + reviewText;
+        }
+      } catch (reviewError) {
+        collaboration = { ...collaboration, reviewerStatus: "unavailable" };
+        console.warn("MerKora secondary AI review unavailable:", reviewError instanceof Error ? reviewError.name : "unknown");
+      }
+    }
+
     return NextResponse.json({
-      answer: safeAnswer,
+      answer: finalAnswer,
       acknowledgement: mode === "drt_contextual" ? safeAnswer : undefined,
       mode: "agent",
       model: result.response.modelId,
+      collaboration,
       toolCalls: [...new Set(toolCalls)],
       projectVersion: context.version,
     });
