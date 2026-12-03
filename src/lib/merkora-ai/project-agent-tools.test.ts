@@ -111,6 +111,7 @@ describe("MerKora project agent tools", () => {
       "build_visual_model",
       "preview_project_quote",
       "check_factory_readiness",
+      "classify_catalogue_change",
     ]));
     expect(Object.keys(tools)).not.toEqual(expect.arrayContaining(["publish_quote", "dispatch_factory_job", "charge_wallet"]));
   });
