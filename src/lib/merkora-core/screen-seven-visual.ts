@@ -198,22 +198,33 @@ function sectionsFor(proposal: SolutionProposal): ScreenSevenVisualSection[] {
   let candidates = clientSections;
   if (candidates.length === 0 && proposal.productProfile) {
     const product = getProductType(proposal.productProfile.productTypeId);
-    candidates = (product?.baselineModules ?? []).map((id) => ({
+    const baseline = (product?.baselineModules ?? []).map((id) => ({
       id,
       title: getBaselineModuleLabel(id),
       description: visualDescription(product?.description ?? ""),
       status: "proposed" as const,
       source: "product_baseline" as const,
     }));
-    if (candidates.length === 0) {
-      candidates = buildHybridDomainComposition(proposal.productProfile.domainIds).modules.map((module) => ({
-        id: module.id,
-        title: module.label,
-        description: visualDescription(module.description),
-        status: "proposed" as const,
-        source: "domain_catalog" as const,
-      }));
-    }
+    const composition = buildHybridDomainComposition(proposal.productProfile.domainIds);
+    // Show a small, representative sample from every selected domain. This
+    // keeps hybrid projects recognizably multi-domain without dumping the
+    // entire catalogue into the mockup navigation.
+    const domainModules = proposal.productProfile.domainIds.flatMap((domainId) =>
+      composition.modules.filter((module) => module.domainIds.includes(domainId)).slice(0, 2),
+    );
+    const seen = new Set<string>();
+    const uniqueDomainModules = domainModules.filter((module) => {
+      if (seen.has(module.id)) return false;
+      seen.add(module.id);
+      return true;
+    }).map((module) => ({
+      id: module.id,
+      title: module.label,
+      description: visualDescription(module.description),
+      status: "proposed" as const,
+      source: "domain_catalog" as const,
+    }));
+    candidates = [...baseline, ...uniqueDomainModules];
   }
 
   const unique = new Map<string, ScreenSevenVisualSection>();
