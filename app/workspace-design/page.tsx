@@ -568,7 +568,7 @@ export default function WorkspaceDesignPage() {
                 </button>
               )}
               {readinessIssues.length > 0 && !submission && <div role="alert" style={{ border: "1px solid #e9c5a9", background: "#fff8f2", borderRadius: 10, padding: 12, color: "#8a3f1d", marginTop: 12 }}><strong>Contrôle de la maquette</strong><ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>{readinessIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
-              {submissionError && <p role="alert" style={{ color: "#a33a2b", marginTop: 12 }}>{submissionError}</p>
+              {submissionError && <p role="alert" style={{ color: "#a33a2b", marginTop: 12 }}>{submissionError}</p>}
               <p style={{ ...styles.muted, marginTop: 14 }}>Important : cette validation ne lance pas la réalisation et ne déclenche aucun paiement. La Fabrique ne recevra le projet qu'après acceptation du devis, paiement GDJ confirmé et contrôles requis.</p>
             </section>
             {notice && <p className="mk-stage-notice" role="status">{notice}</p>}
