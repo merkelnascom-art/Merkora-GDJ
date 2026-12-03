@@ -15,7 +15,7 @@ import {
 } from "../../src/lib/merkora-core/screen-seven";
 import type { SolutionProposal } from "../../src/lib/merkora-core/solution-proposal";
 import { ScreenSevenVisualStudio } from "../../src/components/studio/screen-seven-visual-studio";
-import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven-visual";
+import { buildScreenSevenVisualModel, validateScreenSevenReadiness, type ScreenSevenPalette } from "../../src/lib/merkora-core/screen-seven-visual";
 import { expandTariffDomainIds } from "../../src/lib/merkora-core/tariff-domain-mapping";
 
 const PROPOSAL_KEY = "merkora-v2-solution-proposal";
@@ -260,6 +260,11 @@ export default function WorkspaceDesignPage() {
 
   async function submitDesign() {
     if (!proposal || !plan || isSubmitting || submission) return;
+    const readinessIssues = validateScreenSevenReadiness(buildScreenSevenVisualModel(proposal, plan, visualPalette));
+    if (readinessIssues.length > 0) {
+      setSubmissionError("La maquette n'est pas prête à être transmise : " + readinessIssues.join(" "));
+      return;
+    }
     submissionLookupRef.current += 1;
     setIsSubmitting(true);
     setSubmissionError("");
