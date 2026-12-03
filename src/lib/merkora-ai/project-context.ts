@@ -14,6 +14,16 @@ export interface MerkoraAgentProjectContext {
   originalDescription: string;
   messages: Array<{ role: "user" | "assistant"; content: string }>;
   artifacts: {
+    catalogueConfiguration?: {
+      configuratorId: string;
+      status: string;
+      domainIds: string[];
+      candidateModuleIds: string[];
+      answers: Array<{ question: string; value: string }>;
+      unansweredStepIds: string[];
+      skippedStepIds: string[];
+      humanReviewRequired: true;
+    };
     understanding?: {
       items: Array<{ dimension: string; value: string; status: string; source: string }>;
       contradictions: Array<{ topic: string; statementA: string; statementB: string; question: string; status: string }>;
@@ -112,6 +122,35 @@ function safeMessages(value: unknown): Array<{ role: "user" | "assistant"; conte
       const content = stringValue(item.content, 700);
       return role && content ? [{ role, content }] : [];
     });
+}
+
+function safeCatalogueConfiguration(payload: UnknownRecord): MerkoraAgentProjectContext["artifacts"]["catalogueConfiguration"] {
+  const source = record(payload.source);
+  const productContext = record(payload.productContext);
+  if (
+    source?.journey !== "catalogue_specialized_configurator" ||
+    typeof source.configuratorId !== "string" ||
+    !Array.isArray(payload.answers)
+  ) return undefined;
+  const answers = payload.answers.flatMap((entry) => {
+    const answer = record(entry);
+    if (!answer) return [];
+    const question = stringValue(answer.question, 260);
+    const rawValue = Array.isArray(answer.value)
+      ? answer.value.map((item) => stringValue(item, 180)).filter(Boolean).join(", ")
+      : stringValue(answer.value, 500);
+    return question && rawValue ? [{ question, value: rawValue }] : [];
+  }).slice(0, 40);
+  return {
+    configuratorId: stringValue(source.configuratorId, 100),
+    status: stringValue(payload.status, 60),
+    domainIds: stringList(productContext?.domainIds, 20),
+    candidateModuleIds: stringList(productContext?.candidateModuleIds, 50),
+    answers,
+    unansweredStepIds: stringList(payload.unansweredStepIds, 40),
+    skippedStepIds: stringList(payload.skippedStepIds, 40),
+    humanReviewRequired: true,
+  };
 }
 
 function safeUnderstanding(value: unknown): MerkoraAgentProjectContext["artifacts"]["understanding"] {
@@ -309,7 +348,9 @@ export function buildMerkoraProjectContext(source: ProjectDossierContextSource):
   const payload = record(source.payload) ?? {};
   const bundle = record(payload.merkoraProjectBundle);
   const artifacts = record(bundle?.artifacts) ?? {};
+  const catalogueConfiguration = safeCatalogueConfiguration(payload);
   const contextArtifacts: MerkoraAgentProjectContext["artifacts"] = {};
+  if (catalogueConfiguration) contextArtifacts.catalogueConfiguration = catalogueConfiguration;
 
   const understanding = safeUnderstanding(artifacts.understanding);
   const productDefinition = safeProductDefinition(artifacts.productDefinition);
@@ -334,7 +375,7 @@ export function buildMerkoraProjectContext(source: ProjectDossierContextSource):
     title: stringValue(source.title, 160),
     journey: stringValue(source.journey, 30),
     version: Number.isSafeInteger(source.version) && source.version > 0 ? source.version : 1,
-    originalDescription: stringValue(payload.originalDescription, 1800),
+    originalDescription: stringValue(payload.originalDescription, 1800) || (catalogueConfiguration ? "Configuration Catalogue : " + stringValue(payload.title, 160) : ""),
     messages: safeMessages(payload.messages),
     artifacts: contextArtifacts,
   };
