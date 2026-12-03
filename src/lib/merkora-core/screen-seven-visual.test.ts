@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildScreenSevenVisualModel, type ScreenSevenPalette } from "./screen-seven-visual";
+import { buildScreenSevenVisualModel, validateScreenSevenReadiness, type ScreenSevenPalette } from "./screen-seven-visual";
 import { buildWorkspacePlan } from "./screen-seven";
 import type { SolutionProposal } from "./solution-proposal";
 import type { SolutionProductProfile } from "./solution-catalog";
@@ -129,6 +129,17 @@ describe("buildScreenSevenVisualModel", () => {
     expect(model.heroDescription).not.toBe(longBrief);
     expect(model.heroDescription.length).toBeLessThanOrEqual(180);
     expect(model.projectContext).toContain("notifications");
+  });
+
+  it("blocks a mockup from being marked ready when the project identity or preview structure is invalid", () => {
+    const valid = buildScreenSevenVisualModel(makeProposal(ecommerceProfile), buildWorkspacePlan(ecommerceProfile), "blue");
+    expect(validateScreenSevenReadiness(valid)).toEqual([]);
+
+    expect(validateScreenSevenReadiness({
+      ...valid,
+      projectName: "Projet client avec un titre tellement long qu'il ressemble à une description entière au lieu d'un vrai nom de projet",
+    })).toContain("Le nom du projet doit être un intitulé court (80 caractères maximum).");
+    expect(validateScreenSevenReadiness({ ...valid, sections: [] })).toContain("Aucun écran ou espace exploitable n'a été préparé pour la maquette.");
   });
 
   it("accepts every supported visual palette", () => {
