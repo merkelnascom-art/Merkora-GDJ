@@ -7,6 +7,7 @@ import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-b
 import React, { useEffect, useRef, useState } from "react";
 import { browserDossierStorage, getLatestLocalDossier, markDossierSyncedIfNotOlder, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
 import { syncDossierToCloud } from "../../src/lib/dossiers/cloud-sync";
+import { mergeMerkoraProjectBundle } from "@/lib/dossiers/project-bundle";
 import { getSupabaseBrowserClient } from "../../src/lib/supabase/client";
 import { isDrtUnderstandingSessionPayload } from "../../src/lib/merkora-core/journey-boundaries";
 import {
@@ -173,7 +174,7 @@ export default function ConversationPage() {
               id: session.id,
               title: session.originalDescription.slice(0, 120) || "Nouveau projet",
               journey: "drt",
-              payload: session,
+              payload: mergeMerkoraProjectBundle(session, null, {}),
               version: session.version,
               updatedAt: new Date().toISOString(),
             };
@@ -238,7 +239,7 @@ export default function ConversationPage() {
           id: next.id,
           title: next.originalDescription.slice(0, 120) || "Nouveau projet",
           journey: "drt",
-          payload: next,
+          payload: mergeMerkoraProjectBundle(next, existing?.payload, {}),
           version: next.version,
           syncedVersion: existing?.syncedVersion,
           updatedAt: new Date().toISOString(),
