@@ -34,6 +34,7 @@ export interface ScreenSevenVisualRole {
 
 export interface ScreenSevenVisualModel {
   projectName: string;
+  projectNameValid: boolean;
   productTypeId: SolutionProductTypeId;
   productTypeLabel: string;
   family: ScreenSevenVisualFamily;
@@ -242,7 +243,7 @@ function sectionsFor(proposal: SolutionProposal): ScreenSevenVisualSection[] {
 
 export function validateScreenSevenReadiness(model: ScreenSevenVisualModel): string[] {
   const issues: string[] = [];
-  if (model.projectName.trim().length < 3 || model.projectName.trim().length > 80) {
+  if (!model.projectNameValid || model.projectName.trim().length < 3 || model.projectName.trim().length > 80) {
     issues.push("Le nom du projet doit être un intitulé court (80 caractères maximum).");
   }
   if (!model.heroDescription.trim() || model.heroDescription.length > MAX_SECTION_DESCRIPTION_LENGTH) {
@@ -309,7 +310,11 @@ export function buildScreenSevenVisualModel(
     proposal.operatingPrinciple,
     ...proposal.components.filter((component) => component.status !== "rejected").map((component) => component.title + " : " + component.description),
   ].filter(Boolean).join(" ").slice(0, 5000);
-  const projectName = normalizeVisualText(profile?.projectName || proposal.title || "Votre projet");
+  const rawProjectName = normalizeVisualText(profile?.projectName || proposal.title || "");
+  const projectNameValid = rawProjectName.length >= 3 && rawProjectName.length <= 80 &&
+    !/[.!?;]/.test(rawProjectName) &&
+    !/^(?:je veux|nous voulons|j'aimerais|j’aimerais|ce que je veux|mon objectif)\\b/i.test(rawProjectName);
+  const projectName = projectNameValid ? rawProjectName : "Projet personnalisé";
   const projectSpecificBrief = [
     `Projet : ${projectName}.`,
     `Nature : ${productType?.label || "à déduire du dossier"}.`,
@@ -324,6 +329,7 @@ export function buildScreenSevenVisualModel(
       : assetBriefs[family];
   return {
     projectName,
+    projectNameValid,
     productTypeId,
     productTypeLabel: productType?.label ?? "Solution à préciser",
     family,
