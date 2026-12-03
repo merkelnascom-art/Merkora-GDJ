@@ -90,7 +90,7 @@ export function MerkoraProjectCopilot({ projectId, projectTitle }: MerkoraProjec
         <div className="mk-project-copilot-panel">
           <div className="mk-project-copilot-intro">
             Le copilote peut lire les éléments enregistrés, vérifier le diagnostic, préparer la maquette et consulter le PCTD.
-            Il ne modifie pas le dossier, ne publie pas de devis et ne lance aucune fabrication.
+            Lorsque tu envoies un message, les éléments utiles de ce dossier et ta question sont transmis au fournisseur IA configuré pour produire la réponse. Le copilote ne modifie pas le dossier, ne publie pas de devis et ne lance aucune fabrication.
           </div>
 
           <div className="mk-project-copilot-messages" aria-live="polite">
