@@ -80,6 +80,7 @@ export default function AdminIntegrationsPage() {
     message: string;
     read?: boolean;
     write?: boolean;
+    workflow?: boolean;
     cleanup?: string;
     reason?: string;
     cleanupBranch?: string;
@@ -143,6 +144,7 @@ export default function AdminIntegrationsPage() {
         verified?: boolean;
         read?: boolean;
         write?: boolean;
+        workflow?: boolean;
         cleanup?: string;
         message?: string;
         reason?: string;
@@ -153,6 +155,7 @@ export default function AdminIntegrationsPage() {
         message: payload.message || "Le contrôle GitHub n'a pas abouti.",
         read: payload.read,
         write: payload.write,
+        workflow: payload.workflow,
         cleanup: payload.cleanup,
         reason: payload.reason,
         cleanupBranch: payload.cleanupBranch,
@@ -382,7 +385,7 @@ export default function AdminIntegrationsPage() {
                           {githubDiagnostic.verified ? "Accès GitHub confirmé" : "Vérification GitHub non concluante"}
                         </strong>
                         <p style={{ margin: "6px 0", fontSize: 11, lineHeight: 1.5, color: "#475467" }}>{githubDiagnostic.message}</p>
-                        {githubDiagnostic.verified && <p style={{ margin: 0, fontSize: 11, color: "#176b3a" }}>Lecture : confirmée · Écriture : confirmée · Branche de contrôle : supprimée</p>}
+                        {githubDiagnostic.verified && <p style={{ margin: 0, fontSize: 11, color: "#176b3a" }}>Lecture : confirmée · Écriture : confirmée · Workflow Actions : confirmé · Branche de contrôle : supprimée</p>}
                         {githubDiagnostic.cleanupBranch && <p style={{ margin: 0, fontSize: 11, color: "#9b2922" }}>Branche temporaire à nettoyer : {githubDiagnostic.cleanupBranch}</p>}
                       </div>
                     )}
