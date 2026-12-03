@@ -104,7 +104,7 @@ const MAX_SECTION_DESCRIPTION_LENGTH = 180;
 const MAX_VISIBLE_SECTIONS = 10;
 
 function normalizeVisualText(value: string): string {
-  return value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim();
+  return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 /** UI labels must be short functional names, never pasted client paragraphs. */
@@ -112,14 +112,14 @@ function visualLabel(value: string): string | null {
   const label = normalizeVisualText(value);
   const words = label.split(" ").filter(Boolean);
   if (!label || label.length > MAX_SECTION_LABEL_LENGTH || words.length > 7) return null;
-  if (/[.!?;]$/.test(label) || /^(?:je veux|nous voulons|j'aimerais|j’aimerais|mon objectif|le but est)\\b/i.test(label)) return null;
+  if (/[.!?;]$/.test(label) || /^(?:je veux|nous voulons|j'aimerais|j’aimerais|mon objectif|le but est)\b/i.test(label)) return null;
   return label;
 }
 
 function visualDescription(value: string): string {
   const normalized = normalizeVisualText(value);
   if (!normalized) return "Détail à préciser avec le client.";
-  const firstSentence = normalized.split(/(?<=[.!?])\\s+/)[0] ?? normalized;
+  const firstSentence = normalized.split(/(?<=[.!?])\s+/)[0] ?? normalized;
   if (firstSentence.length <= MAX_SECTION_DESCRIPTION_LENGTH) return firstSentence;
   const shortened = firstSentence.slice(0, MAX_SECTION_DESCRIPTION_LENGTH - 1);
   const lastSpace = shortened.lastIndexOf(" ");
