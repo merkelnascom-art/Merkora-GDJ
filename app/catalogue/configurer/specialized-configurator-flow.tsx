@@ -95,6 +95,7 @@ const storageKey = (id: string) => `merkora-configurator-draft-v1:${id}`;
 type Draft = {
   answers: Record<string, ConfiguratorAnswer>;
   notes: Record<string, string>;
+  projectName?: string;
   savedAt: string;
   dossierId?: string;
 };
@@ -173,13 +174,16 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [dossierId, setDossierId] = useState(() => `specialized-${configurator.id}-${Date.now()}`);
   const [validationMessage, setValidationMessage] = useState("");
+  const [projectName, setProjectName] = useState(configurator.title);
   const [copilotDossierId, setCopilotDossierId] = useState<string | null>(null);
+  const [copilotDossierTitle, setCopilotDossierTitle] = useState("");
 
   useEffect(() => {
     const draft = readDraft(configurator.id);
     if (draft) {
       setAnswers(draft.answers);
       setNotes(draft.notes);
+      setProjectName(draft.projectName?.trim() || configurator.title);
       setSavedAt(draft.savedAt);
       if (draft.dossierId) setDossierId(draft.dossierId);
       setRestored(true);
@@ -206,7 +210,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
     const saved = new Date().toISOString();
     const id = activeDossierId();
     try {
-      window.localStorage.setItem(storageKey(configurator.id), JSON.stringify({ answers, notes, savedAt: saved, dossierId: id } satisfies Draft));
+      window.localStorage.setItem(storageKey(configurator.id), JSON.stringify({ answers, notes, projectName, savedAt: saved, dossierId: id } satisfies Draft));
       setSavedAt(saved);
       setValidationMessage("Ton avancement est enregistré sur cet appareil.");
     } catch {
@@ -219,6 +223,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
     const dossier = buildSpecializedProjectDossier({
       id,
       configuratorId: configurator.id,
+      projectName,
       answers,
       notes,
     });
@@ -236,6 +241,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
         if (sync.status === "synced" || sync.status === "unchanged") {
           setValidationMessage("Configuration enregistrée sur cet appareil et synchronisée sur ton compte.");
           setCopilotDossierId(dossier.id);
+          setCopilotDossierTitle(dossier.title);
         } else if (sync.status === "conflict") {
           setValidationMessage("Ta configuration est conservée sur cet appareil. Une autre version existe dans le cloud ; vérifie-la dans Mes projets.");
         } else if (sync.status === "unavailable" || sync.status === "error") {
@@ -323,6 +329,10 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
           <div><span>{review ? "Récapitulatif" : `Étape ${currentIndex + 1} sur ${visibleSteps.length}`}</span><strong>{Math.round((review ? 1 : (currentIndex + 1) / Math.max(visibleSteps.length, 1)) * 100)}%</strong></div>
           <div className="mk-configurator-progress-track"><i style={{ width: `${review ? 100 : (currentIndex + 1) / Math.max(visibleSteps.length, 1) * 100}%` }} /></div>
         </div>
+        <label className="mk-configurator-project-name">
+          <span>Nom du projet <small>(facultatif)</small></span>
+          <input value={projectName} maxLength={80} onChange={(event) => { setProjectName(event.target.value); setCopilotDossierId(null); setCopilotDossierTitle(""); }} placeholder="Ex. : Kipage" />
+        </label>
 
         {!review && currentStep && (
           <section className="mk-configurator-card" aria-live="polite">
@@ -380,7 +390,7 @@ export default function SpecializedConfiguratorFlow({ configurator }: { configur
                 <button className="mk-config-button mk-config-button-primary" type="button" onClick={continueInDrt}>Passer volontairement en conception sur mesure →</button>
               </div>
               {validationMessage && <p className="mk-configurator-feedback" role="status">{validationMessage}</p>}
-              {copilotDossierId && <MerkoraProjectCopilot projectId={copilotDossierId} projectTitle={configurator.title} />}
+              {copilotDossierId && <MerkoraProjectCopilot projectId={copilotDossierId} projectTitle={copilotDossierTitle || projectName || configurator.title} />}
             </div>
           </section>
         )}
