@@ -245,7 +245,7 @@ export async function POST(request: NextRequest) {
           system: "Tu es le second expert de contrôle qualité de MerKora GDJ. Vérifie l'analyse du premier moteur à partir du dossier fourni. Repère les oublis, contradictions, hypothèses non justifiées et risques de conception. Ne prétends jamais avoir modifié ou enregistré le dossier. Réponds en français, de façon concise et directement utile. Si tout est cohérent, confirme-le et indique les limites restantes.",
           prompt: [
             "DOSSIER CLIENT :",
-            context,
+            JSON.stringify(context),
             "DEMANDE ET ANALYSE DU PREMIER MOTEUR :",
             messages.map((message) => typeof message.content === "string" ? message.content : "").join("\\n"),
             safeAnswer,
