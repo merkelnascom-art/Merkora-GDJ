@@ -136,7 +136,7 @@ async function invokeProvider(
     }
 
     const payload: unknown = await response.json().catch(() => null);
-    const text = provider === "openai" ? extractOpenAIText(payload) : extractGeminiText(payload);
+    const text = provider === "openai" || useGatewayForGemini ? extractOpenAIText(payload) : extractGeminiText(payload);
     if (!text) {
       return { provider, status: "provider_error", httpStatus: 502, errorCode: "empty_provider_response" };
     }
