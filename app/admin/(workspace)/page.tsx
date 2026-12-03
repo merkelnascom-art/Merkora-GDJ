@@ -21,6 +21,7 @@ const groups = [
     { label: "Écosystème d’intégrations", href: "/admin/integrations", icon: "⌘" },
   ]},
   { title: "FINANCES & OPÉRATIONS", items: [
+    { label: "Factures GDJ", href: "/admin/invoices", icon: "▤" },
     { label: "Portefeuille GDJ", href: "/admin/wallet", icon: "◉" },
     { label: "Recharges à vérifier", href: "/admin/wallet/recharges", icon: "↗" },
     { label: "Lancement des projets", href: "/admin/factory-launch", icon: "⌁" },
@@ -32,6 +33,7 @@ const modules = [
   { title: "Assistance client", description: "Réponds aux conversations écrites envoyées depuis l'espace client, sans les mélanger aux projets IDP ou DRT.", href: "/admin/support", action: "Ouvrir la messagerie", icon: "?", category: "RELATION CLIENT", color: "sky" },
   { title: "Analyse & conception", description: "Retrouve les parcours Catalogue, IDP et DRT. Le dossier doit rester distinct de la tarification et de la réalisation.", href: "/admin/requests", action: "Accéder aux demandes", icon: "✳", category: "DOSSIERS & DIAGNOSTIC", color: "green" },
   { title: "Tarification & devis (PCTD)", description: "Gère le référentiel tarifaire, prépare les calculs et contrôle la publication des devis versionnés.", href: "/admin/pctd", action: "Ouvrir le PCTD", icon: "₣", category: "COMMERCE", color: "navy" },
+  { title: "Factures GDJ", description: "Consulte le registre des factures réellement émises, leurs montants, échéances et règlements.", href: "/admin/invoices", action: "Consulter les factures", icon: "▤", category: "COMMERCE & FACTURATION", color: "navy" },
   { title: "Portefeuille GDJ", description: "Consulte les opérations et les crédits. Les validations de recharge restent soumises à un contrôle humain.", href: "/admin/wallet", action: "Gérer les portefeuilles", icon: "◉", category: "FINANCES", color: "green" },
   { title: "Recharges GDJ", description: "Vérifie les références et justificatifs avant toute attribution de crédits au portefeuille d'un client.", href: "/admin/wallet/recharges", action: "Examiner les recharges", icon: "↗", category: "CONTRÔLE FINANCIER", color: "sky" },
   { title: "Fabrique & lancement", description: "Examine les prérequis, les autorisations et le mode de lancement. Aucun lancement externe n'est déclenché depuis ce tableau.", href: "/admin/factory-launch", action: "Voir les lancements", icon: "⌁", category: "PRODUCTION", color: "navy" },
@@ -55,9 +57,9 @@ export default async function AdminWorkspacePage() {
   const stats = [
     { label: "Demandes projets", value: requestsCount?.error ? "—" : String(requestsCount?.count ?? 0), note: "Dossiers reçus" },
     { label: "Demandes IDP", value: idpCount?.error ? "—" : String(idpCount?.count ?? 0), note: "Accompagnements" },
-    { label: "Factures émises", value: invoicesCount?.error ? "—" : String(invoicesCount?.count ?? 0), note: "Registre commercial" },
+    { label: "Factures enregistrées", value: invoicesCount?.error ? "—" : String(invoicesCount?.count ?? 0), note: "Voir le registre des factures" },
     { label: "Recharges à vérifier", value: pendingTopUps?.error ? "—" : String(pendingTopUps?.count ?? 0), note: "Contrôle manuel requis" },
-    { label: "Projets lancés", value: launchesCount?.error ? "—" : String(launchesCount?.count ?? 0), note: "Historique des lancements" },
+    { label: "Lancements enregistrés", value: launchesCount?.error ? "—" : String(launchesCount?.count ?? 0), note: "Voir le suivi des lancements" },
     { label: "Abonnements", value: subscriptionsCount?.error ? "—" : String(subscriptionsCount?.count ?? 0), note: "Comptes et organisations" },
     { label: "Abonnements à examiner", value: reviewCount?.error ? "—" : String(reviewCount?.count ?? 0), note: "Décision administrative" },
   ];
