@@ -16,6 +16,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
 API_KEY = os.environ.get("MERKORA_API_KEY", "")
+if API_KEY and len(API_KEY) < 30:
+    raise RuntimeError("MERKORA_API_KEY doit contenir au moins 30 caractères.")
 SERVER_URL = os.environ.get("SERVER_URL", "http://localhost:8000").rstrip("/")
 DB_PATH = os.environ.get("DB_PATH", "merkora.db")
 
