@@ -145,7 +145,7 @@ export async function verifyMerkoraGitHubReadWrite(): Promise<VerifyResult> {
     }
     const readPayload = await readResponse.json().catch(() => null);
     const decoded = typeof readPayload?.content === "string"
-      ? Buffer.from(readPayload.content.replace(/\\n/g, ""), "base64").toString("utf8")
+      ? Buffer.from(readPayload.content.replace(/\s/g, ""), "base64").toString("utf8")
       : "";
     if (decoded !== marker) {
       const cleaned = await cleanupBranch();
