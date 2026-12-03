@@ -190,6 +190,7 @@ export default function AdminIntegrationsPage() {
                 const valid = result.status === "valid";
                 const label = valid ? "Clé valide · réponse reçue"
                   : result.status === "invalid_key" ? "Clé refusée"
+                  : result.status === "permission_denied" ? "Droits ou restrictions API"
                   : result.status === "not_configured" ? "Clé absente sur cette branche"
                   : result.status === "quota_or_rate_limit" ? "Quota ou limite de requêtes"
                   : result.status === "network_error" ? "Erreur de connexion"
