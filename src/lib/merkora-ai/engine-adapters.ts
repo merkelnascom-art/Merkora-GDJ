@@ -86,6 +86,27 @@ export interface ProjectQuotePreview {
  * charge, dispatch, or deploy anything.
  */
 export function executeMerkoraEngineCommand(
+  command: Extract<MerkoraEngineCommand, { type: "diagnostic_next_question" }>,
+): DiagnosticQuestion | null;
+export function executeMerkoraEngineCommand(
+  command: Extract<MerkoraEngineCommand, { type: "definition_next_question" }>,
+): ProductDefinitionQuestion | null;
+export function executeMerkoraEngineCommand(
+  command: Extract<MerkoraEngineCommand, { type: "solution_proposal" }>,
+): SolutionProposal;
+export function executeMerkoraEngineCommand(
+  command: Extract<MerkoraEngineCommand, { type: "visual_model" }>,
+): ScreenSevenVisualModel;
+export function executeMerkoraEngineCommand(
+  command: Extract<MerkoraEngineCommand, { type: "project_quote_preview" }>,
+): ProjectQuotePreview;
+export function executeMerkoraEngineCommand(
+  command: Extract<MerkoraEngineCommand, { type: "factory_readiness" }>,
+): FactoryHandoffResult;
+export function executeMerkoraEngineCommand(
+  command: MerkoraEngineCommand,
+): DiagnosticQuestion | ProductDefinitionQuestion | SolutionProposal | ScreenSevenVisualModel | ProjectQuotePreview | FactoryHandoffResult | null;
+export function executeMerkoraEngineCommand(
   command: MerkoraEngineCommand,
 ):
   | DiagnosticQuestion
