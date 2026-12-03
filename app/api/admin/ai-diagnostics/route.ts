@@ -1,0 +1,124 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { isMerkoraAdminEmail } from "@/lib/supabase/admin-constants";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { classifyProviderResponse } from "@/lib/ai/provider-diagnostics";
+
+export const dynamic = "force-dynamic";
+
+type ProviderName = "openai" | "gemini";
+
+function sameOrigin(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("host");
+  try { return Boolean(origin && host && new URL(origin).host === host); }
+  catch { return false; }
+}
+
+async function checkOpenAI() {
+  const key = process.env.OPENAI_API_KEY;
+  const model = process.env.MERKORA_OPENAI_TEST_MODEL || "gpt-4.1-mini";
+  if (!key) return { provider: "openai" as const, status: "not_configured", model };
+
+  const startedAt = Date.now();
+  try {
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        input: "Réponds uniquement par le mot OK.",
+        max_output_tokens: 8,
+        store: false,
+      }),
+      signal: AbortSignal.timeout(15000),
+      cache: "no-store",
+    });
+    const result = classifyProviderResponse(response.status);
+    return {
+      provider: "openai" as const,
+      ...result,
+      model,
+      latencyMs: Date.now() - startedAt,
+      responseReceived: response.ok,
+    };
+  } catch (error) {
+    return {
+      provider: "openai" as const,
+      status: "network_error" as const,
+      model,
+      latencyMs: Date.now() - startedAt,
+      errorType: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "connection",
+    };
+  }
+}
+
+async function checkGemini() {
+  const key = process.env.GEMINI_API_KEY;
+  const model = process.env.MERKORA_GEMINI_TEST_MODEL || "gemini-2.5-flash";
+  if (!key) return { provider: "gemini" as const, status: "not_configured", model };
+
+  const startedAt = Date.now();
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": key,
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: "Réponds uniquement par le mot OK." }] }],
+          generationConfig: { maxOutputTokens: 8, temperature: 0 },
+        }),
+        signal: AbortSignal.timeout(15000),
+        cache: "no-store",
+      },
+    );
+    const result = classifyProviderResponse(response.status);
+    return {
+      provider: "gemini" as const,
+      ...result,
+      model,
+      latencyMs: Date.now() - startedAt,
+      responseReceived: response.ok,
+    };
+  } catch (error) {
+    return {
+      provider: "gemini" as const,
+      status: "network_error" as const,
+      model,
+      latencyMs: Date.now() - startedAt,
+      errorType: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "connection",
+    };
+  }
+}
+
+export async function POST(request: NextRequest) {
+  if (!sameOrigin(request)) {
+    return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 });
+  }
+
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) {
+    return NextResponse.json({ error: "Service d'administration indisponible." }, { status: 503 });
+  }
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error || !user) {
+    return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+  }
+  if (!isMerkoraAdminEmail(user.email)) {
+    return NextResponse.json({ error: "Accès administrateur refusé." }, { status: 403 });
+  }
+
+  const [openai, gemini] = await Promise.all([checkOpenAI(), checkGemini()]);
+  return NextResponse.json({
+    checkedAt: new Date().toISOString(),
+    environment: process.env.VERCEL_ENV || "unknown",
+    results: [openai, gemini],
+    note: "Aucun secret n'est renvoyé. Chaque contrôle effectue une requête minimale de génération sans stockage côté OpenAI.",
+  }, { headers: { "Cache-Control": "no-store" } });
+}
