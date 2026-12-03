@@ -105,19 +105,7 @@ export async function POST(request: NextRequest) {
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError || !auth.user) return NextResponse.json({ error: "Connexion requise." }, { status: 401 });
 
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    || request.headers.get("x-real-ip")
-    || "unknown";
-  const quotaSecret = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY;
-  const quotaHash = createHmac("sha256", quotaSecret || process.env.NEXT_PUBLIC_SITE_URL || "merkora-project-agent")
-    .update(auth.user.id + ":" + forwarded)
-    .digest("hex");
-  const { data: allowed, error: quotaError } = await supabase.rpc("merkora_consume_assistant_quota", {
-    p_ip_hash: quotaHash,
-  });
-  if (quotaError || allowed !== true) {
-    return NextResponse.json({ error: "Limite temporaire de l'assistant atteinte. Réessaie dans un moment." }, { status: 429 });
-  }
+
 
   const { data: dossier, error: dossierError } = await supabase
     .from("user_project_dossiers")
@@ -129,6 +117,21 @@ export async function POST(request: NextRequest) {
 
   if (dossierError) return NextResponse.json({ error: "Le dossier du projet est momentanément indisponible." }, { status: 503 });
   if (!dossier) return NextResponse.json({ error: "Dossier introuvable ou accès non autorisé." }, { status: 404 });
+
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    || request.headers.get("x-real-ip")
+    || "unknown";
+  const quotaSecret = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY;
+  const quotaHash = createHmac("sha256", quotaSecret || process.env.NEXT_PUBLIC_SITE_URL || "merkora-public-assistant")
+    .update(forwarded)
+    .digest("hex");
+  const { data: allowed, error: quotaError } = await supabase.rpc("merkora_consume_assistant_quota", {
+    p_ip_hash: quotaHash,
+  });
+  if (quotaError || allowed !== true) {
+    return NextResponse.json({ error: "Limite temporaire de l'assistant atteinte. Réessaie dans un moment." }, { status: 429 });
+  }
+
 
   const source: ProjectDossierContextSource = {
     id: dossier.id,
