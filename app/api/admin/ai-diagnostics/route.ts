@@ -56,33 +56,52 @@ async function checkOpenAI() {
 }
 
 async function checkGemini() {
-  const key = process.env.GEMINI_API_KEY;
+  const directKey = process.env.GEMINI_API_KEY;
+  const gatewayKey = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
   const model = process.env.MERKORA_GEMINI_TEST_MODEL || "gemini-2.5-flash";
-  if (!key) return { provider: "gemini" as const, status: "not_configured", model };
+  if (!directKey && !gatewayKey) return { provider: "gemini" as const, status: "not_configured", model };
 
   const startedAt = Date.now();
+  const viaGateway = !directKey && Boolean(gatewayKey);
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": key,
-        },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: "Réponds uniquement par le mot OK." }] }],
-          generationConfig: { maxOutputTokens: 8, temperature: 0 },
-        }),
-        signal: AbortSignal.timeout(15000),
-        cache: "no-store",
-      },
-    );
+    const response = viaGateway
+      ? await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${gatewayKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: model.includes("/") ? model : `google/${model}`,
+            messages: [{ role: "user", content: "Réponds uniquement par le mot OK." }],
+            max_tokens: 8,
+            temperature: 0,
+          }),
+          signal: AbortSignal.timeout(15000),
+          cache: "no-store",
+        })
+      : await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model.replace(/^google\\//, ""))}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": directKey!,
+            },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: "Réponds uniquement par le mot OK." }] }],
+              generationConfig: { maxOutputTokens: 8, temperature: 0 },
+            }),
+            signal: AbortSignal.timeout(15000),
+            cache: "no-store",
+          },
+        );
     const result = classifyProviderResponse(response.status);
     return {
       provider: "gemini" as const,
       ...result,
       model,
+      connection: viaGateway ? "vercel_ai_gateway" as const : "direct_api" as const,
       latencyMs: Date.now() - startedAt,
       responseReceived: response.ok,
     };
@@ -91,6 +110,7 @@ async function checkGemini() {
       provider: "gemini" as const,
       status: "network_error" as const,
       model,
+      connection: viaGateway ? "vercel_ai_gateway" as const : "direct_api" as const,
       latencyMs: Date.now() - startedAt,
       errorType: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "connection",
     };
