@@ -84,6 +84,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
     dispatch.push({
       outboxId: outbox.id,
       status: !error && data && typeof data.status === "string" ? data.status : "pending_dispatcher_activation",
+      // Keep the dispatcher failure visible to administrators instead of
+      // collapsing missing deployment, invocation and runtime errors into
+      // the same opaque pending status.
+      ...(error ? { dispatcherError: String(error.message ?? "Invocation du dispatcher impossible.").slice(0, 240) } : {}),
+      ...(data && typeof data === "object" && typeof data.reason === "string" ? { reason: data.reason } : {}),
     });
   }
 
