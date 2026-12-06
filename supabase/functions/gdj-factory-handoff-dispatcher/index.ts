@@ -331,7 +331,7 @@ Deno.serve(async (request: Request) => {
 
     const { data: clientRequest, error: requestError } = await admin
       .from("client_requests")
-      .select("id,user_id,project_id,factory_launch_mode")
+      .select("id,user_id,project_id,project_title,factory_launch_mode")
       .eq("id", quote.request_id)
       .eq("user_id", payment.client_user_id)
       .maybeSingle();
@@ -340,14 +340,77 @@ Deno.serve(async (request: Request) => {
       return json({ status: "awaiting_prerequisites", reason: "project_link_missing" }, 202);
     }
 
-    const { data: project, error: projectError } = await admin
+    let { data: project, error: projectError } = await admin
       .from("user_projects")
       .select("id,user_id")
       .eq("id", clientRequest.project_id)
-      .eq("user_id", payment.client_user_id)
       .maybeSingle();
-    if (projectError || !project) {
-      await finish("awaiting_prerequisites", null, "project_owner_mismatch", "Le projet n'appartient pas au client de la facture.");
+
+    // DRT dossiers use a conversation ID as their commercial project key,
+    // while the durable user_projects row may not have been materialized yet.
+    // Recover it only from the exact dossier conversation and exact owner;
+    // never attach a dossier belonging to another account.
+    if (!project && !projectError) {
+      const { data: dossier, error: dossierError } = await admin
+        .from("user_project_dossiers")
+        .select("id,user_id,title,payload")
+        .eq("user_id", payment.client_user_id)
+        .eq("payload->>conversationId", clientRequest.project_id)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!dossierError && dossier && isRecord(dossier.payload)) {
+        const originalDescription = typeof dossier.payload.originalDescription === "string"
+          ? dossier.payload.originalDescription
+          : typeof dossier.payload.summary === "string" ? dossier.payload.summary : "";
+        const domains = Array.isArray((dossier.payload.reasoning as JsonRecord | undefined)?.domains)
+          ? (dossier.payload.reasoning as JsonRecord).domains as unknown[]
+          : [];
+        const category = typeof domains[0] === "string" ? domains[0] : "general";
+        const { data: createdProject, error: createProjectError } = await admin
+          .from("user_projects")
+          .insert({
+            id: clientRequest.project_id,
+            user_id: payment.client_user_id,
+            title: typeof clientRequest.project_title === "string" && clientRequest.project_title.trim()
+              ? clientRequest.project_title.trim().slice(0, 160)
+              : dossier.title.slice(0, 160),
+            category: category.slice(0, 100),
+            problem: (originalDescription || dossier.title).slice(0, 10000),
+            desired_outcome: (typeof dossier.payload.summary === "string"
+              ? dossier.payload.summary
+              : originalDescription || dossier.title).slice(0, 10000),
+            budget: "À définir",
+            urgency: "normal",
+            status: "discovery",
+            recommendations: [],
+          })
+          .select("id,user_id")
+          .maybeSingle();
+
+        if (!createProjectError && createdProject) {
+          project = createdProject;
+          projectError = null;
+        } else if (createProjectError?.code === "23505") {
+          // A concurrent, idempotent materialization may have won the race.
+          const { data: racedProject, error: racedProjectError } = await admin
+            .from("user_projects")
+            .select("id,user_id")
+            .eq("id", clientRequest.project_id)
+            .maybeSingle();
+          project = racedProject;
+          projectError = racedProjectError;
+        } else {
+          projectError = createProjectError;
+        }
+      } else {
+        projectError = dossierError ?? new Error("matching_dossier_not_found");
+      }
+    }
+
+    if (projectError || !project || project.user_id !== payment.client_user_id) {
+      await finish("awaiting_prerequisites", null, "project_owner_mismatch", "Le projet durable est absent ou son propriétaire ne correspond pas au dossier client.");
       return json({ status: "awaiting_prerequisites", reason: "project_owner_mismatch" }, 202);
     }
 
