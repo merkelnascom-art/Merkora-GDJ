@@ -22,9 +22,11 @@ export async function GET() {
     return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
   }
 
+  // FeexPay's pay-in ledger is intentionally service-role-only. Its optional
+  // history must not take down invoice listing or GDJ wallet checkout when the
+  // privileged key is unavailable in a Preview environment.
   const admin = adminClient();
-  if (!admin) return NextResponse.json({ error: "Le service de suivi des paiements est indisponible." }, { status: 503 });
-  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult, monnizRequestResult, feexpayPayinResult] = await Promise.all([
+  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult, monnizRequestResult] = await Promise.all([
     supabase.from("client_invoices")
       .select("id,invoice_number,description,currency,total_amount,due_date,created_at,gdj_payment_enabled,payment_status,paid_at")
       .eq("client_user_id", user.id)
@@ -55,11 +57,14 @@ export async function GET() {
       .select("id,invoice_id,external_reference,payer_name,status,review_note,amount_xof,created_at")
       .eq("user_id", user.id).eq("purpose", "invoice")
       .order("created_at", { ascending: false }).limit(100),
-    admin.from("gdj_feexpay_payins")
-      .select("id,invoice_id,feexpay_reference,amount_xof,provider_status,settlement_status,created_at")
-      .eq("user_id", user.id).eq("purpose", "invoice")
-      .order("created_at", { ascending: false }).limit(100),
   ]);
+
+  const feexpayPayinResult = admin
+    ? await admin.from("gdj_feexpay_payins")
+        .select("id,invoice_id,feexpay_reference,amount_xof,provider_status,settlement_status,created_at")
+        .eq("user_id", user.id).eq("purpose", "invoice")
+        .order("created_at", { ascending: false }).limit(100)
+    : { data: [], error: null };
 
   if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error || fedapayPaymentResult.error || monnizPaymentResult.error || monnizRequestResult.error || feexpayPayinResult.error) {
     return NextResponse.json({
