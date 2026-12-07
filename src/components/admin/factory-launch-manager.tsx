@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type HandoffRow = {
   outboxId: string;
@@ -29,7 +29,28 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
   const [error, setError] = useState("");
   const [plans, setPlans] = useState<Record<string, { version: number; payload: { includedScope?: unknown[] }; payload_digest: string }>>({});
   const [planBusy, setPlanBusy] = useState("");
+  const [planApprovals, setPlanApprovals] = useState<Record<string, Record<string, boolean>>>({});
 
+  useEffect(() => {
+    let active = true;
+    async function loadPlans() {
+      const entries = await Promise.all(rows.filter(row => row.projectId).map(async row => {
+        try {
+          const response = await fetch("/api/admin/factory/projects/" + encodeURIComponent(row.projectId!) + "/plan", { cache: "no-store" });
+          if (!response.ok) return null;
+          const body = await response.json();
+          if (!body.plan) return null;
+          const approvals = Object.fromEntries((Array.isArray(body.approvals) ? body.approvals : []).filter((item: { decision?: string }) => item.decision === "approved").map((item: { approval_kind: string }) => [item.approval_kind, true]));
+          return { requestId: row.requestId, plan: body.plan, approvals };
+        } catch { return null; }
+      }));
+      if (!active) return;
+      setPlans(current => { const next = { ...current }; for (const item of entries) if (item) next[item.requestId] = item.plan; return next; });
+      setPlanApprovals(current => { const next = { ...current }; for (const item of entries) if (item) next[item.requestId] = item.approvals; return next; });
+    }
+    void loadPlans();
+    return () => { active = false; };
+  }, [rows]);
   async function preparePlan(row: HandoffRow) {
     if (!row.projectId) { setError("Ce dossier n'est pas encore relié à un projet durable."); return; }
     setPlanBusy("plan:" + row.requestId); setError(""); setMessage("");
@@ -159,7 +180,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
                   <button type="button" disabled={!!planBusy} onClick={() => void approvePlan(row, "execution_authorization")} style={secondary}>Autoriser l'exécution · V{plans[row.requestId].version}</button>
                 </>}
               </div>
-              {plan && <span style={{ color: "#536c75", fontSize: 10 }}>Plan V{plan.version} · {Array.isArray(plan.payload.includedScope) ? plan.payload.includedScope.length : 0} éléments de périmètre · empreinte {plan.payload_digest.slice(0, 12)}…</span>}
+              {plan && <span style={{ color: "#536c75", fontSize: 10 }}>Plan V{plan.version} · {Array.isArray(plan.payload.includedScope) ? plan.payload.includedScope.length : 0} éléments · client : {planApprovals[row.requestId]?.client_scope ? "confirmé" : "en attente"} · revue admin : {planApprovals[row.requestId]?.admin_review ? "validée" : "en attente"} · exécution : {planApprovals[row.requestId]?.execution_authorization ? "autorisée" : "en attente"} · empreinte {plan.payload_digest.slice(0, 12)}…</span>}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, paddingTop: 14, borderTop: "1px solid #e5ebed" }}>
