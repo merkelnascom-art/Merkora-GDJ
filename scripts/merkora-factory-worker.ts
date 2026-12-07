@@ -119,6 +119,11 @@ async function runSandbox(files: Array<{ path: string; content: string }>) {
       return { ok: false, stage: "typecheck", reason: "Le contrôle TypeScript a détecté des erreurs.", logs: limit(logs.join("\n")) };
     }
 
+    const testExit = await run("npm", ["test"]);
+    if (testExit !== 0) {
+      return { ok: false, stage: "test", reason: "Les tests du projet ont échoué.", logs: limit(logs.join("\n")) };
+    }
+
     const buildExit = await run("npm", ["run", "build"]);
     if (buildExit !== 0) {
       return { ok: false, stage: "build", reason: "La compilation Next.js a échoué.", logs: limit(logs.join("\n")) };
