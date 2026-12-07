@@ -27,6 +27,38 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [plans, setPlans] = useState<Record<string, { version: number; payload: { includedScope?: unknown[] }; payload_digest: string }>>({});
+  const [planBusy, setPlanBusy] = useState("");
+
+  async function preparePlan(row: HandoffRow) {
+    if (!row.projectId) { setError("Ce dossier n'est pas encore relié à un projet durable."); return; }
+    setPlanBusy("plan:" + row.requestId); setError(""); setMessage("");
+    try {
+      const response = await fetch(`/api/admin/factory/projects/${encodeURIComponent(row.projectId)}/plan`, { method: "POST" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Préparation du plan impossible.");
+      setPlans(current => ({ ...current, [row.requestId]: body.plan }));
+      setMessage("Version " + body.plan.version + " du plan enregistrée à partir des éléments validés du dossier. Elle attend la confirmation du client.");
+      router.refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Préparation du plan impossible."); }
+    finally { setPlanBusy(""); }
+  }
+
+  async function approvePlan(row: HandoffRow, approvalKind: "admin_review" | "execution_authorization") {
+    const plan = plans[row.requestId];
+    if (!row.projectId || !plan) { setError("Prépare d'abord le plan de fabrication."); return; }
+    setPlanBusy(approvalKind + ":" + row.requestId); setError(""); setMessage("");
+    try {
+      const response = await fetch(`/api/admin/factory/projects/${encodeURIComponent(row.projectId)}/approvals`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planVersion: plan.version, approvalKind, decision: "approved" }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Validation administrative impossible.");
+      setMessage(approvalKind === "admin_review" ? "Revue administrative enregistrée pour cette version du plan." : "Autorisation d'exécution enregistrée pour cette version du plan.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Validation impossible."); }
+    finally { setPlanBusy(""); }
+  }
 
   async function configure(row: HandoffRow) {
     const mode = modes[row.requestId] ?? row.launchMode ?? "automatic";
@@ -112,6 +144,21 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
               <span>Facture : <strong>{money(row.totalXof)} FCFA</strong></span>
               <span>Équivalent : <strong>{money(row.totalXof * 4)} GDJ</strong></span>
               <span>Budget externe : <strong>{row.budgetApproved ? `budget déclaré : ${money(row.budgetLimitXof ?? 0)} FCFA` : "non autorisé"}</strong></span>
+            </div>
+
+            <div style={{ marginTop: 12, padding: 13, border: "1px solid #dce6e8", borderRadius: 10, background: "#f8fafb", display: "grid", gap: 9 }}>
+              <strong style={{ color: "#173642", fontSize: 12 }}>Orchestration du plan de fabrication</strong>
+              <p style={{ margin: 0, color: "#607781", fontSize: 11, lineHeight: 1.55 }}>Prépare une version depuis les preuves validées du dossier. Les validations client et administratives restent séparées et liées aux empreintes de cette version.</p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <button type="button" disabled={planBusy === "plan:" + row.requestId} onClick={() => void preparePlan(row)} style={secondary}>
+                  {planBusy === "plan:" + row.requestId ? "Préparation…" : "Préparer / actualiser le plan"}
+                </button>
+                {plans[row.requestId] && <>
+                  <button type="button" disabled={!!planBusy} onClick={() => void approvePlan(row, "admin_review")} style={secondary}>Valider la revue administrative · V{plans[row.requestId].version}</button>
+                  <button type="button" disabled={!!planBusy} onClick={() => void approvePlan(row, "execution_authorization")} style={secondary}>Autoriser l'exécution · V{plans[row.requestId].version}</button>
+                </>}
+              </div>
+              {plans[row.requestId] && <span style={{ color: "#536c75", fontSize: 10 }}>Plan V{plans[row.requestId].version} · {Array.isArray(plans[row.requestId].payload.includedScope) ? plans[row.requestId].payload.includedScope.length : 0} éléments de périmètre · empreinte {plans[row.requestId].payload_digest.slice(0, 12)}…</span>}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, paddingTop: 14, borderTop: "1px solid #e5ebed" }}>
