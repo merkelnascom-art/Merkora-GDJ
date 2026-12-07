@@ -158,26 +158,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
     }
   }
 
-  async function triggerStaff(row: HandoffRow) {
-    setBusy(row.outboxId);
-    setError("");
-    setMessage("");
-    try {
-      const response = await fetch(`/api/admin/factory/handoffs/${row.outboxId}/dispatch`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error ?? "Déclenchement du personnel impossible.");
-      setMessage(`Action du personnel enregistrée. État : ${result.status ?? "en attente"}.`);
-      router.refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Impossible de déclencher ce dossier.");
-    } finally {
-      setBusy("");
-    }
-  }
+
 
   return (
     <section style={{ display: "grid", gap: 14 }}>
@@ -268,13 +249,13 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
                 {busy === row.requestId ? "Enregistrement…" : "Enregistrer le mode et les autorisations"}
               </button>
               {statusCanStaffTrigger && mode === "staff_required" && row.budgetApproved && (
-                <button type="button" disabled={busy === row.outboxId} onClick={() => void triggerStaff(row)} style={secondary}>
-                  {busy === row.outboxId ? "Déclenchement…" : "Déclencher la Fabrique"}
-                </button>
+                <p style={{ margin: "4px 0 0", color: "#8a5b20", fontSize: 11, lineHeight: 1.55 }}>
+                  Le découpage autonome est préparé. Le déclenchement Sandbox reste désactivé jusqu'à l'intégration et la vérification du moteur générique capable d'exécuter ces tâches.
+                </p>
               )}
             </div>
-            {mode === "automatic" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>Après configuration, le dispatcher peut transmettre automatiquement le dossier si le paiement, le plan, les validations, le consentement et l'autorisation de budget sont tous vérifiés.</p>}
-            {mode === "staff_required" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>Le dossier sera préparé puis attendra l'action d'un administrateur autorisé. Le bouton de déclenchement n'apparaît qu'après préparation et autorisation du budget.</p>}
+            {mode === "automatic" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>Après vérification du paiement, du plan, des validations, du consentement et du budget, MerKora construit d'abord son propre découpage de tâches. L'exécution Sandbox reste suspendue tant que le moteur générique de tâches n'est pas activé.</p>}
+            {mode === "staff_required" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>MerKora prépare son découpage autonome et l'affiche pour contrôle. Aucune exécution externe ne démarre tant que le moteur générique de tâches n'est pas activé.</p>}
           </article>
         );
       })}
