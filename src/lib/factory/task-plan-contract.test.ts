@@ -191,3 +191,12 @@ describe("factory verification coverage", () => {
     expect(() => validateFactoryTaskPlan(partial, scope)).toThrow(/verification.*cover/i);
   });
 });
+
+
+describe("factory implementation coverage", () => {
+  it("requires every compiled requirement to be assigned to implementation or integration work", () => {
+    const incomplete = structuredClone(validPlan);
+    incomplete.tasks[1].requirementIds = ["r_customer_order"];
+    expect(() => validateFactoryTaskPlan(incomplete, scope)).toThrow(/implementation.*cover/i);
+  });
+});
