@@ -176,17 +176,6 @@ async function main() {
   try {
   const project = claim.project as Record<string, unknown>;
   const plan = claim.plan as Record<string, unknown>;
-  const scope = Array.isArray(plan.includedScope) ? plan.includedScope : [];
-  const modules = scope.map((item) => {
-    if (!item || typeof item !== "object") throw new Error("Approved scope contains an invalid module.");
-    const record = item as Record<string, unknown>;
-    const title = typeof record.title === "string" ? record.title : "";
-    const description = typeof record.description === "string" ? record.description : title;
-    const id = typeof record.id === "string" ? slug(record.id) : slug(title);
-    if (!id || !title.trim()) throw new Error("Approved scope contains an empty module identifier or title.");
-    return { id, title, description: description.trim() || title };
-  });
-
   const taskPlan = claim.taskPlan as { tasks?: FactoryTaskDefinition[] };
   const taskDefinitions = taskPlan.tasks;
   if (!Array.isArray(taskDefinitions) || taskDefinitions.length < 1 || taskDefinitions.length > 20) {
@@ -199,7 +188,7 @@ async function main() {
     domainId: typeof plan.domainId === "string" ? plan.domainId : null,
     domainLabel: typeof plan.domainLabel === "string" ? plan.domainLabel : String(plan.domain ?? "Domaine à confirmer"),
     specializationId: typeof plan.specializationId === "string" ? plan.specializationId : null,
-    modules,
+    modules: [],
   });
   const generatedFiles = new Map(source.files.map((file) => [file.path, file.content]));
   const execution = await executeFactoryTaskGraph({
