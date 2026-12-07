@@ -89,6 +89,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
       // the same opaque pending status.
       ...(error ? { dispatcherError: String(error.message ?? "Invocation du dispatcher impossible.").slice(0, 240) } : {}),
       ...(data && typeof data === "object" && typeof data.reason === "string" ? { reason: data.reason } : {}),
+      ...(data && typeof data === "object" && typeof data.error === "string" ? { dispatcherError: data.error } : {}),
     });
   }
 
