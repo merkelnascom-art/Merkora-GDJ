@@ -43,6 +43,9 @@ type Invoice = {
   };
 };
 
+type FactoryPlanView = { version: number; payload: { projectTitle?: string; summary?: string | null; includedScope?: Array<{ dimension: string; value: string }> }; payload_digest: string; scope_digest: string };
+type FactoryPlanState = { plan: FactoryPlanView | null; approval: { id: string; decision: string } | null };
+
 type InvoiceResponse = {
   wallet: { availableGdj: number; equivalentXof: number };
   invoices: Invoice[];
@@ -84,6 +87,9 @@ export function ClientGdjInvoicesPanel() {
   const [feexpayIdempotencyKeys, setFeexpayIdempotencyKeys] = useState<Record<string, string>>({});
   const [feexpayPayins, setFeexpayPayins] = useState<Record<string, { payinId: string; reference: string; status: string }>>({});
   const [feexpayBusy, setFeexpayBusy] = useState("");
+  const [factoryPlans, setFactoryPlans] = useState<Record<string, FactoryPlanState>>({});
+  const [factoryPlanBusy, setFactoryPlanBusy] = useState("");
+  const [factoryConsent, setFactoryConsent] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -101,6 +107,34 @@ export function ClientGdjInvoicesPanel() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function loadFactoryPlan(invoice: Invoice) {
+    setFactoryPlanBusy("load:" + invoice.id); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/client/invoices/${invoice.id}/factory-plan`, { cache: "no-store" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Lecture du plan impossible.");
+      setFactoryPlans(current => ({ ...current, [invoice.id]: { plan: body.plan ?? null, approval: body.approval ?? null } }));
+      if (!body.plan) setNotice("Le plan de fabrication n'est pas encore préparé par l'équipe MerKora.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Lecture du plan impossible."); }
+    finally { setFactoryPlanBusy(""); }
+  }
+
+  async function approveFactoryPlan(invoice: Invoice) {
+    if (factoryConsent[invoice.id] !== true) { setError("Confirme séparément le périmètre et le traitement IA avant de valider."); return; }
+    setFactoryPlanBusy("approve:" + invoice.id); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/client/invoices/${invoice.id}/factory-plan`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmScope: true, aiProcessingConsent: true }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Confirmation du périmètre impossible.");
+      setNotice("Périmètre confirmé. La revue administrative et l'autorisation d'exécution restent distinctes.");
+      await loadFactoryPlan(invoice);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Confirmation impossible."); }
+    finally { setFactoryPlanBusy(""); }
+  }
 
   async function payWithFedaPay(invoice: Invoice) {
     setBusy("fedapay:" + invoice.id);
@@ -300,6 +334,32 @@ export function ClientGdjInvoicesPanel() {
                 <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Montant réel de la facture</div><strong style={{ display: "block", marginTop: 5 }}>{formatXof(invoice.amountXof)}</strong></div>
                 <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Débit portefeuille GDJ</div><strong style={{ display: "block", marginTop: 5 }}>{formatGdj(invoice.amountGdj)}</strong></div>
                 <div><div style={{ color: "#aaa5ba", fontSize: 10 }}>Solde portefeuille</div><strong style={{ display: "block", marginTop: 5 }}>{formatGdj(data.wallet.availableGdj)}</strong></div>
+              </div>
+
+              <div style={{ marginTop: 12, padding: 13, borderRadius: 12, border: "1px solid rgba(214,183,122,.28)", background: "rgba(214,183,122,.06)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <strong style={{ color: "#e4c78f", fontSize: 12 }}>Plan de fabrication · validations</strong>
+                  <button type="button" disabled={factoryPlanBusy === "load:" + invoice.id} onClick={() => void loadFactoryPlan(invoice)} style={{ ...buttonStyle, padding: "8px 11px" }}>
+                    {factoryPlanBusy === "load:" + invoice.id ? "Chargement…" : factoryPlans[invoice.id] ? "Actualiser le plan" : "Consulter le plan"}
+                  </button>
+                </div>
+                {factoryPlans[invoice.id]?.plan && <>
+                  <div style={{ marginTop: 10, color: "#f4e9d2", fontSize: 12, fontWeight: 800 }}>{factoryPlans[invoice.id].plan?.payload.projectTitle ?? invoice.description} · version {factoryPlans[invoice.id].plan?.version}</div>
+                  <p style={{ color: "#c2bfd0", fontSize: 11, lineHeight: 1.6 }}>{factoryPlans[invoice.id].plan?.payload.summary ?? "Le plan reprend les éléments explicitement validés dans ton dossier."}</p>
+                  <div style={{ display: "grid", gap: 7, maxHeight: 240, overflow: "auto" }}>
+                    {(factoryPlans[invoice.id].plan?.payload.includedScope ?? []).map((item, index) => <div key={index} style={{ padding: 9, borderRadius: 8, background: "rgba(255,255,255,.045)", color: "#e5e1ef", fontSize: 11 }}><strong>{item.dimension.replaceAll("_", " ")}</strong><div style={{ marginTop: 3 }}>{item.value}</div></div>)}
+                  </div>
+                  {factoryPlans[invoice.id].approval?.decision === "approved" ? <p style={{ color: "#a8edce", fontSize: 11 }}>Ton périmètre est confirmé pour cette version.</p> : <>
+                    <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 12, color: "#d7d1e2", fontSize: 11, lineHeight: 1.55 }}>
+                      <input type="checkbox" checked={factoryConsent[invoice.id] === true} onChange={event => setFactoryConsent(current => ({ ...current, [invoice.id]: event.target.checked }))} />
+                      <span>Je confirme le périmètre présenté et j'accepte que les informations de ce dossier soient traitées par l'IA de MerKora pour préparer et réaliser la solution.</span>
+                    </label>
+                    <button type="button" disabled={factoryPlanBusy === "approve:" + invoice.id} onClick={() => void approveFactoryPlan(invoice)} style={{ ...buttonStyle, marginTop: 10 }}>
+                      {factoryPlanBusy === "approve:" + invoice.id ? "Enregistrement…" : "Confirmer le périmètre et le consentement"}
+                    </button>
+                  </>}
+                </>}
+                {!factoryPlans[invoice.id]?.plan && <p style={{ color: "#aaa5ba", fontSize: 11, lineHeight: 1.5 }}>Le plan sera visible ici dès que l'équipe aura préparé sa première version à partir des éléments validés du dossier.</p>}
               </div>
 
               {!paid && invoice.monnizPaymentRequest?.status === "pending_review" && <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: "rgba(18,107,250,.12)", color: "#d5e2ff", fontSize: 12 }}>
