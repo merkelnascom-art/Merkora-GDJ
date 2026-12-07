@@ -75,7 +75,6 @@ function handoffLabel(value: string | null | undefined) {
     completed: "Livrables remis au client",
     needs_project_link: "Projet à associer au compte",
     building: "Fabrication en cours",
-    completed: "Fabrication terminée",
     failed: "Échec à examiner",
   };
   return labels[value] ?? value.replaceAll("_", " ");
