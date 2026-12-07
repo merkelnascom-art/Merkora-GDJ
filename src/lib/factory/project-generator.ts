@@ -115,7 +115,7 @@ export function generateProjectSource(input: ProjectSourceInput): GeneratedProje
     },
     {
       path: "src/app/globals.css",
-      content: `:root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; color: #172033; background: #f5f7fb; }\n* { box-sizing: border-box; }\nbody { margin: 0; }\na { color: inherit; text-decoration: none; }\nmain { max-width: 1120px; margin: 0 auto; padding: 48px 24px; }\n.eyebrow { color: #64748b; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }\nh1 { margin: 12px 0; font-size: clamp(32px, 5vw, 52px); letter-spacing: -.04em; }\n.lead { max-width: 680px; color: #64748b; line-height: 1.7; }\n.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }\n.card { display: block; padding: 24px; border: 1px solid #e2e8f0; border-radius: 18px; background: white; box-shadow: 0 8px 28px #1720330a; }\n.card h2 { margin: 0 0 10px; font-size: 18px; }\n.card p { margin: 0; color: #64748b; line-height: 1.6; }\nfooter { margin-top: 48px; color: #94a3b8; font-size: 12px; }\n`,
+      content: `:root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; color: #172033; background: #f5f7fb; }\n* { box-sizing: border-box; }\nbody { margin: 0; }\na { color: inherit; text-decoration: none; }\nmain { max-width: 1120px; margin: 0 auto; padding: 48px 24px; }\n.eyebrow { color: #64748b; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }\nh1 { margin: 12px 0; font-size: clamp(32px, 5vw, 52px); letter-spacing: -.04em; }\n.lead { max-width: 680px; color: #64748b; line-height: 1.7; }\n.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 32px; }\n.card { display: block; padding: 24px; border: 1px solid #e2e8f0; border-radius: 18px; background: white; box-shadow: 0 8px 28px #1720330a; }\n.card h2 { margin: 0 0 10px; font-size: 18px; }\n.card p { margin: 0; color: #64748b; line-height: 1.6; }\n.grid:empty { display: none; }\nfooter { margin-top: 48px; color: #94a3b8; font-size: 12px; }\n`,
     },
     {
       path: "src/app/page.tsx",
@@ -123,7 +123,7 @@ export function generateProjectSource(input: ProjectSourceInput): GeneratedProje
     },
     {
       path: "README.md",
-      content: `# ${projectName}\n\n${projectDescription}\n\n## Domaine métier\n\n- Domaine : ${domainLabel}\n- Identifiant : ${domainId ?? "non confirmé"}\n- Spécialisation : ${specializationId ?? "non confirmée"}\n\n## Démarrage\n\n\`\`\`bash\nnpm install\nnpm run dev\n\`\`\`\n\n## Périmètre généré\n\n${modules.map((module) => `- **${module.title}** — ${module.description}`).join("\n")}\n\nCette version est un squelette applicatif généré à partir du périmètre transmis. Les règles métier, les accès, la persistance, les intégrations et les contrôles de sécurité doivent être implémentés et vérifiés avant toute livraison.\n`,
+      content: `# ${projectName}\n\n${projectDescription}\n\n## Domaine métier\n\n- Domaine : ${domainLabel}\n- Identifiant : ${domainId ?? "non confirmé"}\n- Spécialisation : ${specializationId ?? "non confirmée"}\n\n## Démarrage\n\n\`\`\`bash\nnpm install\nnpm run dev\n\`\`\`\n\n## Périmètre généré\n\n${modules.length ? modules.map((module) => `- **${module.title}** — ${module.description}`).join("\n") : "- Aucun module préfabriqué : les modules seront définis à partir des exigences atomiques validées."}\n\nCette version est un squelette applicatif généré à partir du périmètre transmis. Les règles métier, les accès, la persistance, les intégrations et les contrôles de sécurité doivent être implémentés et vérifiés avant toute livraison.\n`,
     },
   ];
 
@@ -131,7 +131,7 @@ export function generateProjectSource(input: ProjectSourceInput): GeneratedProje
     const component = componentName(module.id);
     files.push({
       path: `src/app/modules/${module.id}/page.tsx`,
-      content: `import { ModuleWorkspace } from "@/components/module-workspace";\n\nexport default function ${component}ModulePage() {\n  return (\n    <main>\n      <p className="eyebrow">Module du projet</p>\n      <h1>{${jsString(module.title)}}</h1>\n      <p className="lead">{${jsString(module.description)}}</p>\n      <ModuleWorkspace storageKey={${jsString("merkora-module-" + module.id)}} title={${jsString(module.title)}} description={${jsString(module.description)}} />\n      <p><a href="/">← Retour à l’espace de travail</a></p>\n    </main>\n  );\n}\n`,
+      content: `export default function ${component}ModulePage() {\n  return (\n    <main>\n      <p className="eyebrow">Module du projet</p>\n      <h1>{${jsString(module.title)}}</h1>\n      <p className="lead">{${jsString(module.description)}}</p>\n      <section className="card"><p>Écran initial. Les comportements métier doivent être implémentés depuis les exigences atomiques validées.</p></section>\n      <p><a href="/">← Retour à l’espace de travail</a></p>\n    </main>\n  );\n}\n`,
     });
   }
 
