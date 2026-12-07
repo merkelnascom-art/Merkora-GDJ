@@ -191,33 +191,61 @@ Deno.serve(async (request: Request) => {
     return json({ error: "dispatcher_backend_not_configured" }, 503);
   }
 
-  const userClient = createClient(supabaseUrl, anonKey, {
+  const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { headers: { Authorization: authorization } },
   });
-  const { data: authData, error: authError } = await userClient.auth.getUser(tokenMatch[1]);
-  if (authError || !authData.user) return json({ error: "invalid_user_session" }, 401);
-  const user = authData.user;
+  const isInternalServiceCall = tokenMatch[1] === serviceKey;
 
   let body: unknown;
   try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
   if (!isRecord(body)) return json({ error: "invalid_payload" }, 400);
   const paymentId = body.paymentId;
-  const outboxId = body.outboxId;
+  let outboxId = body.outboxId;
+  const invoiceId = body.invoiceId;
   const staffActionRequested = body.staffActionRequested === true;
   if ((paymentId !== undefined && !isUuid(paymentId)) ||
       (outboxId !== undefined && !isUuid(outboxId)) ||
-      (paymentId === undefined && outboxId === undefined) ||
-      (paymentId !== undefined && outboxId !== undefined)) {
-    return json({ error: "payment_or_outbox_id_required" }, 400);
+      (invoiceId !== undefined && !isUuid(invoiceId)) ||
+      [paymentId, outboxId, invoiceId].filter((value) => value !== undefined).length !== 1) {
+    return json({ error: "payment_outbox_or_invoice_id_required" }, 400);
+  }
+  if (isInternalServiceCall && (typeof invoiceId !== "string" ||
+      paymentId !== undefined || outboxId !== undefined || staffActionRequested)) {
+    return json({ error: "internal_dispatch_invoice_only" }, 400);
   }
 
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { data: isAdminData, error: adminCheckError } = await userClient.rpc("is_merkora_admin");
-  const isAdmin = !adminCheckError && isAdminData === true;
+  let userId: string | null = null;
+  let isAdmin = false;
+  if (!isInternalServiceCall) {
+    const userClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { headers: { Authorization: authorization } },
+    });
+    const { data: authData, error: authError } = await userClient.auth.getUser(tokenMatch[1]);
+    if (authError || !authData.user) return json({ error: "invalid_user_session" }, 401);
+    userId = authData.user.id;
+    const { data: isAdminData, error: adminCheckError } = await userClient.rpc("is_merkora_admin");
+    isAdmin = !adminCheckError && isAdminData === true;
+  }
   if (staffActionRequested && !isAdmin) return json({ error: "authorized_staff_required" }, 403);
+
+  if (typeof invoiceId === "string") {
+    if (!isInternalServiceCall && !isAdmin) {
+      const { data: invoiceOwner, error: ownerError } = await admin
+        .from("client_invoices").select("client_user_id").eq("id", invoiceId).maybeSingle();
+      if (ownerError || !invoiceOwner || invoiceOwner.client_user_id !== userId) {
+        return json({ error: "handoff_owner_mismatch" }, 403);
+      }
+    }
+    const { data: ensured, error: ensureError } = await admin.rpc(
+      "gdj_ensure_factory_handoff_for_paid_invoice",
+      { p_invoice_id: invoiceId },
+    );
+    if (ensureError || !isRecord(ensured) || !isUuid(ensured.outbox_id)) {
+      return json({ error: "paid_invoice_handoff_creation_failed" }, 409);
+    }
+    outboxId = ensured.outbox_id;
+  }
 
   // Fail closed: no automatic or staff-triggered factory work is dispatched
   // until an administrator explicitly enables the audited global AI switch.
@@ -238,7 +266,9 @@ Deno.serve(async (request: Request) => {
   if (typeof outboxId === "string") outboxQuery = outboxQuery.eq("id", outboxId);
   const { data: outbox, error: outboxError } = await outboxQuery.maybeSingle();
   if (outboxError || !outbox) return json({ error: "factory_handoff_not_found" }, 404);
-  if (outbox.client_user_id !== user.id && !isAdmin) return json({ error: "handoff_owner_mismatch" }, 403);
+  if (!isInternalServiceCall && outbox.client_user_id !== userId && !isAdmin) {
+    return json({ error: "handoff_owner_mismatch" }, 403);
+  }
 
   const claimToken = crypto.randomUUID();
   const { data: claim, error: claimError } = await admin.rpc("gdj_claim_factory_handoff", {
