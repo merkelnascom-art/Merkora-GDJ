@@ -469,7 +469,7 @@ Deno.serve(async (request: Request) => {
         }
       }
 
-      if (includedScope.length > 0 && isUuid(outbox.dispatch_budget_approved_by)) {
+      if (includedScope.length > 0 && sourceDossier && source && isUuid(outbox.dispatch_budget_approved_by)) {
         const planPayload = {
           schemaVersion: 1,
           status: "draft_for_review",
