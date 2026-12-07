@@ -1,0 +1,96 @@
+import { createHash } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
+
+type Row = Record<string, unknown>;
+const isRecord = (value: unknown): value is Row => Boolean(value && typeof value === "object" && !Array.isArray(value));
+const canonical = (value: unknown): string => {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new Error("Valeur numérique non finie.");
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (isRecord(value)) return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+  throw new Error("Contenu de plan invalide.");
+};
+const digest = (value: unknown) => createHash("sha256").update(canonical(value)).digest("hex");
+
+export async function POST(request: NextRequest, context: { params: Promise<{ projectId: string }> }) {
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("host");
+  try { if (!origin || !host || new URL(origin).host !== host) return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 }); }
+  catch { return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 }); }
+  await requireMerkoraAdmin();
+  const { projectId } = await context.params;
+  if (!/^[A-Za-z0-9_-]{3,160}$/.test(projectId)) return NextResponse.json({ error: "Identifiant projet invalide." }, { status: 400 });
+  const admin = getSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: "Service sécurisé indisponible." }, { status: 503 });
+
+  const { data: project, error: projectError } = await admin.from("user_projects")
+    .select("id,user_id,title").eq("id", projectId).maybeSingle();
+  if (projectError || !project) return NextResponse.json({ error: "Projet durable introuvable." }, { status: 404 });
+
+  const { data: dossier, error: dossierError } = await admin.from("user_project_dossiers")
+    .select("id,user_id,title,version,payload,journey")
+    .eq("user_id", project.user_id)
+    .eq("payload->>conversationId", projectId)
+    .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  if (dossierError || !dossier || !isRecord(dossier.payload)) {
+    return NextResponse.json({ error: "Dossier source du client introuvable." }, { status: 404 });
+  }
+
+  const source = dossier.payload;
+  const evidence = Array.isArray(source.evidence) ? source.evidence : [];
+  const includedScope = evidence.flatMap((entry) => {
+    if (!isRecord(entry) || entry.status !== "validated" || typeof entry.value !== "string" || !entry.value.trim()) return [];
+    return [{
+      dimension: typeof entry.dimension === "string" ? entry.dimension : "unspecified",
+      value: entry.value.trim().slice(0, 4000),
+      sourceQuote: typeof entry.sourceQuote === "string" ? entry.sourceQuote.slice(0, 4000) : null,
+      sourceMessageId: typeof entry.sourceMessageId === "string" ? entry.sourceMessageId : null,
+    }];
+  }).filter((entry, index, all) => all.findIndex(other => other.dimension === entry.dimension && other.value === entry.value) === index).slice(0, 30);
+
+  if (!includedScope.length) return NextResponse.json({ error: "Aucun élément validé du dossier ne peut encore constituer le périmètre." }, { status: 422 });
+
+  const planPayload = {
+    schemaVersion: 1,
+    status: "draft_for_review",
+    projectId,
+    projectTitle: String(project.title ?? dossier.title).slice(0, 160),
+    sourceDossier: { id: dossier.id, version: Number(dossier.version), journey: dossier.journey ?? "drt" },
+    summary: typeof source.summary === "string" ? source.summary.slice(0, 12000) : null,
+    originalDescription: typeof source.originalDescription === "string" ? source.originalDescription.slice(0, 16000) : null,
+    includedScope,
+    unresolvedQuestions: Array.isArray(source.unresolvedQuestions) ? source.unresolvedQuestions.slice(0, 100) : [],
+    contradictions: Array.isArray(source.contradictions) ? source.contradictions.slice(0, 100) : [],
+    explicitUnknowns: Array.isArray(source.unknowns) ? source.unknowns.slice(0, 100) : [],
+    generatedAt: new Date().toISOString(),
+    generationMethod: "validated_dossier_evidence_only",
+  };
+  const payloadDigest = digest(planPayload);
+  const scopeDigest = digest(includedScope);
+
+  const { data: latest, error: latestError } = await admin.from("project_memory_plan_versions")
+    .select("version,payload_digest,scope_digest,payload")
+    .eq("project_id", projectId).order("version", { ascending: false }).limit(1).maybeSingle();
+  if (latestError) return NextResponse.json({ error: "Lecture des versions de plan impossible." }, { status: 503 });
+  if (latest && latest.payload_digest === payloadDigest && latest.scope_digest === scopeDigest) {
+    return NextResponse.json({ plan: latest, alreadyExists: true });
+  }
+  const version = Number(latest?.version ?? 0) + 1;
+  const { data: created, error: createError } = await admin.from("project_memory_plan_versions").insert({
+    project_id: projectId,
+    version,
+    payload: planPayload,
+    payload_digest: payloadDigest,
+    scope_digest: scopeDigest,
+    created_by: project.user_id,
+  }).select("version,payload,payload_digest,scope_digest,created_at").single();
+  if (createError || !created) return NextResponse.json({ error: "Enregistrement de la version de plan impossible." }, { status: 503 });
+  return NextResponse.json({ plan: created, alreadyExists: false }, { status: 201, headers: { "Cache-Control": "no-store" } });
+}
