@@ -693,6 +693,10 @@ Deno.serve(async (request) => {
     plan: plan.payload,
     taskPlan,
     taskPlanModel: job.manifest.taskPlannerModel,
+    // Bind the runner to the exact OIDC run that claimed this job. The script
+    // uses these values for progress and agent requests; clients cannot choose them.
+    workerRunId: identity.runId,
+    workerRunAttempt: Number(identity.runAttempt),
     tasks: tasks.map((task) => ({
       id: task.id, taskKey: task.task_key, state: task.state,
       dependencies: task.dependencies, evidenceRequired: task.evidence_required,
