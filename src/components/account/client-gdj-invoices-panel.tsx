@@ -21,6 +21,8 @@ type Invoice = {
   created_at: string;
   gdj_payment_enabled: boolean;
   payment_status: string;
+  factory_handoff_status: string | null;
+  factory_job_id: string | null;
   paymentEvaluation: PaymentEvaluation;
   monnizPaymentRequest?: null | { id:string; external_reference:string; payer_name:string; status:string; review_note:string|null; amount_xof:number; created_at:string };
   feexpayPayin?: null | { id:string; reference:string|null; amount_xof:number; provider_status:string; settlement_status:string; created_at:string };
@@ -45,6 +47,11 @@ type Invoice = {
 
 type FactoryPlanView = { version: number; payload: { projectTitle?: string; summary?: string | null; includedScope?: Array<{ dimension: string; value: string }> }; payload_digest: string; scope_digest: string };
 type FactoryPlanState = { plan: FactoryPlanView | null; approval: { id: string; decision: string } | null };
+type FactoryDelivery = {
+  applicationArchive: string;
+  sourceManifest: string;
+  verificationReport: string;
+};
 
 type InvoiceResponse = {
   wallet: { availableGdj: number; equivalentXof: number };
@@ -62,7 +69,9 @@ function handoffLabel(value: string | null | undefined) {
     already_queued: "Fabrication déjà programmée",
     handoff_pending: "Transmission à réconcilier",
     awaiting_plan: "En attente du plan de fabrication",
-    awaiting_approval: "En attente des validations administratives",
+    awaiting_approval: "En attente de la revue humaine finale",
+    ready: "Livrables approuvés · prêts à remettre",
+    delivered: "Livrables remis au client",
     needs_project_link: "Projet à associer au compte",
     building: "Fabrication en cours",
     completed: "Fabrication terminée",
@@ -90,6 +99,8 @@ export function ClientGdjInvoicesPanel() {
   const [factoryPlans, setFactoryPlans] = useState<Record<string, FactoryPlanState>>({});
   const [factoryPlanBusy, setFactoryPlanBusy] = useState("");
   const [factoryConsent, setFactoryConsent] = useState<Record<string, boolean>>({});
+  const [factoryDeliveries, setFactoryDeliveries] = useState<Record<string, FactoryDelivery>>({});
+  const [factoryDeliveryBusy, setFactoryDeliveryBusy] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -134,6 +145,24 @@ export function ClientGdjInvoicesPanel() {
       await loadFactoryPlan(invoice);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Confirmation impossible."); }
     finally { setFactoryPlanBusy(""); }
+  }
+
+  async function loadFactoryDelivery(invoice: Invoice) {
+    setFactoryDeliveryBusy(invoice.id); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/client/invoices/${invoice.id}/factory-delivery`, { cache: "no-store" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.artifacts) {
+        throw new Error(body.error ?? "Les livrables ne sont pas encore disponibles.");
+      }
+      setFactoryDeliveries(current => ({ ...current, [invoice.id]: body.artifacts as FactoryDelivery }));
+      setNotice("Les livrables vérifiés sont disponibles. Les liens sécurisés expirent après dix minutes.");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de récupérer les livrables.");
+    } finally {
+      setFactoryDeliveryBusy("");
+    }
   }
 
   async function payWithFedaPay(invoice: Invoice) {
@@ -377,6 +406,19 @@ export function ClientGdjInvoicesPanel() {
                 <div style={{ marginTop: 4 }}>Référence : {invoice.feexpayPayin.reference ?? "—"} · {formatXof(invoice.feexpayPayin.amount_xof)}</div>
                 <div style={{ marginTop: 4 }}>Confirmé le {new Date(invoice.feexpayPayin.created_at).toLocaleString("fr-FR")}</div>
               </div>}
+              {paid && invoice.factory_job_id && ["ready", "delivered"].includes(invoice.factory_handoff_status ?? "") && <div style={{ marginTop: 12, padding: 13, borderRadius: 12, border: "1px solid rgba(80,180,130,.3)", background: "rgba(40,140,100,.08)" }}>
+                <strong style={{ color: "#b5ead0", fontSize: 12 }}>Livrables de ton projet</strong>
+                <p style={{ color: "#c2d8ce", fontSize: 11, lineHeight: 1.55 }}>La réalisation a été vérifiée et approuvée par MerKora. Tu peux récupérer l'archive du projet et son rapport de vérification.</p>
+                <button type="button" disabled={factoryDeliveryBusy === invoice.id} onClick={() => void loadFactoryDelivery(invoice)} style={{ ...buttonStyle, background: "#176b58", color: "#fff" }}>
+                  {factoryDeliveryBusy === invoice.id ? "Préparation des liens sécurisés…" : "Récupérer les livrables"}
+                </button>
+                {factoryDeliveries[invoice.id] && <div style={{ display: "grid", gap: 7, marginTop: 10, fontSize: 11 }}>
+                  <a href={factoryDeliveries[invoice.id].applicationArchive} target="_blank" rel="noreferrer" style={{ color: "#b5ead0", fontWeight: 800 }}>Télécharger l'archive de l'application ↗</a>
+                  <a href={factoryDeliveries[invoice.id].sourceManifest} target="_blank" rel="noreferrer" style={{ color: "#b5ead0" }}>Consulter le manifeste des sources ↗</a>
+                  <a href={factoryDeliveries[invoice.id].verificationReport} target="_blank" rel="noreferrer" style={{ color: "#b5ead0" }}>Consulter le rapport de vérification ↗</a>
+                </div>}
+              </div>}
+              {paid && invoice.factory_handoff_status === "awaiting_approval" && <p style={{ marginTop: 10, color: "#e4c78f", fontSize: 11 }}>Le projet est fabriqué et attend la revue humaine finale avant remise des livrables.</p>}
               {paid && invoice.payment && <div style={{ padding: 12, borderRadius: 10, background: "rgba(40,140,100,.12)", color: "#b5ead0", fontSize: 12 }}>
                 <strong>Reçu : {invoice.payment.payment_reference}</strong>
                 <div style={{ marginTop: 4 }}>{formatGdj(invoice.payment.amount_gdj)} · {new Date(invoice.payment.created_at).toLocaleString("fr-FR")}</div>
