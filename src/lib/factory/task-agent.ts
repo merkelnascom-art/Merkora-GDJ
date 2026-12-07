@@ -118,6 +118,7 @@ export async function runFactoryTaskAgent(input: {
             "Return complete replacement contents, not diffs. Only write files under src/ or docs/, plus the root README.md when replacing generic starter documentation.",
             "Do not modify package manifests, lockfiles, CI, environment files, database migrations, or deployment configuration.",
             "Implementation and integration tasks must return at least one executable application source file under src/ (TypeScript or JavaScript), not only documentation, styles, or placeholder descriptions.",
+            "Replace the starter src/app/page.tsx with the actual project-specific home and primary workflow. If README.md contains generic scaffold disclaimers, replace it with project-specific setup, implemented features, and honest limitations. Do not leave any starter placeholder markers in the delivered source.",
             "For verification tasks, do not claim tests ran unless actual execution evidence is supplied.",
             "Set ok=true only when the task acceptance criteria and every supplied compiled requirement are met by your output.",
             "Return only the structured result.",
