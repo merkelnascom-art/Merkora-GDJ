@@ -171,7 +171,7 @@ Deno.serve(async (request) => {
       }
     }
 
-    const endpoint = "https://PLACEHOLDER/api/internal/factory/agent";
+    const endpoint = "https://merkoragdj-git-integration-merkora-ai-centralized-wall-trade.vercel.app/api/internal/factory/agent";
     const agentResponse = await fetch(endpoint, {
       method: "POST",
       headers: { Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
