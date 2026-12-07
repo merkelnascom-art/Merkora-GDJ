@@ -14,14 +14,14 @@ const validPlan = {
       id: "r_customer_order",
       category: "workflow",
       statement: "A customer can place an order.",
-      sourceScopeIds: ["req-a"],
+      sourceEvidenceIds: ["req-a"],
       acceptanceCriteria: ["A customer can submit a valid order."],
     },
     {
       id: "r_order_tracking",
       category: "feature",
       statement: "A customer can track an order.",
-      sourceScopeIds: ["req-b"],
+      sourceEvidenceIds: ["req-b"],
       acceptanceCriteria: ["The customer can view the current order status."],
     },
   ],
@@ -67,7 +67,7 @@ describe("validateFactoryTaskPlan", () => {
 
   it("rejects a decomposition that drops validated source evidence", () => {
     const incomplete = structuredClone(validPlan);
-    incomplete.requirements[1].sourceScopeIds = ["req-a"];
+    incomplete.requirements[1].sourceEvidenceIds = ["req-a"];
     expect(() => validateFactoryTaskPlan(incomplete, scope)).toThrow(/source evidence.*not represented/i);
   });
 
