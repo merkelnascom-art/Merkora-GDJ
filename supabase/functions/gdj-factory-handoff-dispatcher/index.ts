@@ -789,7 +789,26 @@ Deno.serve(async (request: Request) => {
     }, 502);
   } catch (error) {
     const code = error instanceof Error ? error.message : "dispatcher_unexpected_error";
-    const safeCode = code.startsWith("github_") || code.startsWith("factory_task_planner_") ? code : "dispatcher_processing_failed";
+    if (code.startsWith("factory_task_plan_blocked_by_unresolved_material_decision")) {
+      try {
+        await finish(
+          "awaiting_prerequisites",
+          null,
+          "factory_task_plan_blocked_by_unresolved_material_decision",
+          "Une décision importante du dossier doit être clarifiée avant la fabrication.",
+        );
+      } catch {
+        return json({ error: "handoff_finalize_failed" }, 503);
+      }
+      return json({
+        status: "awaiting_prerequisites",
+        reason: "factory_task_plan_blocked_by_unresolved_material_decision",
+        fabricationStarted: false,
+        message: "Une décision importante reste ambiguë. Aucun worker ni code de fabrication n'a été lancé.",
+      }, 202);
+    }
+    const safeCode = code.startsWith("github_") || code.startsWith("factory_task_planner_") ||
+      code.startsWith("factory_task_plan_") ? code : "dispatcher_processing_failed";
     try {
       await finish("failed_retryable", null, safeCode, "Le traitement du dossier de lancement a échoué. Une reprise contrôlée est nécessaire.");
     } catch {
