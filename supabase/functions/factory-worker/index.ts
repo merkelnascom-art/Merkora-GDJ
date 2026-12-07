@@ -474,6 +474,38 @@ Deno.serve(async (request) => {
       if (taskPlan.tasks.some((task) => !isRecord(task) || !resultKeys.has(String(task.key)))) {
         return json({ error: "factory_task_result_coverage_incomplete" }, 409);
       }
+      const stateByKey = new Map(taskResults.map((result) =>
+        [String((result as Record<string, unknown>).key), String((result as Record<string, unknown>).state)]
+      ));
+      let allCompleted = true;
+      let hasAwaitingApproval = false;
+      let hasBlocked = false;
+      for (const result of taskResults) {
+        const key = String((result as Record<string, unknown>).key);
+        const state = String((result as Record<string, unknown>).state);
+        const definition = taskDefinitions.get(key);
+        const dependencies = Array.isArray(definition?.dependsOn)
+          ? definition.dependsOn.filter((item): item is string => typeof item === "string") : [];
+        const dependenciesCompleted = dependencies.every((dependency) => stateByKey.get(dependency) === "completed");
+        if (state !== "completed") allCompleted = false;
+        if (state === "awaiting_approval") hasAwaitingApproval = true;
+        if (state === "blocked") hasBlocked = true;
+        if (state === "completed" && !dependenciesCompleted) {
+          return json({ error: "factory_task_dependency_not_completed" }, 409);
+        }
+        if (state === "awaiting_approval" &&
+            (definition?.externalSideEffect !== true || !dependenciesCompleted)) {
+          return json({ error: "factory_task_approval_gate_invalid" }, 409);
+        }
+        if (state === "blocked" && dependenciesCompleted) {
+          return json({ error: "factory_task_blocked_without_dependency" }, 409);
+        }
+      }
+      if (report.taskGraphComplete !== allCompleted ||
+          report.awaitingHumanApproval !== hasAwaitingApproval ||
+          (hasBlocked && !hasAwaitingApproval)) {
+        return json({ error: "factory_task_graph_summary_mismatch" }, 409);
+      }
       const actorId = job.authorized_by ?? job.requested_by;
       if (!isUuid(actorId)) return json({ error: "factory_actor_missing" }, 409);
 
@@ -589,132 +621,7 @@ Deno.serve(async (request) => {
       });
     }
 
-    const { data: tasks, error: tasksError } = await admin
-      .from("project_factory_tasks")
-      .select("id,task_key,state")
-      .eq("job_id", job.id).eq("project_id", job.project_id);
-    if (tasksError || !tasks || tasks.length !== 5) return json({ error: "factory_tasks_incomplete" }, 409);
-    const taskByKey = new Map(tasks.map((task) => [task.task_key, task]));
-    const requiredKeys = [
-      "prepare_specification", "generate_application", "run_quality_checks",
-      "repair_and_retest", "human_delivery_review",
-    ];
-    if (requiredKeys.some((key) => !taskByKey.has(key))) return json({ error: "factory_task_set_invalid" }, 409);
-
-    const actorId = job.authorized_by ?? job.requested_by;
-    if (!isUuid(actorId)) return json({ error: "factory_actor_missing" }, 409);
-    const passed = report.result === "passed";
-    const taskStates = passed
-      ? [
-          ["prepare_specification", "completed"],
-          ["generate_application", "completed"],
-          ["run_quality_checks", "completed"],
-          ["repair_and_retest", "completed"],
-          ["human_delivery_review", "ready"],
-        ] as const
-      : [
-          ["prepare_specification", "completed"],
-          ["generate_application", "completed"],
-          ["run_quality_checks", "failed"],
-          ["repair_and_retest", "blocked"],
-          ["human_delivery_review", "blocked"],
-        ] as const;
-
-    const evidence = [
-      {
-        job_id: job.id, project_id: job.project_id,
-        task_id: taskByKey.get("generate_application")?.id,
-        evidence_type: "artifact", storage_path: `storage://${BUCKET}/${sourcePath}`,
-        content_digest: source.digest,
-        metadata: { sourceManifestPath, generatorVersion: source.generatorVersion, fileCount: source.files.length, moduleIds: source.moduleIds },
-        created_by: actorId,
-      },
-      {
-        job_id: job.id, project_id: job.project_id,
-        task_id: taskByKey.get("run_quality_checks")?.id,
-        evidence_type: "test_result", storage_path: `storage://${BUCKET}/${reportPath}`,
-        content_digest: reportDigest,
-        metadata: { result: report.result, stage: report.stage },
-        created_by: actorId,
-      },
-    ];
-    const { error: evidenceError } = await admin.from("project_factory_evidence").insert(evidence);
-    if (evidenceError) return json({ error: "factory_evidence_persistence_failed" }, 503);
-
-    for (const [key, state] of taskStates) {
-      const task = taskByKey.get(key);
-      if (!task) return json({ error: "factory_task_missing", taskKey: key }, 409);
-      const { error } = await admin.from("project_factory_tasks")
-        .update({ state, updated_at: new Date().toISOString() })
-        .eq("id", task.id).eq("job_id", job.id);
-      if (error) return json({ error: "factory_task_state_persistence_failed", taskKey: key }, 503);
-    }
-
-    const finalManifest = {
-      ...job.manifest,
-      sourcePath, sourceManifestPath, reportPath,
-      sourceDigest: source.digest, reportDigest, archiveDigest,
-      generatorVersion: source.generatorVersion,
-      generatedFileCount: source.files.length,
-      generatedModuleIds: source.moduleIds,
-      buildResult: passed ? "passed" : "failed",
-      buildStage: report.stage,
-      buildLogs: safeLog(report.logs),
-      implementationLevel: "scaffold",
-      fullBusinessLogicImplementationPending: true,
-      deployment: "not_started",
-      deliveryRequiresHumanReview: true,
-    };
-    const finalStatus = passed ? "awaiting_approval" : "failed";
-    const { data: updatedJob, error: updateError } = await admin
-      .from("project_factory_jobs")
-      .update({ status: finalStatus, manifest: finalManifest, updated_at: new Date().toISOString() })
-      .eq("id", job.id).eq("project_id", job.project_id).eq("status", "building")
-      .select("id,status").maybeSingle();
-    if (updateError || !updatedJob) return json({ error: "factory_final_status_persistence_failed" }, 503);
-
-    const { error: eventError } = await admin.from("project_memory_events").insert({
-      project_id: job.project_id,
-      event_type: passed ? "evidence_recorded" : "task_failed",
-      actor_user_id: null,
-      actor_role: "system",
-      correlation_id: job.correlation_id,
-      plan_version: job.plan_version,
-      task_key: passed ? "human_delivery_review" : "run_quality_checks",
-      summary: passed
-        ? "Le squelette applicatif a été généré et compilé dans un Sandbox isolé ; la logique métier complète et la livraison restent en attente."
-        : "La compilation du squelette applicatif a échoué ; les journaux et artefacts sont conservés pour correction.",
-      payload: { sourceDigest: source.digest, reportDigest, buildStage: report.stage, githubRunId: identity.runId },
-    });
-    if (eventError) return json({ error: "factory_audit_event_persistence_failed", status: finalStatus }, 503);
-    if (isUuid(job.manifest.outboxId)) {
-      const { data: outboxUpdated, error: outboxError } = await admin
-        .from("gdj_factory_handoff_outbox")
-        .update({
-          status: passed ? "awaiting_approval" : "blocked",
-          last_error_code: passed ? null : "factory_build_failed",
-          last_error: passed ? null : "La compilation du squelette applicatif a échoué.",
-          processed_at: new Date().toISOString(),
-        })
-        .eq("id", job.manifest.outboxId)
-        .eq("factory_job_id", job.id)
-        .eq("status", "dispatched")
-        .select("id").maybeSingle();
-      if (outboxError || !outboxUpdated) {
-        return json({ error: "factory_handoff_completion_status_persistence_failed", status: finalStatus }, 503);
-      }
-    }
-
-    return json({
-      completed: true,
-      status: finalStatus,
-      buildPassed: passed,
-      deployed: false,
-      humanReviewRequired: true,
-      implementationLevel: "scaffold",
-      sourceDigest: source.digest,
-      reportDigest,
-    });
+    return json({ error: "unsupported_factory_report_schema" }, 400);
   }
 
   // Fail closed unless the job declares the supported generic task executor
