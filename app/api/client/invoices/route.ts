@@ -176,16 +176,23 @@ export async function GET() {
     });
     const invoiceHandoff = handoffByInvoice.get(String(invoice.id));
     const invoicePayment = paymentByInvoice.get(String(invoice.id)) ?? null;
+    const factoryHandoffStatus = invoiceHandoff
+      ? String(invoiceHandoff.status) : invoicePayment?.factory_handoff_status ?? null;
+    const factoryJobId = invoiceHandoff && typeof invoiceHandoff.factory_job_id === "string"
+      ? invoiceHandoff.factory_job_id : invoicePayment?.factory_job_id ?? null;
     return {
       ...invoice,
       amountXof,
       amountGdj: amountXof * 4,
       availableGdj,
       paymentEvaluation: evaluation,
-      factory_handoff_status: invoiceHandoff ? String(invoiceHandoff.status) : invoicePayment?.factory_handoff_status ?? null,
-      factory_job_id: invoiceHandoff && typeof invoiceHandoff.factory_job_id === "string"
-        ? invoiceHandoff.factory_job_id : invoicePayment?.factory_job_id ?? null,
-      payment: invoicePayment,
+      factory_handoff_status: factoryHandoffStatus,
+      factory_job_id: factoryJobId,
+      payment: invoicePayment ? {
+        ...invoicePayment,
+        factory_handoff_status: factoryHandoffStatus,
+        factory_job_id: factoryJobId,
+      } : null,
       monnizPaymentRequest: latestMonnizRequestByInvoice.get(String(invoice.id)) ?? null,
       feexpayPayin: latestFeexpayPayinByInvoice.get(String(invoice.id)) ?? null,
     };
