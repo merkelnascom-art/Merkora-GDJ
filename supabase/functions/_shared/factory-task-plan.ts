@@ -212,6 +212,9 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   if (implementationTasks.length === 0) {
     throw new Error("Generated task plan must include implementation or integration work.");
   }
+  if (implementationTasks.some((task) => !task.evidenceRequired)) {
+    throw new Error("Every implementation and integration task must require acceptance evidence.");
+  }
 
   const verificationTasks = tasks.filter((task) => task.kind === "verification");
   if (verificationTasks.length === 0) {
@@ -219,6 +222,13 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   }
   if (verificationTasks.some((task) => !task.evidenceRequired)) {
     throw new Error("Every verification task must require acceptance evidence.");
+  }
+  const verifiedRequirementIds = new Set(verificationTasks.flatMap((task) => task.requirementIds));
+  const unverifiedRequirements = requirementIds.filter((id) => !verifiedRequirementIds.has(id));
+  if (unverifiedRequirements.length > 0) {
+    throw new Error(
+      `Verification tasks must cover every compiled requirement: ${unverifiedRequirements.join(", ")}.`,
+    );
   }
 
   // A verification task must be downstream of every implementation/integration
