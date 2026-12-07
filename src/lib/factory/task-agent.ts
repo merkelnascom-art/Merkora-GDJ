@@ -116,6 +116,7 @@ export async function runFactoryTaskAgent(input: {
             "Never publish, deploy, send messages, spend money, delete data, or call external services.",
             "Return complete replacement contents, not diffs. Only write files under src/ or docs/.",
             "Do not modify package manifests, lockfiles, CI, environment files, database migrations, or deployment configuration.",
+            "Implementation and integration tasks must return at least one executable application source file under src/ (TypeScript or JavaScript), not only documentation, styles, or placeholder descriptions.",
             "For verification tasks, do not claim tests ran unless actual execution evidence is supplied.",
             "Set ok=true only when the task acceptance criteria and every supplied compiled requirement are met by your output.",
             "Return only the structured result.",
@@ -171,9 +172,16 @@ export async function runFactoryTaskAgent(input: {
     return { type: entry.type.slice(0, 60), name: entry.name.slice(0, 160), content: entry.content };
   });
 
+  const implementationTask = input.task.kind === "implementation" || input.task.kind === "integration";
+  const hasExecutableApplicationSource = files.some((file) =>
+    /^src\/.+\.(?:ts|tsx|js|jsx)$/i.test(file.path) && !file.path.endsWith(".d.ts")
+  );
+  if (result.ok === true && implementationTask && !hasExecutableApplicationSource) {
+    throw new Error("factory_task_agent_implementation_source_missing");
+  }
   if (result.ok === true &&
       ((input.task.evidenceRequired && evidence.length === 0) ||
-        ((input.task.kind === "implementation" || input.task.kind === "integration") && files.length === 0))) {
+        (implementationTask && files.length === 0))) {
     throw new Error("factory_task_agent_acceptance_evidence_missing");
   }
   return { ok: result.ok, summary: result.summary.slice(0, 2000), files, evidence };
