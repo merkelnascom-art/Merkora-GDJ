@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 import { buildFactoryJobPayload, type VerifiedFactoryHandoff } from "../_shared/factory-handoff-job.ts";
+import { generateFactoryTaskPlan } from "../_shared/factory-task-planner.ts";
+import { validateFactoryTaskPlan, type FactoryTaskPlan } from "../_shared/factory-task-plan.ts";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_OWNER = "merkelnascom-art";
@@ -521,6 +523,7 @@ Deno.serve(async (request: Request) => {
     }
 
     let verified: VerifiedFactoryHandoff | null = null;
+    let verifiedPlanPayload: JsonRecord | null = null;
     for (const plan of plans) {
       if (!isRecord(plan.payload) || !Array.isArray(plan.payload.includedScope) ||
           plan.payload.includedScope.length < 1 || plan.payload.includedScope.length > 30 ||
@@ -548,27 +551,30 @@ Deno.serve(async (request: Request) => {
           aiProcessingConsent: row.ai_processing_consent === true,
         }];
       });
-      try {
-        verified = {
-          outboxId: outbox.id,
-          invoiceId: invoice.id,
-          clientUserId: payment.client_user_id,
-          projectId: project.id,
-          planVersion: Number(plan.version),
-          planDigest: plan.payload_digest,
-          scopeDigest: plan.scope_digest,
-          approvals,
-          launchMode,
-        };
-        // This call rejects duplicate, missing or mismatched required approvals and consent.
-        buildFactoryJobPayload(verified);
-        break;
-      } catch {
-        verified = null;
+      const requiredKinds = ["client_scope", "admin_review", "execution_authorization"] as const;
+      const approvalCounts = new Map<string, number>();
+      for (const approval of approvals) {
+        approvalCounts.set(approval.kind, (approvalCounts.get(approval.kind) ?? 0) + 1);
       }
+      if (requiredKinds.some((kind) => approvalCounts.get(kind) !== 1)) continue;
+      if (!approvals.some((approval) => approval.kind === "client_scope" && approval.aiProcessingConsent)) continue;
+
+      verified = {
+        outboxId: outbox.id,
+        invoiceId: invoice.id,
+        clientUserId: payment.client_user_id,
+        projectId: project.id,
+        planVersion: Number(plan.version),
+        planDigest: plan.payload_digest,
+        scopeDigest: plan.scope_digest,
+        approvals,
+        launchMode,
+      };
+      verifiedPlanPayload = plan.payload;
+      break;
     }
 
-    if (!verified) {
+    if (!verified || !verifiedPlanPayload) {
       await finish("awaiting_prerequisites", null, "approvals_or_plan_missing", "Le plan exact et ses trois validations sont incomplets.");
       return json({ status: "awaiting_prerequisites", reason: "approvals_or_plan_missing" }, 202);
     }
@@ -579,102 +585,120 @@ Deno.serve(async (request: Request) => {
       Number.isSafeInteger(Number(claim.dispatch_budget_limit_xof)) &&
       Number(claim.dispatch_budget_limit_xof) > 0,
     );
-    if (launchMode === "staff_required" && !staffActionRequested) {
-      const payload = buildFactoryJobPayload(verified);
-      const { data: created, error: createError } = await admin.rpc("create_factory_job_with_tasks", {
-        p_job: payload.job,
-        p_tasks: payload.tasks,
-      });
-      let jobId = isRecord(created) && typeof created.job_id === "string" ? created.job_id : null;
-      if (createError) {
-        const { data: existing } = await admin.from("project_factory_jobs")
-          .select("id,plan_digest,scope_digest,manifest,status")
-          .eq("project_id", project.id)
-          .eq("correlation_id", outbox.id)
-          .maybeSingle();
-        if (existing && existing.plan_digest === verified.planDigest &&
-            existing.scope_digest === verified.scopeDigest &&
-            isRecord(existing.manifest) && existing.manifest.outboxId === outbox.id) {
-          jobId = existing.id;
-        }
-      }
-      if (!jobId) {
-        await finish("failed_retryable", null, "factory_job_creation_failed", "La création atomique du dossier de fabrication a échoué.");
-        return json({ status: "failed_retryable", reason: "factory_job_creation_failed" }, 503);
-      }
-      await finish("awaiting_staff", jobId);
-      return json({ status: "awaiting_staff", factoryJobId: jobId }, 202);
+    if (!budgetApproved) {
+      await finish("awaiting_cost_authorization", null, "dispatch_budget_not_approved", "L'autorisation du budget externe doit être enregistrée avant toute génération IA de tâches ou exécution.");
+      return json({ status: "awaiting_cost_authorization", reason: "dispatch_budget_not_approved", taskPlanningStarted: false }, 202);
     }
 
-    if (launchMode === "staff_required" && !isAdmin) {
+    if (launchMode === "staff_required" && staffActionRequested && !isAdmin) {
       await finish("blocked", null, "staff_not_authorized", "Le déclenchement exige un membre du personnel autorisé.");
       return json({ status: "blocked", reason: "staff_not_authorized" }, 403);
     }
 
-    if (!budgetApproved) {
-      const payload = buildFactoryJobPayload(verified);
+    const { data: existingJob, error: existingJobError } = await admin
+      .from("project_factory_jobs")
+      .select("id,plan_digest,scope_digest,status,manifest")
+      .eq("project_id", project.id)
+      .eq("correlation_id", outbox.id)
+      .maybeSingle();
+    if (existingJobError) {
+      await finish("failed_retryable", null, "factory_job_lookup_failed", "La vérification d'un travail de fabrication existant a échoué.");
+      return json({ status: "failed_retryable", reason: "factory_job_lookup_failed" }, 503);
+    }
+
+    let taskPlan: FactoryTaskPlan;
+    let taskPlanModel: string;
+    let taskPlanCreatedAt: string;
+    if (existingJob) {
+      if (existingJob.plan_digest !== verified.planDigest ||
+          existingJob.scope_digest !== verified.scopeDigest ||
+          !isRecord(existingJob.manifest) ||
+          !isRecord(existingJob.manifest.taskPlan) ||
+          typeof existingJob.manifest.taskPlanDigest !== "string" ||
+          typeof existingJob.manifest.taskPlannerModel !== "string" ||
+          typeof existingJob.manifest.taskPlanCreatedAt !== "string") {
+        await finish("blocked", existingJob.id, "existing_factory_job_plan_mismatch", "Un travail antérieur existe avec un plan de tâches absent ou différent. Réconciliation administrative requise.");
+        return json({ status: "blocked", factoryJobId: existingJob.id, reason: "existing_factory_job_plan_mismatch" }, 409);
+      }
+      taskPlan = validateFactoryTaskPlan(existingJob.manifest.taskPlan, verifiedPlanPayload.includedScope);
+      const storedTaskPlanDigest = await digest(taskPlan);
+      if (storedTaskPlanDigest !== existingJob.manifest.taskPlanDigest) {
+        await finish("blocked", existingJob.id, "existing_factory_task_plan_digest_mismatch", "L'empreinte du plan de tâches enregistré ne correspond plus à son contenu.");
+        return json({ status: "blocked", factoryJobId: existingJob.id, reason: "existing_factory_task_plan_digest_mismatch" }, 409);
+      }
+      taskPlanModel = existingJob.manifest.taskPlannerModel;
+      taskPlanCreatedAt = existingJob.manifest.taskPlanCreatedAt;
+    } else {
+      const generated = await generateFactoryTaskPlan(verifiedPlanPayload);
+      taskPlan = generated.plan;
+      taskPlanModel = generated.model;
+      taskPlanCreatedAt = new Date().toISOString();
+    }
+
+    const taskPlanDigest = await digest(taskPlan);
+    const payload = buildFactoryJobPayload(verified, taskPlan, {
+      digest: taskPlanDigest,
+      model: taskPlanModel,
+      createdAt: taskPlanCreatedAt,
+    });
+
+    let jobId = existingJob?.id ?? null;
+    if (!jobId) {
       const { data: created, error: createError } = await admin.rpc("create_factory_job_with_tasks", {
         p_job: payload.job,
         p_tasks: payload.tasks,
       });
-      let jobId = isRecord(created) && typeof created.job_id === "string" ? created.job_id : null;
-      if (createError) {
-        const { data: existing } = await admin.from("project_factory_jobs")
-          .select("id,plan_digest,scope_digest,manifest,status")
+      jobId = isRecord(created) && typeof created.job_id === "string" ? created.job_id : null;
+      if (!jobId && createError) {
+        const { data: racedJob } = await admin.from("project_factory_jobs")
+          .select("id,plan_digest,scope_digest,manifest")
           .eq("project_id", project.id)
           .eq("correlation_id", outbox.id)
           .maybeSingle();
-        if (existing && existing.plan_digest === verified.planDigest &&
-            existing.scope_digest === verified.scopeDigest &&
-            isRecord(existing.manifest) && existing.manifest.outboxId === outbox.id) {
-          jobId = existing.id;
+        if (racedJob && racedJob.plan_digest === verified.planDigest &&
+            racedJob.scope_digest === verified.scopeDigest &&
+            isRecord(racedJob.manifest) &&
+            racedJob.manifest.taskPlanDigest === taskPlanDigest) {
+          jobId = racedJob.id;
         }
       }
-      if (!jobId) {
-        await finish("failed_retryable", null, "factory_job_creation_failed", "La création atomique du dossier de fabrication a échoué.");
-        return json({ status: "failed_retryable", reason: "factory_job_creation_failed" }, 503);
-      }
-      await finish("awaiting_cost_authorization", jobId);
-      return json({ status: "awaiting_cost_authorization", factoryJobId: jobId }, 202);
     }
 
-    const payload = buildFactoryJobPayload(verified);
-    const { data: created, error: createError } = await admin.rpc("create_factory_job_with_tasks", {
-      p_job: payload.job,
-      p_tasks: payload.tasks,
-    });
-    let jobId = isRecord(created) && typeof created.job_id === "string" ? created.job_id : null;
-    if (createError) {
-      const { data: existing } = await admin.from("project_factory_jobs")
-        .select("id,plan_digest,scope_digest,manifest,status")
-        .eq("project_id", project.id)
-        .eq("correlation_id", outbox.id)
-        .maybeSingle();
-      if (existing && existing.plan_digest === verified.planDigest &&
-          existing.scope_digest === verified.scopeDigest &&
-          isRecord(existing.manifest) && existing.manifest.outboxId === outbox.id) {
-        jobId = existing.id;
-      }
-    }
     if (!jobId) {
-      await finish("failed_retryable", null, "factory_job_creation_failed", "La création atomique du dossier de fabrication a échoué.");
+      await finish("failed_retryable", null, "factory_job_creation_failed", "La création atomique du travail et de ses tâches IA a échoué.");
       return json({ status: "failed_retryable", reason: "factory_job_creation_failed" }, 503);
     }
 
-    const dispatch = await dispatchWorkflow(project.id, jobId);
-    if (dispatch === "dispatched") {
-      await finish("dispatched", jobId);
-      return json({ status: "dispatched", factoryJobId: jobId, sandboxStarted: false, message: "GitHub Actions a accepté la demande. Le worker doit encore vérifier et réclamer le dossier." }, 202);
+    if (launchMode === "staff_required" && !staffActionRequested) {
+      await finish("awaiting_staff", jobId);
+      return json({
+        status: "awaiting_staff",
+        factoryJobId: jobId,
+        taskPlanReady: true,
+        taskCount: taskPlan.tasks.length,
+        taskPlanDigest,
+        executionStarted: false,
+      }, 202);
     }
-    if (dispatch === "unknown") {
-      await finish("dispatch_unknown", jobId, "github_dispatch_outcome_unknown", "Résultat GitHub incertain. Vérifier Actions avant toute nouvelle tentative.");
-      return json({ status: "dispatch_unknown", factoryJobId: jobId, message: "Vérification manuelle de GitHub Actions requise avant une reprise." }, 202);
-    }
-    await finish("failed_retryable", jobId, "github_dispatch_rejected", "GitHub a refusé le déclenchement ; le dossier reste en attente.");
-    return json({ status: "failed_retryable", factoryJobId: jobId, reason: "github_dispatch_rejected" }, 502);
+
+    // The independent decomposition is persisted. The legacy worker still only
+    // understands a fixed scaffold workflow, so never dispatch it as if it could
+    // execute this project-specific task graph.
+    await finish("queued", jobId);
+    return json({
+      status: "queued",
+      factoryJobId: jobId,
+      taskPlanReady: true,
+      taskCount: taskPlan.tasks.length,
+      taskPlanDigest,
+      taskPlannerModel: taskPlanModel,
+      executionStarted: false,
+      next: "generic_task_executor_required",
+      message: "Le découpage autonome est enregistré. L'exécution est volontairement suspendue jusqu'à l'activation du moteur générique de tâches.",
+    }, 202);
   } catch (error) {
     const code = error instanceof Error ? error.message : "dispatcher_unexpected_error";
-    const safeCode = code.startsWith("github_") ? code : "dispatcher_processing_failed";
+    const safeCode = code.startsWith("github_") || code.startsWith("factory_task_planner_") ? code : "dispatcher_processing_failed";
     try {
       await finish("failed_retryable", null, safeCode, "Le traitement du dossier de lancement a échoué. Une reprise contrôlée est nécessaire.");
     } catch {
