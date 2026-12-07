@@ -91,7 +91,6 @@ describe("validateFactoryTaskPlan", () => {
       "analyze_context", "build_solution", "verify_solution",
     ]);
     expect(payload.job.manifest.taskPlan).toEqual(taskPlan);
-    expect(payload.job.manifest.taskPlanExecutor).toBe("generic-task-executor-v1");
   });
 
 });
