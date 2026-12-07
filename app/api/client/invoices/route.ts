@@ -39,7 +39,7 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(200),
     supabase.from("gdj_factory_handoff_outbox")
-      .select("invoice_payment_id,status,factory_job_id")
+      .select("invoice_id,invoice_payment_id,status,factory_job_id")
       .eq("client_user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(200),
@@ -98,7 +98,11 @@ export async function GET() {
     linesByPayment.set(key, [...(linesByPayment.get(key) ?? []), line]);
   }
   const handoffByPayment = new Map<string, (typeof handoffs)[number]>();
-  for (const handoff of handoffs) handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
+  const handoffByInvoice = new Map<string, (typeof handoffs)[number]>();
+  for (const handoff of handoffs) {
+    if (handoff.invoice_payment_id) handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
+    handoffByInvoice.set(String(handoff.invoice_id), handoff);
+  }
   type InvoicePaymentView = {
     id: string; invoice_id: string; payment_reference: string;
     amount_gdj: number; amount_xof: number; status: string; created_at: string;
@@ -166,13 +170,18 @@ export async function GET() {
       quoteAccepted: enabled,
       invoiceStatus: paymentStatus === "paid" || paymentStatus === "void" ? paymentStatus : "unpaid",
     });
+    const invoiceHandoff = handoffByInvoice.get(String(invoice.id));
+    const invoicePayment = paymentByInvoice.get(String(invoice.id)) ?? null;
     return {
       ...invoice,
       amountXof,
       amountGdj: amountXof * 4,
       availableGdj,
       paymentEvaluation: evaluation,
-      payment: paymentByInvoice.get(String(invoice.id)) ?? null,
+      factory_handoff_status: invoiceHandoff ? String(invoiceHandoff.status) : invoicePayment?.factory_handoff_status ?? null,
+      factory_job_id: invoiceHandoff && typeof invoiceHandoff.factory_job_id === "string"
+        ? invoiceHandoff.factory_job_id : invoicePayment?.factory_job_id ?? null,
+      payment: invoicePayment,
       monnizPaymentRequest: latestMonnizRequestByInvoice.get(String(invoice.id)) ?? null,
       feexpayPayin: latestFeexpayPayinByInvoice.get(String(invoice.id)) ?? null,
     };
