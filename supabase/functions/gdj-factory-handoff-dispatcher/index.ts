@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 import { buildFactoryJobPayload, type VerifiedFactoryHandoff } from "../_shared/factory-handoff-job.ts";
 import { validateFactoryTaskPlan, type FactoryTaskPlan } from "../_shared/factory-task-plan.ts";
+import { buildFactoryScope } from "../_shared/factory-plan-scope.ts";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_OWNER = "merkelnascom-art";
@@ -506,33 +507,7 @@ Deno.serve(async (request: Request) => {
         .maybeSingle();
 
       const source = isRecord(sourceDossier?.payload) ? sourceDossier.payload : null;
-      const rawEvidence = source?.evidence;
-      const includedScope: Array<Record<string, unknown>> = [];
-      const seenScope = new Set<string>();
-      if (!sourceDossierError && sourceDossier && source && Array.isArray(rawEvidence)) {
-        for (const entry of rawEvidence) {
-          if (!isRecord(entry) || entry.status !== "validated" ||
-              typeof entry.value !== "string" || !entry.value.trim()) continue;
-          const value = entry.value.trim().slice(0, 4000);
-          const dimension = typeof entry.dimension === "string" && entry.dimension.trim()
-            ? entry.dimension.trim().slice(0, 60)
-            : "unspecified";
-          const key = dimension + "\u0000" + value;
-          if (seenScope.has(key)) continue;
-          seenScope.add(key);
-          if (includedScope.length >= 30) break;
-          const excerpt = value.replace(/\s+/g, " ").slice(0, 72);
-          includedScope.push({
-            id: "scope-" + (includedScope.length + 1),
-            title: (dimension + ": " + excerpt).slice(0, 100) || "Élément de périmètre",
-            description: value.slice(0, 500),
-            dimension,
-            value,
-            sourceQuote: typeof entry.sourceQuote === "string" ? entry.sourceQuote.slice(0, 4000) : null,
-            sourceMessageId: typeof entry.sourceMessageId === "string" ? entry.sourceMessageId : null,
-          });
-        }
-      }
+      const includedScope = buildFactoryScope(source?.evidence);
 
       if (includedScope.length > 0 && sourceDossier && source && isUuid(outbox.dispatch_budget_approved_by)) {
         const planPayload = {
