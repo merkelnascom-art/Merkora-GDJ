@@ -115,7 +115,7 @@ export function ClientGdjInvoicesPanel() {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Lecture du plan impossible.");
       setFactoryPlans(current => ({ ...current, [invoice.id]: { plan: body.plan ?? null, approval: body.approval ?? null } }));
-      if (!body.plan) setNotice("Le plan de fabrication n'est pas encore préparé par l'équipe MerKora.");
+      if (!body.plan) setNotice("MerKora prépare automatiquement le plan de fabrication à partir des éléments validés de ton dossier.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Lecture du plan impossible."); }
     finally { setFactoryPlanBusy(""); }
   }
@@ -359,7 +359,7 @@ export function ClientGdjInvoicesPanel() {
                     </button>
                   </>}
                 </>}
-                {!factoryPlans[invoice.id]?.plan && <p style={{ color: "#aaa5ba", fontSize: 11, lineHeight: 1.5 }}>Le plan sera visible ici dès que l'équipe aura préparé sa première version à partir des éléments validés du dossier.</p>}
+                {!factoryPlans[invoice.id]?.plan && <p style={{ color: "#aaa5ba", fontSize: 11, lineHeight: 1.5 }}>Le plan apparaîtra ici dès que MerKora aura généré sa première version à partir des éléments validés du dossier.</p>}
               </div>
 
               {!paid && invoice.monnizPaymentRequest?.status === "pending_review" && <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: "rgba(18,107,250,.12)", color: "#d5e2ff", fontSize: 12 }}>
