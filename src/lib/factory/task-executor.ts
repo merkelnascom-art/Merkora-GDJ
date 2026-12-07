@@ -22,7 +22,7 @@ export type FactoryTaskExecutorOptions = {
   tasks: readonly FactoryTaskDefinition[];
   initialStates?: ReadonlyMap<string, FactoryTaskRuntimeState>;
   maxAttempts?: number;
-  execute: (task: FactoryTaskDefinition, priorResults: ReadonlyMap<string, FactoryTaskOutcome>) => Promise<FactoryTaskOutcome>;
+  execute: (task: FactoryTaskDefinition, priorResults: ReadonlyMap<string, FactoryTaskOutcome>, attempt: number, previousFailure?: string) => Promise<FactoryTaskOutcome>;
   onStateChange?: (key: string, state: FactoryTaskRuntimeState, detail?: string) => Promise<void>;
 };
 
@@ -66,22 +66,25 @@ export async function executeFactoryTaskGraph(
     const next = plan.runnable[0];
     if (!next) break;
     let outcome: FactoryTaskOutcome | null = null;
+    let previousFailure: string | undefined;
     let attempts = 0;
     await options.onStateChange?.(next.key, "in_progress");
     while (attempts < maxAttempts) {
       attempts += 1;
       try {
-        const candidate = await options.execute(next, results);
+        const candidate = await options.execute(next, results, attempts, previousFailure);
         if (!candidate || typeof candidate.ok !== "boolean" || typeof candidate.summary !== "string" ||
             !Array.isArray(candidate.evidence)) throw new Error("Task executor returned an invalid result.");
         outcome = candidate;
         if (candidate.ok) break;
+        previousFailure = candidate.summary;
       } catch (error) {
         outcome = {
           ok: false,
           summary: error instanceof Error ? error.message.slice(0, 1000) : "Task execution failed.",
           evidence: [],
         };
+        previousFailure = outcome.summary;
       }
     }
 
