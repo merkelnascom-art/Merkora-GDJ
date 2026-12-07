@@ -138,7 +138,7 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   const allowedRequirementIds = new Set(requirementIds);
 
   if (!Array.isArray(source.tasks) || source.tasks.length < 1 || source.tasks.length > 500) {
-    throw new Error("Factory task count must be between 1 and 20.");
+    throw new Error("Factory task count must be between 1 and 500.");
   }
 
   const tasks: FactoryTaskDefinition[] = source.tasks.map((rawTask, index) => {
