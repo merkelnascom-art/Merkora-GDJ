@@ -137,8 +137,8 @@ Deno.serve(async (request) => {
     const detail = typeof body.detail === "string" ? body.detail.slice(0, 500) : "";
     const { error: updateError } = await admin.from("project_factory_tasks")
       .update({
-        state,
-        last_error_safe: state === "failed" || state === "blocked" ? detail || state : null,
+        state: state === "awaiting_approval" ? "blocked" : state,
+        last_error_safe: state === "failed" || state === "blocked" || state === "awaiting_approval" ? detail || state : null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", task.id).eq("job_id", job.id);
@@ -333,8 +333,8 @@ Deno.serve(async (request) => {
         awaitingApproval ||= state === "awaiting_approval";
         const { error: stateError } = await admin.from("project_factory_tasks")
           .update({
-            state,
-            last_error_safe: state === "failed" ? String(result.summary).slice(0, 500) : null,
+            state: state === "awaiting_approval" ? "blocked" : state,
+            last_error_safe: state === "failed" || state === "blocked" || state === "awaiting_approval" ? String(result.summary).slice(0, 500) : null,
             updated_at: new Date().toISOString(),
           })
           .eq("id", row.id).eq("job_id", job.id);
