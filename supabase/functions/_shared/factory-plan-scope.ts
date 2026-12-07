@@ -40,14 +40,14 @@ export function buildFactoryScope(evidence: unknown): FactoryScopeItem[] {
     if (value.length > 16_000 || dimension.length > 60 ||
         (sourceQuote !== null && sourceQuote.length > 16_000) ||
         (sourceMessageId !== null && sourceMessageId.length > 120)) {
-      throw new Error("Une preuve validée du dossier dépasse la limite de conservation intégrale.");
+      throw new Error("factory_dossier_evidence_item_too_large: une preuve validée dépasse la limite de conservation intégrale.");
     }
     const dedupeKey = dimension + "\u0000" + value;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
     totalCharacters += value.length + (sourceQuote?.length ?? 0);
     if (totalCharacters > 100_000 || evidenceIndex >= 200) {
-      throw new Error("Le dossier dépasse la capacité sûre de compilation des preuves. Aucune preuve n'a été supprimée.");
+      throw new Error("factory_dossier_evidence_capacity_exceeded: le dossier dépasse la capacité sûre de compilation des preuves. Aucune preuve n'a été supprimée.");
     }
     evidenceIndex += 1;
     const items = groups.get(dimension) ?? [];
@@ -56,7 +56,7 @@ export function buildFactoryScope(evidence: unknown): FactoryScopeItem[] {
   }
 
   if (groups.size > 30) {
-    throw new Error("Le dossier contient plus de 30 dimensions distinctes. Une consolidation du dossier est nécessaire avant fabrication.");
+    throw new Error("factory_dossier_too_many_dimensions: le dossier contient plus de 30 dimensions distinctes. Une consolidation est nécessaire avant fabrication.");
   }
 
   return Array.from(groups, ([dimension, evidenceItems], index) => {
