@@ -38,8 +38,12 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
         try {
           const response = await fetch("/api/admin/factory/projects/" + encodeURIComponent(row.projectId!) + "/plan", { cache: "no-store" });
           if (!response.ok) return null;
-          const body = await response.json();
-          if (!body.plan) return null;
+          let body = await response.json();
+          if (!body.plan) {
+            const generated = await fetch("/api/admin/factory/projects/" + encodeURIComponent(row.projectId!) + "/plan", { method: "POST" });
+            if (!generated.ok) return null;
+            body = await generated.json();
+          }
           const approvals = Object.fromEntries((Array.isArray(body.approvals) ? body.approvals : []).filter((item: { decision?: string }) => item.decision === "approved").map((item: { approval_kind: string }) => [item.approval_kind, true]));
           return { requestId: row.requestId, plan: body.plan, approvals };
         } catch { return null; }
