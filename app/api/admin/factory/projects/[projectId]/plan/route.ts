@@ -74,15 +74,18 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
     projectId,
     projectTitle: String(project.title ?? dossier.title).slice(0, 160),
     sourceDossier: { id: dossier.id, version: Number(dossier.version), journey: dossier.journey ?? "drt" },
-    summary: typeof source.summary === "string" ? source.summary.slice(0, 12000) : null,
-    originalDescription: typeof source.originalDescription === "string" ? source.originalDescription.slice(0, 16000) : null,
+    summary: typeof source.summary === "string" ? source.summary : null,
+    originalDescription: typeof source.originalDescription === "string" ? source.originalDescription : null,
     includedScope,
-    unresolvedQuestions: Array.isArray(source.unresolvedQuestions) ? source.unresolvedQuestions.slice(0, 100) : [],
-    contradictions: Array.isArray(source.contradictions) ? source.contradictions.slice(0, 100) : [],
-    explicitUnknowns: Array.isArray(source.unknowns) ? source.unknowns.slice(0, 100) : [],
+    unresolvedQuestions: Array.isArray(source.unresolvedQuestions) ? source.unresolvedQuestions : [],
+    contradictions: Array.isArray(source.contradictions) ? source.contradictions : [],
+    explicitUnknowns: Array.isArray(source.unknowns) ? source.unknowns : [],
     sourceDossierUpdatedAt: dossier.updated_at ?? null,
     generationMethod: "validated_dossier_evidence_only",
   };
+  if (JSON.stringify(planPayload).length > 120000) {
+    return NextResponse.json({ error: "Le dossier dépasse la capacité de compilation intégrale. Aucune information n’a été tronquée ; il faut le consolider avant fabrication." }, { status: 413 });
+  }
   const payloadDigest = digest(planPayload);
   const scopeDigest = digest(includedScope);
 
