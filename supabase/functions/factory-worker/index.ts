@@ -174,7 +174,11 @@ Deno.serve(async (request) => {
     const endpoint = "https://merkoragdj-git-integration-merkora-ai-centralized-wall-trade.vercel.app/api/internal/factory/agent";
     const agentResponse = await fetch(endpoint, {
       method: "POST",
-      headers: { Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${serviceKey}`,
+        "x-vercel-protection-bypass": previewBypassSecret,
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify({
         projectId: job.project_id, jobId: job.id,
         workerRunId: identity.runId, workerRunAttempt: identity.runAttempt,
@@ -623,6 +627,11 @@ Deno.serve(async (request) => {
       (handoff.launch_mode !== "automatic" && handoff.launch_mode !== "staff_required") ||
       job.manifest.launchMode !== handoff.launch_mode) {
     return json({ error: "factory_external_budget_or_handoff_not_authorized" }, 409);
+  }
+
+  const previewBypassSecret = Deno.env.get("VERCEL_AUTOMATION_BYPASS_SECRET")?.trim();
+  if (!previewBypassSecret) {
+    return json({ error: "factory_agent_preview_bypass_missing" }, 503);
   }
 
   if (action === "verify") {
