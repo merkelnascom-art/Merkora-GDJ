@@ -25,7 +25,7 @@ function canonicalize(value: unknown): string {
       `${JSON.stringify(key)}:${canonicalize(value[key])}`
     ).join(",")}}`;
   }
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? "null";
 }
 
 async function sha256(value: unknown): Promise<string> {
