@@ -239,6 +239,151 @@ Deno.serve(async (request) => {
       return json({ error: "factory_artifact_storage_failed" }, 503);
     }
 
+    const taskResults = report.taskResults;
+    if (report.schemaVersion === 2 && Array.isArray(taskResults)) {
+      const taskPlan = isRecord(job.manifest) ? job.manifest.taskPlan : null;
+      if (!isRecord(taskPlan) || !Array.isArray(taskPlan.tasks) ||
+          taskResults.length !== taskPlan.tasks.length || taskResults.length < 1 || taskResults.length > 20) {
+        return json({ error: "factory_task_results_invalid" }, 400);
+      }
+      const { data: dynamicTasks, error: dynamicTasksError } = await admin
+        .from("project_factory_tasks")
+        .select("id,task_key,state,evidence_required")
+        .eq("job_id", job.id).eq("project_id", job.project_id);
+      if (dynamicTasksError || !dynamicTasks || dynamicTasks.length !== taskResults.length) {
+        return json({ error: "factory_tasks_incomplete" }, 409);
+      }
+      const taskRows = new Map(dynamicTasks.map((task) => [task.task_key, task]));
+      const resultKeys = new Set<string>();
+      for (const result of taskResults) {
+        if (!isRecord(result) || typeof result.key !== "string" ||
+            !["completed", "failed", "blocked", "awaiting_approval"].includes(String(result.state)) ||
+            !Number.isInteger(result.attempts) || Number(result.attempts) < 0 || Number(result.attempts) > 3 ||
+            typeof result.summary !== "string" || result.summary.length > 2000 ||
+            !Array.isArray(result.evidence) || result.evidence.length > 20 ||
+            resultKeys.has(result.key) || !taskRows.has(result.key)) {
+          return json({ error: "factory_task_result_contract_invalid" }, 400);
+        }
+        resultKeys.add(result.key);
+      }
+      if (taskPlan.tasks.some((task) => !isRecord(task) || !resultKeys.has(String(task.key)))) {
+        return json({ error: "factory_task_result_coverage_incomplete" }, 409);
+      }
+      const actorId = job.authorized_by ?? job.requested_by;
+      if (!isUuid(actorId)) return json({ error: "factory_actor_missing" }, 409);
+
+      const evidenceRows: Record<string, unknown>[] = [{
+        job_id: job.id, project_id: job.project_id, task_id: null,
+        evidence_type: "artifact", storage_path: `storage://${BUCKET}/${sourcePath}`,
+        content_digest: source.digest,
+        metadata: { sourceManifestPath, generatorVersion: source.generatorVersion, fileCount: source.files.length, moduleIds: source.moduleIds },
+        created_by: actorId,
+      }, {
+        job_id: job.id, project_id: job.project_id, task_id: null,
+        evidence_type: "test_result", storage_path: `storage://${BUCKET}/${reportPath}`,
+        content_digest: reportDigest,
+        metadata: { result: report.result, stage: report.stage, schemaVersion: 2 },
+        created_by: actorId,
+      }];
+      let failed = false;
+      let awaitingApproval = false;
+      for (const result of taskResults) {
+        const row = taskRows.get(String(result.key));
+        if (!row) return json({ error: "factory_task_row_missing" }, 409);
+        const state = String(result.state);
+        failed ||= state === "failed";
+        awaitingApproval ||= state === "awaiting_approval";
+        const { error: stateError } = await admin.from("project_factory_tasks")
+          .update({
+            state,
+            last_error_safe: state === "failed" ? String(result.summary).slice(0, 500) : null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", row.id).eq("job_id", job.id);
+        if (stateError) return json({ error: "factory_task_state_persistence_failed", taskKey: result.key }, 503);
+
+        const eventType = state === "completed" ? "task_completed" :
+          state === "failed" ? "task_failed" : state === "blocked" ? "task_blocked" : "task_blocked";
+        const { error: taskEventError } = await admin.from("project_memory_events").insert({
+          project_id: job.project_id, event_type: eventType, actor_user_id: null,
+          actor_role: "system", correlation_id: job.correlation_id, plan_version: job.plan_version,
+          task_key: result.key,
+          summary: String(result.summary).slice(0, 2000),
+          payload: { state, attempts: result.attempts, githubRunId: identity.runId },
+        });
+        if (taskEventError) return json({ error: "factory_task_event_persistence_failed", taskKey: result.key }, 503);
+
+        if (row.evidence_required && result.evidence.length === 0 && state === "completed") {
+          return json({ error: "required_task_evidence_missing", taskKey: result.key }, 409);
+        }
+        if (result.evidence.length) {
+          evidenceRows.push({
+            job_id: job.id, project_id: job.project_id, task_id: row.id,
+            evidence_type: "other", storage_path: `storage://${BUCKET}/${reportPath}`,
+            content_digest: reportDigest,
+            metadata: { taskKey: result.key, summary: result.summary, evidence: result.evidence },
+            created_by: actorId,
+          });
+        }
+      }
+      const { error: dynamicEvidenceError } = await admin.from("project_factory_evidence").insert(evidenceRows);
+      if (dynamicEvidenceError) return json({ error: "factory_evidence_persistence_failed" }, 503);
+
+      const passed = report.result === "passed" && !failed;
+      if (!passed) return json({ error: "factory_task_or_build_failed", status: "failed" }, 409);
+      const finalManifest = {
+        ...job.manifest,
+        sourcePath, sourceManifestPath, reportPath,
+        sourceDigest: source.digest, reportDigest, archiveDigest,
+        generatorVersion: source.generatorVersion,
+        generatedFileCount: source.files.length,
+        generatedModuleIds: source.moduleIds,
+        buildResult: "passed",
+        buildStage: report.stage,
+        buildLogs: safeLog(report.logs),
+        implementationLevel: "project_specific_ai_generated",
+        taskGraphComplete: report.taskGraphComplete === true,
+        awaitingHumanApproval: awaitingApproval,
+        deployment: "not_started",
+        deliveryRequiresHumanReview: true,
+        projectSpecificImplementationPendingHumanReview: true,
+      };
+      const { data: updatedJob, error: updateError } = await admin
+        .from("project_factory_jobs")
+        .update({ status: "awaiting_approval", manifest: finalManifest, updated_at: new Date().toISOString() })
+        .eq("id", job.id).eq("project_id", job.project_id).eq("status", "building")
+        .select("id,status").maybeSingle();
+      if (updateError || !updatedJob) return json({ error: "factory_final_status_persistence_failed" }, 503);
+
+      const { error: auditError } = await admin.from("project_memory_events").insert({
+        project_id: job.project_id, event_type: "evidence_recorded", actor_user_id: null,
+        actor_role: "system", correlation_id: job.correlation_id, plan_version: job.plan_version,
+        task_key: null,
+        summary: "La réalisation spécifique au projet a été générée par les agents IA et compilée en Sandbox isolé. La revue humaine reste obligatoire avant livraison.",
+        payload: { sourceDigest: source.digest, reportDigest, buildStage: report.stage, githubRunId: identity.runId },
+      });
+      if (auditError) return json({ error: "factory_audit_event_persistence_failed", status: "awaiting_approval" }, 503);
+      if (isUuid(job.manifest.outboxId)) {
+        const { data: outboxUpdated, error: outboxError } = await admin
+          .from("gdj_factory_handoff_outbox")
+          .update({
+            status: "awaiting_approval", last_error_code: null, last_error: null,
+            processed_at: new Date().toISOString(),
+          })
+          .eq("id", job.manifest.outboxId).eq("factory_job_id", job.id).eq("status", "dispatched")
+          .select("id").maybeSingle();
+        if (outboxError || !outboxUpdated) {
+          return json({ error: "factory_handoff_completion_status_persistence_failed", status: "awaiting_approval" }, 503);
+        }
+      }
+      return json({
+        completed: true, status: "awaiting_approval", buildPassed: true,
+        deployed: false, humanReviewRequired: true,
+        implementationLevel: "project_specific_ai_generated",
+        sourceDigest: source.digest, reportDigest,
+      });
+    }
+
     const { data: tasks, error: tasksError } = await admin
       .from("project_factory_tasks")
       .select("id,task_key,state")
