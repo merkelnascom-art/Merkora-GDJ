@@ -162,10 +162,13 @@ Deno.serve(async (request) => {
       return json({ error: "factory_agent_context_too_large" }, 413);
     }
     for (const file of body.existingFiles) {
+      const allowedRootFile = isRecord(file) &&
+        ["package.json", "tsconfig.json", "README.md"].includes(String(file.path));
+      const allowedProjectPath = isRecord(file) && typeof file.path === "string" &&
+        /^(src|docs)\/[a-zA-Z0-9._/-]+$/.test(file.path) &&
+        file.path.split("/").every((part) => part && part !== "." && part !== "..");
       if (!isRecord(file) || typeof file.path !== "string" || typeof file.content !== "string" ||
-          !/^(src|docs)\/[a-zA-Z0-9._/-]+$/.test(file.path) ||
-          file.path.split("/").some((part) => !part || part === "." || part === "..") ||
-          file.content.length > 100_000) {
+          (!allowedRootFile && !allowedProjectPath) || file.content.length > 100_000) {
         return json({ error: "factory_agent_existing_file_invalid" }, 400);
       }
     }
