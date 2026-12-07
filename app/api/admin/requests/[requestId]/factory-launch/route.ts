@@ -90,6 +90,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
       ...(error ? { dispatcherError: String(error.message ?? "Invocation du dispatcher impossible.").slice(0, 240) } : {}),
       ...(data && typeof data === "object" && typeof data.reason === "string" ? { reason: data.reason } : {}),
       ...(data && typeof data === "object" && typeof data.error === "string" ? { dispatcherError: data.error } : {}),
+      ...(data && typeof data === "object" && typeof data.message === "string" ? { message: data.message } : {}),
+      ...(data && typeof data === "object" && typeof data.taskCount === "number" ? { taskCount: data.taskCount } : {}),
+      ...(data && typeof data === "object" && data.taskPlanReady === true ? { taskPlanReady: true } : {}),
+      ...(data && typeof data === "object" && data.executionStarted === false ? { executionStarted: false } : {}),
     });
   }
 
