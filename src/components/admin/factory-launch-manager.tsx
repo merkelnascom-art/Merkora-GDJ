@@ -3,6 +3,23 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+type TaskPlanView = {
+  job?: { id: string; status: string; planVersion: number };
+  taskPlan?: {
+    rationale?: string;
+    assumptions?: string[];
+    openQuestions?: string[];
+    tasks?: Array<{
+      key: string; kind: string; title: string; objective: string;
+      dependsOn: string[]; requirementIds: string[]; acceptanceCriteria: string[];
+      externalSideEffect: boolean;
+    }>;
+  } | null;
+  taskPlanDigest?: string | null;
+  taskPlannerModel?: string | null;
+  tasks?: Array<{ task_key: string; state: string; dependencies: string[] }>;
+};
+
 type HandoffRow = {
   outboxId: string;
   requestId: string;
@@ -30,6 +47,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
   const [plans, setPlans] = useState<Record<string, { version: number; payload: { includedScope?: unknown[] }; payload_digest: string }>>({});
   const [planBusy, setPlanBusy] = useState("");
   const [planApprovals, setPlanApprovals] = useState<Record<string, Record<string, boolean>>>({});
+  const [taskPlans, setTaskPlans] = useState<Record<string, TaskPlanView>>({});
 
   useEffect(() => {
     let active = true;
@@ -45,12 +63,18 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
             body = await generated.json();
           }
           const approvals = Object.fromEntries((Array.isArray(body.approvals) ? body.approvals : []).filter((item: { decision?: string }) => item.decision === "approved").map((item: { approval_kind: string }) => [item.approval_kind, true]));
-          return { requestId: row.requestId, plan: body.plan, approvals };
+          let taskPlan: TaskPlanView = {};
+          try {
+            const taskResponse = await fetch("/api/admin/factory/projects/" + encodeURIComponent(row.projectId!) + "/task-plan", { cache: "no-store" });
+            if (taskResponse.ok) taskPlan = await taskResponse.json();
+          } catch { /* The task plan may not exist until the dispatcher runs. */ }
+          return { requestId: row.requestId, plan: body.plan, approvals, taskPlan };
         } catch { return null; }
       }));
       if (!active) return;
       setPlans(current => { const next = { ...current }; for (const item of entries) if (item) next[item.requestId] = item.plan; return next; });
       setPlanApprovals(current => { const next = { ...current }; for (const item of entries) if (item) next[item.requestId] = item.approvals; return next; });
+      setTaskPlans(current => { const next = { ...current }; for (const item of entries) if (item) next[item.requestId] = item.taskPlan; return next; });
     }
     void loadPlans();
     return () => { active = false; };
@@ -116,6 +140,13 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
             [item.status, item.reason, item.dispatcherError].filter(Boolean).join(" — "),
           ).filter(Boolean).join(" | ")
         : "";
+      if (row.projectId) {
+        const taskResponse = await fetch(`/api/admin/factory/projects/${encodeURIComponent(row.projectId)}/task-plan`, { cache: "no-store" });
+        if (taskResponse.ok) {
+          const taskBody = await taskResponse.json();
+          setTaskPlans(current => ({ ...current, [row.requestId]: taskBody }));
+        }
+      }
       setMessage(statuses
         ? `Configuration enregistrée. État de transmission : ${statuses}.`
         : "Mode de lancement enregistré. Aucun déclenchement payant n'a été demandé.");
@@ -158,6 +189,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
         const approved = confirmBudget[row.requestId] ?? row.budgetApproved;
         const statusCanStaffTrigger = row.status === "awaiting_staff";
         const plan = plans[row.requestId];
+        const taskPlanView = taskPlans[row.requestId];
         return (
           <article key={row.outboxId} style={panel}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
@@ -187,6 +219,31 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
                 </>}
               </div>
               {plan && <span style={{ color: "#536c75", fontSize: 10 }}>Plan V{plan.version} · {Array.isArray(plan.payload.includedScope) ? plan.payload.includedScope.length : 0} éléments · client : {planApprovals[row.requestId]?.client_scope ? "confirmé" : "en attente"} · revue admin : {planApprovals[row.requestId]?.admin_review ? "validée" : "en attente"} · exécution : {planApprovals[row.requestId]?.execution_authorization ? "autorisée" : "en attente"} · empreinte {plan.payload_digest.slice(0, 12)}…</span>}
+              {taskPlanView?.taskPlan && <div style={{ display: "grid", gap: 10, marginTop: 10, padding: 12, border: "1px solid #d7e3e6", borderRadius: 9, background: "#fff" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                  <strong style={{ color: "#173642", fontSize: 12 }}>Découpage autonome proposé par MerKora</strong>
+                  <span style={{ color: "#536c75", fontSize: 10 }}>{taskPlanView.taskPlan.tasks?.length ?? 0} tâche(s) · {taskPlanView.job?.status ?? "plan enregistré"}</span>
+                </div>
+                {taskPlanView.taskPlannerModel && <span style={{ color: "#607781", fontSize: 10 }}>Modèle : {taskPlanView.taskPlannerModel} · empreinte : {(taskPlanView.taskPlanDigest ?? "").slice(0, 12)}…</span>}
+                {taskPlanView.taskPlan.rationale && <p style={{ margin: 0, color: "#536c75", fontSize: 11, lineHeight: 1.55 }}>{taskPlanView.taskPlan.rationale}</p>}
+                <div style={{ display: "grid", gap: 8 }}>
+                  {(taskPlanView.taskPlan.tasks ?? []).map(task => {
+                    const state = taskPlanView.tasks?.find(item => item.task_key === task.key)?.state ?? "not_started";
+                    return <div key={task.key} style={{ padding: 10, borderRadius: 8, background: "#f6f9fa", border: "1px solid #e3ebed" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                        <strong style={{ color: "#173642", fontSize: 11 }}>{task.title}</strong>
+                        <span style={{ color: "#607781", fontSize: 10 }}>{task.kind} · {state}</span>
+                      </div>
+                      <p style={{ margin: "5px 0", color: "#536c75", fontSize: 11, lineHeight: 1.5 }}>{task.objective}</p>
+                      <span style={{ color: "#6a8088", fontSize: 10 }}>Exigences : {task.requirementIds.join(", ") || "—"} · Dépendances : {task.dependsOn.join(", ") || "aucune"}</span>
+                      <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "#536c75", fontSize: 10 }}>{task.acceptanceCriteria.map((criterion, index) => <li key={index}>{criterion}</li>)}</ul>
+                      {task.externalSideEffect && <span style={{ display: "inline-block", marginTop: 5, color: "#9a5b1d", fontSize: 10, fontWeight: 700 }}>Effet externe : validation spécifique requise</span>}
+                    </div>;
+                  })}
+                </div>
+                {!!taskPlanView.taskPlan.openQuestions?.length && <p style={{ margin: 0, color: "#8a5b20", fontSize: 10 }}>Questions non résolues : {taskPlanView.taskPlan.openQuestions.join(" · ")}</p>}
+                {!!taskPlanView.taskPlan.assumptions?.length && <p style={{ margin: 0, color: "#607781", fontSize: 10 }}>Hypothèses signalées : {taskPlanView.taskPlan.assumptions.join(" · ")}</p>}
+              </div>}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, paddingTop: 14, borderTop: "1px solid #e5ebed" }}>
