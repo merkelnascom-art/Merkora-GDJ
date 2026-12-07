@@ -686,6 +686,21 @@ Deno.serve(async (request) => {
     Number(l.confirmed_amount_at_launch) >= Number(l.required_amount)
   )) return json({ error: "commercial_launch_or_payment_not_confirmed" }, 409);
 
+  const outboxId = isRecord(job.manifest) ? job.manifest.outboxId : null;
+  if (!isUuid(outboxId)) return json({ error: "factory_handoff_reference_missing" }, 409);
+  const { data: handoff, error: handoffError } = await admin
+    .from("gdj_factory_handoff_outbox")
+    .select("id,factory_job_id,status,launch_mode,dispatch_budget_approved_at,dispatch_budget_approved_by,dispatch_budget_limit_xof")
+    .eq("id", outboxId).eq("factory_job_id", job.id).maybeSingle();
+  if (handoffError || !handoff || handoff.status !== "dispatched" ||
+      !handoff.dispatch_budget_approved_at || !isUuid(handoff.dispatch_budget_approved_by) ||
+      !Number.isSafeInteger(Number(handoff.dispatch_budget_limit_xof)) ||
+      Number(handoff.dispatch_budget_limit_xof) <= 0 ||
+      (handoff.launch_mode !== "automatic" && handoff.launch_mode !== "staff_required") ||
+      job.manifest.launchMode !== handoff.launch_mode) {
+    return json({ error: "factory_external_budget_or_handoff_not_authorized" }, 409);
+  }
+
   if (action === "verify") {
     return json({
       authorized: true, jobId: job.id, status: "queued", eligible: true,
