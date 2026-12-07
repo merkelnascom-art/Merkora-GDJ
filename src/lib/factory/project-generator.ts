@@ -119,7 +119,7 @@ export function generateProjectSource(input: ProjectSourceInput): GeneratedProje
     },
     {
       path: "src/app/page.tsx",
-      content: `const modules = [\n${moduleData}\n];\n\nexport default function HomePage() {\n  return (\n    <main>\n      <p className="eyebrow">Domaine métier : {${jsString(domainLabel)}}</p>\n      <h1>{${jsString(projectName)}}</h1>\n      <p className="lead">{${jsString(projectDescription)}}</p>\n      <section className="grid" aria-label="Modules du projet">\n        {modules.map((module) => (\n          <a className="card" href={"/modules/" + module.id} key={module.id}>\n            <h2>{module.title}</h2>\n            <p>{module.description}</p>\n          </a>\n        ))}\n      </section>\n      <footer>Première base générée par MerKora GDJ · Version de génération 1.2.0</footer>\n    </main>\n  );\n}\n`,
+      content: `const modules = [\n${moduleData}\n];\n\nexport default function HomePage() {\n  return (\n    <main>\n      <p className="eyebrow">Domaine métier : {${jsString(domainLabel)}}</p>\n      <h1>{${jsString(projectName)}}</h1>\n      <p className="lead">{${jsString(projectDescription)}}</p>\n      {modules.length === 0 ? <p className="lead">Les écrans et fonctionnalités seront construits depuis les exigences atomiques validées.</p> : null}\n      <section className="grid" aria-label="Modules du projet">\n        {modules.map((module) => (\n          <a className="card" href={"/modules/" + module.id} key={module.id}>\n            <h2>{module.title}</h2>\n            <p>{module.description}</p>\n          </a>\n        ))}\n      </section>\n      <footer>Première base générée par MerKora GDJ · Générateur 1.3.0</footer>\n    </main>\n  );\n}\n`,
     },
     {
       path: "README.md",
