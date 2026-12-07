@@ -29,6 +29,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
   const input = body as Record<string, unknown>;
   const launchMode = input.launchMode;
   const confirmExternalBudget = input.confirmExternalBudget === true;
+  const staffActionRequested = input.staffActionRequested === true;
   const budgetLimit = input.dispatchBudgetLimitXof;
   if (launchMode !== "automatic" && launchMode !== "staff_required") {
     return NextResponse.json({ error: "Choisis un mode de lancement valide." }, { status: 400 });
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
   for (const outbox of outboxes ?? []) {
     if (["dispatched", "dispatch_unknown", "completed", "blocked"].includes(String(outbox.status))) continue;
     const { data, error } = await supabase.functions.invoke("gdj-factory-handoff-dispatcher", {
-      body: { outboxId: outbox.id },
+      body: { outboxId: outbox.id, staffActionRequested },
     });
     dispatch.push({
       outboxId: outbox.id,
