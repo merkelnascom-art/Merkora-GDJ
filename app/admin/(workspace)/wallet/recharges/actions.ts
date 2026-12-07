@@ -59,8 +59,17 @@ export async function reviewMonnizPayment(formData: FormData) {
     p_request_id: requestId, p_decision: decision, p_review_note: reviewNote || null,
   });
   if (error || !data) redirect("/admin/wallet/recharges?error=" + encodeURIComponent(error?.message ?? "La demande Monniz n'a pas pu être traitée."));
+  if (decision === "approve" && data && typeof data === "object" &&
+      "invoice_id" in data && typeof data.invoice_id === "string") {
+    // The receipt is already committed. Handoff failures must not reverse the
+    // verified payment; the durable outbox can be resumed from the admin page.
+    await supabase.functions.invoke("gdj-factory-handoff-dispatcher", {
+      body: { invoiceId: data.invoice_id },
+    });
+  }
   revalidatePath("/admin/wallet/recharges");
   revalidatePath("/admin/wallet");
+  revalidatePath("/admin/factory-launch");
   revalidatePath("/account/wallet");
   revalidatePath("/account/invoices");
   redirect("/admin/wallet/recharges?monnizReviewed=" + decision);
