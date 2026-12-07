@@ -34,3 +34,11 @@ describe("planFactoryTaskExecution", () => {
     expect(result.blocked).toEqual(["verify"]);
   });
 });
+
+
+  it("plans task graphs larger than twenty without truncating ready work", () => {
+    const tasks = Array.from({ length: 25 }, (_, index) => task("task_" + index));
+    const states = new Map(tasks.map((item) => [item.key, "not_started" as const]));
+    const result = planFactoryTaskExecution(tasks, states);
+    expect(result.runnable).toHaveLength(25);
+  });

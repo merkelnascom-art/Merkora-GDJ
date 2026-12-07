@@ -138,3 +138,41 @@ describe("validateFactoryTaskPlan", () => {
   });
 
 });
+
+
+  it("accepts a project-specific task graph with more than twenty tasks", () => {
+    const expanded = structuredClone(validPlan);
+    const implementations = Array.from({ length: 21 }, (_, index) => ({
+      key: "implement_" + index,
+      kind: "implementation",
+      title: "Implement workflow " + index,
+      objective: "Implement approved workflow " + index,
+      instructions: "Implement the exact requirements assigned to this workflow.",
+      dependsOn: [],
+      requirementIds: ["r_customer_order", "r_order_tracking"],
+      inputs: ["approved plan"],
+      outputs: ["workflow_" + index],
+      acceptanceCriteria: ["Workflow " + index + " satisfies its requirements"],
+      evidenceRequired: true,
+      externalSideEffect: false,
+    }));
+    expanded.tasks = [
+      ...implementations,
+      {
+        key: "verify_all",
+        kind: "verification",
+        title: "Verify all workflows",
+        objective: "Verify every implemented workflow",
+        instructions: "Run tests for every implementation task.",
+        dependsOn: implementations.map((item) => item.key),
+        requirementIds: ["r_customer_order", "r_order_tracking"],
+        inputs: ["all implementation outputs"],
+        outputs: ["verification report"],
+        acceptanceCriteria: ["All workflows pass executable tests"],
+        evidenceRequired: true,
+        externalSideEffect: false,
+      },
+    ];
+    const result = validateFactoryTaskPlan(expanded, scope);
+    expect(result.tasks).toHaveLength(22);
+  });

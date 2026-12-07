@@ -59,3 +59,24 @@ describe("executeFactoryTaskGraph", () => {
     expect(result.records[0].state).toBe("awaiting_approval");
   });
 });
+
+
+  it("runs independent tasks concurrently with a bounded worker pool", async () => {
+    const tasks = Array.from({ length: 21 }, (_, index) => makeTask("task_" + index));
+    let active = 0;
+    let peak = 0;
+    const result = await executeFactoryTaskGraph({
+      tasks,
+      maxConcurrentTasks: 3,
+      execute: async (task) => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        active -= 1;
+        return { ok: true, summary: task.key, evidence: [] };
+      },
+    });
+    expect(result.complete).toBe(true);
+    expect(result.records).toHaveLength(21);
+    expect(peak).toBe(3);
+  });
