@@ -74,7 +74,7 @@ describe("validateFactoryTaskPlan", () => {
   it("blocks fabrication when the dossier contains unresolved material decisions", () => {
     const blocked = structuredClone(validPlan);
     blocked.blockingQuestions = ["Le client veut-il un paiement en ligne ou à la livraison ?"];
-    expect(() => validateFactoryTaskPlan(blocked, scope)).toThrow(/unresolved material decision/i);
+    expect(() => validateFactoryTaskPlan(blocked, scope)).toThrow(/blocked_by_unresolved_material_decision/i);
   });
 
   it("rejects cyclic task dependencies", () => {
