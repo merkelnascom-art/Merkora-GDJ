@@ -17,8 +17,8 @@ create table if not exists public.project_factory_evidence (
   created_at timestamptz not null default now(),
   foreign key (job_id, project_id)
     references public.project_factory_jobs(id, project_id) on delete restrict,
-  foreign key (task_id, job_id, project_id)
-    references public.project_factory_tasks(id, job_id, project_id) on delete restrict
+  foreign key (task_id)
+    references public.project_factory_tasks(id) on delete restrict
 );
 
 create table if not exists public.project_memory_events (
