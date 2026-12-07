@@ -270,6 +270,17 @@ Deno.serve(async (request: Request) => {
     return json({ error: "handoff_owner_mismatch" }, 403);
   }
 
+  const { data: verifiedHandoff, error: verifiedHandoffError } = await admin.rpc(
+    "gdj_ensure_factory_handoff_for_paid_invoice",
+    { p_invoice_id: outbox.invoice_id },
+  );
+  if (verifiedHandoffError || !isRecord(verifiedHandoff) ||
+      verifiedHandoff.outbox_id !== outbox.id ||
+      (outbox.invoice_payment_id === null && verifiedHandoff.external_payment !== true) ||
+      (outbox.invoice_payment_id !== null && verifiedHandoff.payment_id !== outbox.invoice_payment_id)) {
+    return json({ error: "verified_invoice_receipt_or_outbox_mismatch" }, 409);
+  }
+
   const claimToken = crypto.randomUUID();
   const { data: claim, error: claimError } = await admin.rpc("gdj_claim_factory_handoff", {
     p_outbox_id: outbox.id,
@@ -302,28 +313,44 @@ Deno.serve(async (request: Request) => {
   };
 
   try {
-    const { data: payment, error: paymentError } = await admin
-      .from("gdj_invoice_payments")
-      .select("id,invoice_id,client_user_id,amount_xof,status")
-      .eq("id", outbox.invoice_payment_id)
-      .eq("client_user_id", outbox.client_user_id)
-      .maybeSingle();
-    if (paymentError || !payment || payment.status !== "paid") {
-      await finish("blocked", null, "payment_not_confirmed", "Le paiement GDJ n'est pas confirmé.");
-      return json({ status: "blocked", reason: "payment_not_confirmed" }, 409);
-    }
-
     const { data: invoice, error: invoiceError } = await admin
       .from("client_invoices")
       .select("id,quote_version_id,client_user_id,total_amount,payment_status")
-      .eq("id", payment.invoice_id)
-      .eq("client_user_id", payment.client_user_id)
+      .eq("id", outbox.invoice_id)
+      .eq("client_user_id", outbox.client_user_id)
       .maybeSingle();
     if (invoiceError || !invoice || invoice.payment_status !== "paid" ||
-        Number(invoice.total_amount) !== Number(payment.amount_xof)) {
-      await finish("blocked", null, "invoice_payment_mismatch", "La facture ne correspond pas au reçu GDJ.");
+        Number(invoice.total_amount) <= 0) {
+      await finish("blocked", null, "invoice_payment_mismatch", "La facture ne correspond pas à un reçu acquitté.");
       return json({ status: "blocked", reason: "invoice_payment_mismatch" }, 409);
     }
+
+    let paymentAmountXof = Number(invoice.total_amount);
+    if (outbox.invoice_payment_id !== null) {
+      const { data: walletPayment, error: paymentError } = await admin
+        .from("gdj_invoice_payments")
+        .select("id,invoice_id,client_user_id,amount_xof,status")
+        .eq("id", outbox.invoice_payment_id)
+        .eq("invoice_id", invoice.id)
+        .eq("client_user_id", invoice.client_user_id)
+        .maybeSingle();
+      if (paymentError || !walletPayment || walletPayment.status !== "paid" ||
+          Number(walletPayment.amount_xof) !== Number(invoice.total_amount)) {
+        await finish("blocked", null, "payment_not_confirmed", "Le paiement GDJ n'est pas confirmé.");
+        return json({ status: "blocked", reason: "payment_not_confirmed" }, 409);
+      }
+      paymentAmountXof = Number(walletPayment.amount_xof);
+    } else if (verifiedHandoff.external_payment !== true) {
+      await finish("blocked", null, "external_invoice_receipt_missing", "Le reçu externe vérifié est introuvable.");
+      return json({ status: "blocked", reason: "external_invoice_receipt_missing" }, 409);
+    }
+
+    const payment = {
+      invoice_id: invoice.id,
+      client_user_id: invoice.client_user_id,
+      amount_xof: paymentAmountXof,
+      status: "paid",
+    };
 
     const { data: launches, error: launchError } = await admin
       .from("client_project_launches")
