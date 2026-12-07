@@ -18,9 +18,10 @@ describe("factory task agent boundaries", () => {
     expect(() => selectTaskRequirements(task, [])).toThrow(/requirement_missing/i);
   });
 
-  it("allows project source and documentation paths only", () => {
+  it("allows source, docs, and the root README needed to replace scaffold text", () => {
     expect(safeArtifactPath("src/app/page.tsx")).toBe(true);
     expect(safeArtifactPath("docs/architecture.md")).toBe(true);
+    expect(safeArtifactPath("README.md")).toBe(true);
     expect(safeArtifactPath("package.json")).toBe(false);
     expect(safeArtifactPath("src/../.env")).toBe(false);
     expect(safeArtifactPath("src/app/../../package.json")).toBe(false);
