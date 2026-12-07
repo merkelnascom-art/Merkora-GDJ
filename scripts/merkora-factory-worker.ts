@@ -70,6 +70,7 @@ async function runFactoryTaskAgent(input: {
   task: FactoryTaskDefinition;
   priorResults: Array<{ key: string; summary: string }>;
   existingFiles: Array<{ path: string; content: string }>;
+  repair?: boolean;
 }): Promise<FactoryTaskAgentResult> {
   const result = await callWorker(input.supabaseUrl, input.token, {
     action: "agent",
@@ -82,6 +83,7 @@ async function runFactoryTaskAgent(input: {
     task: input.task,
     priorResults: input.priorResults,
     existingFiles: input.existingFiles,
+    ...(input.repair ? { repair: true } : {}),
   }, 120_000);
   if (typeof result.ok !== "boolean" || typeof result.summary !== "string" ||
       !Array.isArray(result.files) || !Array.isArray(result.evidence)) {
@@ -265,16 +267,24 @@ async function main() {
       workerRunAttempt: workerRunAttempt,
       project,
       approvedPlan: plan,
-      task: {
-        ...verificationTask,
-        title: "Repair failed isolated build",
-        objective: "Correct concrete build and typecheck errors without expanding approved scope.",
-        instructions: `The isolated build failed at stage ${build.stage}. Fix only the reported errors. Logs:\n${limit(build.logs)}`,
-      },
-      priorResults: execution.records.map((record) => ({ key: record.key, summary: record.summary })),
+      task: verificationTask,
+      repair: true,
+      priorResults: [
+        ...execution.records.map((record) => ({ key: record.key, summary: record.summary })),
+        {
+          key: `isolated_build_failure_attempt_${repairAttempt + 1}`,
+          summary: `Repair only the concrete isolated build failure at stage ${build.stage}. Do not expand approved scope. Logs:\n${limit(build.logs)}`,
+        },
+      ],
       existingFiles: Array.from(generatedFiles, ([path, content]) => ({ path, content })),
     });
     for (const file of repair.files) generatedFiles.set(file.path, file.content);
+    const verificationRecord = execution.records.find((record) => record.key === verificationTask.key);
+    if (verificationRecord) {
+      verificationRecord.summary = `${verificationRecord.summary} Repair pass ${repairAttempt + 1}: ${repair.summary}`.slice(0, 2000);
+      verificationRecord.evidence.push(...repair.evidence);
+      if (verificationRecord.evidence.length > 10) verificationRecord.evidence.length = 10;
+    }
     rebuildSource();
     build = await runSandbox(source.files);
   }
