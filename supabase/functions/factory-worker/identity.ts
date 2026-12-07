@@ -2,8 +2,6 @@ const TRUSTED_REPOSITORY = "merkelnascom-art/Merkora-GDJ";
 const TRUSTED_REPOSITORY_ID = "1436120048";
 const TRUSTED_BRANCHES = new Set([
   "refs/heads/integration/merkora-ai-centralized",
-  "refs/heads/integration/merkora-ai-centralized",
-  "refs/heads/integration/merkora-ai-centralized",
 ]);
 const TRUSTED_WORKFLOW_REFS = new Set(
   [...TRUSTED_BRANCHES].map((branch) =>
