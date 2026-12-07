@@ -530,7 +530,7 @@ Deno.serve(async (request: Request) => {
           sourceDossierUpdatedAt: sourceDossier.updated_at ?? null,
           generationMethod: "merkora_orchestrator_validated_evidence_only",
         };
-        if (JSON.stringify(planPayload).length > 120000) {
+        if (new TextEncoder().encode(JSON.stringify(planPayload)).byteLength > 120000) {
           await finish(
             "awaiting_prerequisites",
             null,
