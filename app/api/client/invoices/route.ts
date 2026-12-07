@@ -100,8 +100,12 @@ export async function GET() {
   const handoffByPayment = new Map<string, (typeof handoffs)[number]>();
   const handoffByInvoice = new Map<string, (typeof handoffs)[number]>();
   for (const handoff of handoffs) {
-    if (handoff.invoice_payment_id) handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
-    handoffByInvoice.set(String(handoff.invoice_id), handoff);
+    if (handoff.invoice_payment_id && !handoffByPayment.has(String(handoff.invoice_payment_id))) {
+      handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
+    }
+    if (!handoffByInvoice.has(String(handoff.invoice_id))) {
+      handoffByInvoice.set(String(handoff.invoice_id), handoff);
+    }
   }
   type InvoicePaymentView = {
     id: string; invoice_id: string; payment_reference: string;
