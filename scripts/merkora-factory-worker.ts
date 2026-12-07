@@ -187,6 +187,10 @@ async function main() {
 
   const rebuildSource = () => {
     const files = Array.from(generatedFiles, ([path, content]) => ({ path, content }));
+    const totalBytes = files.reduce((total, file) => total + Buffer.byteLength(file.content, "utf8"), 0);
+    if (files.length < 6 || files.length > 200 || totalBytes > 900_000) {
+      throw new Error("Generated project exceeds the safe artifact size limits.");
+    }
     const digest = createProjectMemoryDigest({ generatorVersion: "merkora-ai-task-execution/1.0.0", files });
     source = {
       ...source,
