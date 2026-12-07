@@ -55,3 +55,5 @@ The dispatcher checks the separately recorded external execution budget before m
 Task planning and task execution are separate stages. The current worker is a legacy fixed-scaffold worker; it must not claim an AI-authored task graph. The dispatcher therefore persists the generated task graph but does not dispatch Vercel Sandbox yet. The worker also fails closed unless a future generic executor explicitly declares `taskPlanExecutor: "generic-task-executor-v1"`.
 
 This prevents a generated task plan from being mislabeled as completed work. A generic executor must be implemented and verified before any generated task can start, before Sandbox is invoked, and before a project can be declared delivered.
+
+AI-authored task instructions are untrusted planning data, not executable shell commands. A future executor must translate them through a constrained, allowlisted tool interface, keep secrets outside the build environment, and require a separate authorization for every external side effect.
