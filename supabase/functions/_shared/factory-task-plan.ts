@@ -1,0 +1,157 @@
+export type FactoryTaskKind =
+  | "analysis"
+  | "design"
+  | "implementation"
+  | "integration"
+  | "verification"
+  | "delivery"
+  | "other";
+
+export type FactoryTaskDefinition = {
+  key: string;
+  kind: FactoryTaskKind;
+  title: string;
+  objective: string;
+  instructions: string;
+  dependsOn: string[];
+  requirementIds: string[];
+  inputs: string[];
+  outputs: string[];
+  acceptanceCriteria: string[];
+  evidenceRequired: boolean;
+  externalSideEffect: boolean;
+};
+
+export type FactoryTaskPlan = {
+  schemaVersion: 1;
+  rationale: string;
+  assumptions: string[];
+  openQuestions: string[];
+  tasks: FactoryTaskDefinition[];
+};
+
+const TASK_KINDS = new Set<FactoryTaskKind>([
+  "analysis", "design", "implementation", "integration", "verification", "delivery", "other",
+]);
+const TASK_KEY = /^[a-z][a-z0-9_]{2,79}$/;
+
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Invalid factory task plan object.");
+  }
+  return value as Record<string, unknown>;
+}
+
+function text(value: unknown, field: string, max = 4000): string {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > max) {
+    throw new Error(`Invalid task plan field: ${field}.`);
+  }
+  return value.trim();
+}
+
+function textList(value: unknown, field: string, min = 0, max = 30): string[] {
+  if (!Array.isArray(value) || value.length < min || value.length > max) {
+    throw new Error(`Invalid task plan list: ${field}.`);
+  }
+  const result = value.map((item) => text(item, field, 500));
+  if (new Set(result).size !== result.length) {
+    throw new Error(`Duplicate entries in task plan list: ${field}.`);
+  }
+  return result;
+}
+
+/** Validates AI-authored tasks against the exact approved scope and dependency graph. */
+export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown): FactoryTaskPlan {
+  const source = record(value);
+  if (source.schemaVersion !== 1) throw new Error("Unsupported factory task plan schema version.");
+  if (!Array.isArray(approvedScope) || approvedScope.length < 1 || approvedScope.length > 30) {
+    throw new Error("Approved scope is missing or invalid.");
+  }
+
+  const scopeIds = approvedScope.map((item) => text(record(item).id, "approvedScope.id", 100));
+  if (new Set(scopeIds).size !== scopeIds.length) {
+    throw new Error("Approved scope contains duplicate requirement identifiers.");
+  }
+  const allowedRequirementIds = new Set(scopeIds);
+
+  if (!Array.isArray(source.tasks) || source.tasks.length < 1 || source.tasks.length > 20) {
+    throw new Error("Factory task count must be between 1 and 20.");
+  }
+
+  const tasks: FactoryTaskDefinition[] = source.tasks.map((rawTask, index) => {
+    const task = record(rawTask);
+    const key = text(task.key, `tasks[${index}].key`, 80);
+    if (!TASK_KEY.test(key)) throw new Error(`Invalid task key: ${key}.`);
+    if (typeof task.kind !== "string" || !TASK_KINDS.has(task.kind as FactoryTaskKind)) {
+      throw new Error(`Invalid task kind for ${key}.`);
+    }
+    if (typeof task.evidenceRequired !== "boolean" || typeof task.externalSideEffect !== "boolean") {
+      throw new Error(`Invalid execution controls for ${key}.`);
+    }
+
+    const requirementIds = textList(task.requirementIds, `${key}.requirementIds`, 1, 30);
+    for (const requirementId of requirementIds) {
+      if (!allowedRequirementIds.has(requirementId)) {
+        throw new Error(`Unknown requirement reference in ${key}: ${requirementId}.`);
+      }
+    }
+
+    return {
+      key,
+      kind: task.kind as FactoryTaskKind,
+      title: text(task.title, `${key}.title`, 160),
+      objective: text(task.objective, `${key}.objective`, 1000),
+      instructions: text(task.instructions, `${key}.instructions`, 4000),
+      dependsOn: textList(task.dependsOn, `${key}.dependsOn`, 0, 20),
+      requirementIds,
+      inputs: textList(task.inputs, `${key}.inputs`, 0, 20),
+      outputs: textList(task.outputs, `${key}.outputs`, 1, 20),
+      acceptanceCriteria: textList(task.acceptanceCriteria, `${key}.acceptanceCriteria`, 1, 20),
+      evidenceRequired: task.evidenceRequired,
+      externalSideEffect: task.externalSideEffect,
+    };
+  });
+
+  const byKey = new Map<string, FactoryTaskDefinition>();
+  for (const task of tasks) {
+    if (byKey.has(task.key)) throw new Error(`Duplicate task key: ${task.key}.`);
+    byKey.set(task.key, task);
+  }
+
+  const coveredRequirements = new Set<string>();
+  for (const task of tasks) {
+    for (const requirementId of task.requirementIds) coveredRequirements.add(requirementId);
+    for (const dependency of task.dependsOn) {
+      if (dependency === task.key) throw new Error(`Task dependency cycle detected at ${task.key}.`);
+      if (!byKey.has(dependency)) throw new Error(`Unknown task dependency ${dependency} in ${task.key}.`);
+    }
+  }
+  const missingRequirements = scopeIds.filter((id) => !coveredRequirements.has(id));
+  if (missingRequirements.length) {
+    throw new Error(`Approved requirements not covered by generated tasks: ${missingRequirements.join(", ")}.`);
+  }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (key: string) => {
+    if (visiting.has(key)) throw new Error(`Task dependency cycle detected at ${key}.`);
+    if (visited.has(key)) return;
+    visiting.add(key);
+    for (const dependency of byKey.get(key)?.dependsOn ?? []) visit(dependency);
+    visiting.delete(key);
+    visited.add(key);
+  };
+  for (const task of tasks) visit(task.key);
+
+  if (!tasks.some((task) => task.kind === "verification")) {
+    throw new Error("Generated task plan must include at least one verification task.");
+  }
+
+  return {
+    schemaVersion: 1,
+    rationale: text(source.rationale, "rationale", 2000),
+    assumptions: textList(source.assumptions, "assumptions", 0, 30),
+    openQuestions: textList(source.openQuestions, "openQuestions", 0, 30),
+    tasks,
+  };
+}
