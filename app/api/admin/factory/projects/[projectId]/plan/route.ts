@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { buildFactoryScope } from "@/lib/factory/plan-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -48,16 +49,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
   }
 
   const source = dossier.payload;
-  const evidence = Array.isArray(source.evidence) ? source.evidence : [];
-  const includedScope = evidence.flatMap((entry) => {
-    if (!isRecord(entry) || entry.status !== "validated" || typeof entry.value !== "string" || !entry.value.trim()) return [];
-    return [{
-      dimension: typeof entry.dimension === "string" ? entry.dimension : "unspecified",
-      value: entry.value.trim().slice(0, 4000),
-      sourceQuote: typeof entry.sourceQuote === "string" ? entry.sourceQuote.slice(0, 4000) : null,
-      sourceMessageId: typeof entry.sourceMessageId === "string" ? entry.sourceMessageId : null,
-    }];
-  }).filter((entry, index, all) => all.findIndex(other => other.dimension === entry.dimension && other.value === entry.value) === index).slice(0, 30);
+  const includedScope = buildFactoryScope(source.evidence);
 
   if (!includedScope.length) return NextResponse.json({ error: "Aucun élément validé du dossier ne peut encore constituer le périmètre." }, { status: 422 });
 
