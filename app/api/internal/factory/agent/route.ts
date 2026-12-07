@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import {
   runFactoryTaskAgent,
   safeArtifactPath,
+  selectTaskRequirements,
   type FactoryTaskAgentResult,
 } from "@/lib/factory/task-agent";
 import type { FactoryTaskDefinition } from "../../../../../supabase/functions/_shared/factory-task-plan";
@@ -96,6 +97,13 @@ export async function POST(request: NextRequest) {
     isRecord(item) && item.key === task.key
   );
   const isRepair = body.repair === true;
+  const taskPlan = job.manifest.taskPlan as Record<string, unknown>;
+  let compiledRequirements;
+  try {
+    compiledRequirements = selectTaskRequirements(task, taskPlan.requirements);
+  } catch {
+    return NextResponse.json({ error: "factory_agent_compiled_requirements_invalid" }, { status: 409 });
+  }
   if (!definition || canonicalize(definition) !== canonicalize(task) ||
       task.externalSideEffect === true || (isRepair && task.kind !== "verification")) {
     return NextResponse.json({ error: "factory_agent_task_not_in_approved_plan" }, { status: 409 });
@@ -145,6 +153,7 @@ export async function POST(request: NextRequest) {
       project: body.project,
       approvedPlan: body.approvedPlan,
       task,
+      requirements: compiledRequirements,
       priorResults: body.priorResults as Array<{ key: string; summary: string }>,
       existingFiles: body.existingFiles as Array<{ path: string; content: string }>,
     });
