@@ -405,7 +405,7 @@ Deno.serve(async (request: Request) => {
           projectError = createProjectError;
         }
       } else {
-        projectError = dossierError ?? new Error("matching_dossier_not_found");
+        projectError = dossierError;
       }
     }
 
