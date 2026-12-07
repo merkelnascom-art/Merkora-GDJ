@@ -38,7 +38,7 @@ export function buildFactoryScope(evidence: unknown): FactoryScopeItem[] {
     const excerpt = value.replace(/\s+/g, " ").slice(0, 72);
     const title = (dimension + ": " + excerpt).slice(0, 100);
     scope.push({
-      id: dimension + "-" + (scope.length + 1),
+      id: "scope-" + (scope.length + 1),
       title: title || "Élément de périmètre " + (scope.length + 1),
       description: value.slice(0, 500),
       dimension,
