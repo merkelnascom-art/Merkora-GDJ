@@ -12,6 +12,7 @@ const RESPONSE_SCHEMA = {
   type: "object",
   additionalProperties: false,
   properties: {
+    ok: { type: "boolean" },
     summary: { type: "string" },
     files: {
       type: "array",
@@ -38,7 +39,7 @@ const RESPONSE_SCHEMA = {
       },
     },
   },
-  required: ["summary", "files", "evidence"],
+  required: ["ok", "summary", "files", "evidence"],
 } as const;
 
 function safeArtifactPath(path: string): boolean {
@@ -94,7 +95,8 @@ export async function runFactoryTaskAgent(input: {
             "For analysis/design tasks, create useful project documentation under docs/ when appropriate.",
             "For implementation tasks, produce working source code that satisfies the task acceptance criteria.",
             "For verification tasks, inspect the provided source and report concrete checks; do not claim a test ran unless it is represented in the provided execution evidence.",
-            "Return only the structured result.",
+            "Set ok=true only when the task acceptance criteria are actually satisfied by the returned changes and evidence. Otherwise set ok=false and explain the unmet criteria in summary.",
+      "Return only the structured result.",
           ].join(" "),
         },
         { role: "user", content: context },
@@ -116,7 +118,7 @@ export async function runFactoryTaskAgent(input: {
   try { parsed = JSON.parse(content); } catch { throw new Error("factory_task_agent_invalid_json"); }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("factory_task_agent_invalid_result");
   const result = parsed as Record<string, unknown>;
-  if (typeof result.summary !== "string" || !result.summary.trim() ||
+  if (typeof result.ok !== "boolean" || typeof result.summary !== "string" || !result.summary.trim() ||
       !Array.isArray(result.files) || !Array.isArray(result.evidence) ||
       result.files.length > 30 || result.evidence.length > 20) {
     throw new Error("factory_task_agent_invalid_result");
@@ -139,5 +141,5 @@ export async function runFactoryTaskAgent(input: {
     }
     return { type: entry.type.slice(0, 60), name: entry.name.slice(0, 160), content: entry.content };
   });
-  return { ok: true, summary: result.summary.slice(0, 2000), files, evidence };
+  return { ok: result.ok, summary: result.summary.slice(0, 2000), files, evidence };
 }
