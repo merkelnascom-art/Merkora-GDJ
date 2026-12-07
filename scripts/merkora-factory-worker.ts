@@ -40,7 +40,7 @@ async function getGitHubOidcToken(): Promise<string> {
   return payload.value;
 }
 
-async function callWorker(url: string, token: string, body: Record<string, unknown>) {
+async function callWorker(url: string, token: string, body: Record<string, unknown>, timeoutMs = 60_000) {
   const response = await fetch(`${url.replace(/\/$/, "")}/functions/v1/factory-worker`, {
     method: "POST",
     headers: {
@@ -48,7 +48,7 @@ async function callWorker(url: string, token: string, body: Record<string, unkno
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok) {
@@ -73,7 +73,7 @@ async function runFactoryTaskAgent(input: {
     task: input.task,
     priorResults: input.priorResults,
     existingFiles: input.existingFiles,
-  });
+  }, 120_000);
   if (typeof result.ok !== "boolean" || typeof result.summary !== "string" ||
       !Array.isArray(result.files) || !Array.isArray(result.evidence)) {
     throw new Error("Factory agent returned an invalid structured result.");
