@@ -28,7 +28,7 @@ async function resolveOwnedPlan(invoiceId: string) {
   const { data: project } = await admin.from("user_projects").select("id,user_id")
     .eq("id", request.project_id).eq("user_id", auth.user.id).maybeSingle();
   if (!project) return { response: NextResponse.json({ error: "Projet introuvable." }, { status: 404 }) };
-  return { admin, user: auth.user, project, invoice };
+  return { admin, user: auth.user, project, invoice, session };
 }
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ invoiceId: string }> }) {
@@ -74,5 +74,14 @@ export async function POST(request: NextRequest, context: { params: Promise<{ in
     note: typeof body.note === "string" ? body.note.slice(0, 2000) : "Périmètre et traitement IA confirmés par le client.",
   }).select("id,decision,created_at").single();
   if (error || !approval) return NextResponse.json({ error: "Enregistrement de la confirmation client impossible." }, { status: 409 });
-  return NextResponse.json({ approval }, { status: 201, headers: { "Cache-Control": "no-store" } });
+  const { data: outbox } = await resolved.admin.from("gdj_factory_handoff_outbox")
+    .select("id").eq("invoice_id", resolved.invoice.id).maybeSingle();
+  let dispatchStatus: string | null = null;
+  if (outbox?.id) {
+    const { data: dispatch } = await resolved.session.functions.invoke("gdj-factory-handoff-dispatcher", {
+      body: { outboxId: outbox.id },
+    });
+    dispatchStatus = dispatch && typeof dispatch.status === "string" ? dispatch.status : "pending_dispatcher_activation";
+  }
+  return NextResponse.json({ approval, dispatchStatus }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
