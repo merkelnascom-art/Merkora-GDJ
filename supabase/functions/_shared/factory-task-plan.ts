@@ -22,11 +22,21 @@ export type FactoryTaskDefinition = {
   externalSideEffect: boolean;
 };
 
+export type FactoryRequirementDefinition = {
+  id: string;
+  category: "actor" | "workflow" | "feature" | "data" | "business_rule" | "interface" | "integration" | "security" | "quality" | "constraint" | "other";
+  statement: string;
+  sourceScopeIds: string[];
+  acceptanceCriteria: string[];
+};
+
 export type FactoryTaskPlan = {
   schemaVersion: 1;
   rationale: string;
   assumptions: string[];
   openQuestions: string[];
+  blockingQuestions: string[];
+  requirements: FactoryRequirementDefinition[];
   tasks: FactoryTaskDefinition[];
 };
 
@@ -34,6 +44,11 @@ const TASK_KINDS = new Set<FactoryTaskKind>([
   "analysis", "design", "implementation", "integration", "verification", "delivery", "other",
 ]);
 const TASK_KEY = /^[a-z][a-z0-9_]{2,79}$/;
+const REQUIREMENT_ID = /^r_[a-z0-9_]{2,78}$/;
+const REQUIREMENT_CATEGORIES = new Set([
+  "actor", "workflow", "feature", "data", "business_rule", "interface",
+  "integration", "security", "quality", "constraint", "other",
+]);
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -72,7 +87,44 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   if (new Set(scopeIds).size !== scopeIds.length) {
     throw new Error("Approved scope contains duplicate requirement identifiers.");
   }
-  const allowedRequirementIds = new Set(scopeIds);
+  const allowedScopeIds = new Set(scopeIds);
+  if (!Array.isArray(source.requirements) || source.requirements.length < 1 || source.requirements.length > 120) {
+    throw new Error("Factory decomposition must contain between 1 and 120 atomic requirements.");
+  }
+  const requirements: FactoryRequirementDefinition[] = source.requirements.map((rawRequirement, index) => {
+    const requirement = record(rawRequirement);
+    const id = text(requirement.id, `requirements[${index}].id`, 80);
+    if (!REQUIREMENT_ID.test(id)) throw new Error(`Invalid compiled requirement identifier: ${id}.`);
+    if (typeof requirement.category !== "string" || !REQUIREMENT_CATEGORIES.has(requirement.category)) {
+      throw new Error(`Invalid category for compiled requirement ${id}.`);
+    }
+    const sourceScopeIds = textList(requirement.sourceScopeIds, `${id}.sourceScopeIds`, 1, 30);
+    for (const sourceId of sourceScopeIds) {
+      if (!allowedScopeIds.has(sourceId)) throw new Error(`Unknown source evidence reference in ${id}: ${sourceId}.`);
+    }
+    return {
+      id,
+      category: requirement.category as FactoryRequirementDefinition["category"],
+      statement: text(requirement.statement, `${id}.statement`, 1000),
+      sourceScopeIds,
+      acceptanceCriteria: textList(requirement.acceptanceCriteria, `${id}.acceptanceCriteria`, 1, 10),
+    };
+  });
+  const requirementIds = requirements.map((requirement) => requirement.id);
+  if (new Set(requirementIds).size !== requirementIds.length) {
+    throw new Error("Compiled requirement identifiers must be unique.");
+  }
+  const representedScopeIds = new Set(requirements.flatMap((requirement) => requirement.sourceScopeIds));
+  const missingSourceEvidence = scopeIds.filter((id) => !representedScopeIds.has(id));
+  if (missingSourceEvidence.length) {
+    throw new Error(`Approved source evidence not represented in decomposition: ${missingSourceEvidence.join(", ")}.`);
+  }
+
+  const blockingQuestions = textList(source.blockingQuestions, "blockingQuestions", 0, 30);
+  if (blockingQuestions.length > 0) {
+    throw new Error(`Factory plan blocked by unresolved material decision: ${blockingQuestions.join(" | ")}.`);
+  }
+  const allowedRequirementIds = new Set(requirementIds);
 
   if (!Array.isArray(source.tasks) || source.tasks.length < 1 || source.tasks.length > 20) {
     throw new Error("Factory task count must be between 1 and 20.");
@@ -89,7 +141,7 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
       throw new Error(`Invalid execution controls for ${key}.`);
     }
 
-    const requirementIds = textList(task.requirementIds, `${key}.requirementIds`, 1, 30);
+    const requirementIds = textList(task.requirementIds, `${key}.requirementIds`, 1, 120);
     for (const requirementId of requirementIds) {
       if (!allowedRequirementIds.has(requirementId)) {
         throw new Error(`Unknown requirement reference in ${key}: ${requirementId}.`);
@@ -126,7 +178,7 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
       if (!byKey.has(dependency)) throw new Error(`Unknown task dependency ${dependency} in ${task.key}.`);
     }
   }
-  const missingRequirements = scopeIds.filter((id) => !coveredRequirements.has(id));
+  const missingRequirements = requirementIds.filter((id) => !coveredRequirements.has(id));
   if (missingRequirements.length) {
     throw new Error(`Approved requirements not covered by generated tasks: ${missingRequirements.join(", ")}.`);
   }
@@ -188,6 +240,8 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
     rationale: text(source.rationale, "rationale", 2000),
     assumptions: textList(source.assumptions, "assumptions", 0, 30),
     openQuestions: textList(source.openQuestions, "openQuestions", 0, 30),
+    blockingQuestions,
+    requirements,
     tasks,
   };
 }
