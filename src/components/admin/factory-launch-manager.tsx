@@ -10,9 +10,9 @@ type TaskPlanView = {
     assumptions?: string[];
     openQuestions?: string[];
     tasks?: Array<{
-      key: string; kind: string; title: string; objective: string;
-      dependsOn: string[]; requirementIds: string[]; acceptanceCriteria: string[];
-      externalSideEffect: boolean;
+      key: string; kind: string; title: string; objective: string; instructions: string;
+      dependsOn: string[]; requirementIds: string[]; inputs: string[]; outputs: string[];
+      acceptanceCriteria: string[]; externalSideEffect: boolean;
     }>;
   } | null;
   taskPlanDigest?: string | null;
@@ -216,7 +216,9 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
                         <span style={{ color: "#607781", fontSize: 10 }}>{task.kind} · {state}</span>
                       </div>
                       <p style={{ margin: "5px 0", color: "#536c75", fontSize: 11, lineHeight: 1.5 }}>{task.objective}</p>
+                      <p style={{ margin: "4px 0", color: "#536c75", fontSize: 10, lineHeight: 1.55 }}>{task.instructions}</p>
                       <span style={{ color: "#6a8088", fontSize: 10 }}>Exigences : {task.requirementIds.join(", ") || "—"} · Dépendances : {task.dependsOn.join(", ") || "aucune"}</span>
+                      <span style={{ display: "block", marginTop: 4, color: "#6a8088", fontSize: 10 }}>Entrées : {task.inputs.join(", ") || "aucune"} · Sorties : {task.outputs.join(", ") || "—"}</span>
                       <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "#536c75", fontSize: 10 }}>{task.acceptanceCriteria.map((criterion, index) => <li key={index}>{criterion}</li>)}</ul>
                       {task.externalSideEffect && <span style={{ display: "inline-block", marginTop: 5, color: "#9a5b1d", fontSize: 10, fontWeight: 700 }}>Effet externe : validation spécifique requise</span>}
                     </div>;
