@@ -72,6 +72,7 @@ function handoffLabel(value: string | null | undefined) {
     awaiting_approval: "En attente de la revue humaine finale",
     ready: "Livrables approuvés · prêts à remettre",
     delivered: "Livrables remis au client",
+    completed: "Livrables remis au client",
     needs_project_link: "Projet à associer au compte",
     building: "Fabrication en cours",
     completed: "Fabrication terminée",
@@ -406,7 +407,7 @@ export function ClientGdjInvoicesPanel() {
                 <div style={{ marginTop: 4 }}>Référence : {invoice.feexpayPayin.reference ?? "—"} · {formatXof(invoice.feexpayPayin.amount_xof)}</div>
                 <div style={{ marginTop: 4 }}>Confirmé le {new Date(invoice.feexpayPayin.created_at).toLocaleString("fr-FR")}</div>
               </div>}
-              {paid && invoice.factory_job_id && ["ready", "delivered"].includes(invoice.factory_handoff_status ?? "") && <div style={{ marginTop: 12, padding: 13, borderRadius: 12, border: "1px solid rgba(80,180,130,.3)", background: "rgba(40,140,100,.08)" }}>
+              {paid && invoice.factory_job_id && ["ready", "delivered", "completed"].includes(invoice.factory_handoff_status ?? "") && <div style={{ marginTop: 12, padding: 13, borderRadius: 12, border: "1px solid rgba(80,180,130,.3)", background: "rgba(40,140,100,.08)" }}>
                 <strong style={{ color: "#b5ead0", fontSize: 12 }}>Livrables de ton projet</strong>
                 <p style={{ color: "#c2d8ce", fontSize: 11, lineHeight: 1.55 }}>La réalisation a été vérifiée et approuvée par MerKora. Tu peux récupérer l'archive du projet et son rapport de vérification.</p>
                 <button type="button" disabled={factoryDeliveryBusy === invoice.id} onClick={() => void loadFactoryDelivery(invoice)} style={{ ...buttonStyle, background: "#176b58", color: "#fff" }}>
