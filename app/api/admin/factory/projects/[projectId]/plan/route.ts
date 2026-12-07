@@ -92,7 +92,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
     sourceDossierUpdatedAt: dossier.updated_at ?? null,
     generationMethod: "validated_dossier_evidence_only",
   };
-  if (JSON.stringify(planPayload).length > 120000) {
+  if (Buffer.byteLength(JSON.stringify(planPayload), "utf8") > 120000) {
     return NextResponse.json({ error: "Le dossier dépasse la capacité de compilation intégrale. Aucune information n’a été tronquée ; il faut le consolider avant fabrication." }, { status: 413 });
   }
   const payloadDigest = digest(planPayload);
