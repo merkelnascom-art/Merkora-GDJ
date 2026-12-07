@@ -101,7 +101,7 @@ export async function generateFactoryTaskPlan(
 
   const model = options.model?.trim() || "google/gemini-2.5-flash-lite";
   const approvedPlanJson = JSON.stringify(approvedPlan);
-  if (approvedPlanJson.length > 120_000) {
+  if (new TextEncoder().encode(approvedPlanJson).byteLength > 120_000) {
     throw new Error("factory_task_planner_input_too_large");
   }
 
