@@ -111,7 +111,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
     finally { setPlanBusy(""); }
   }
 
-  async function configure(row: HandoffRow) {
+  async function configure(row: HandoffRow, staffActionRequested = false) {
     const mode = modes[row.requestId] ?? row.launchMode ?? "automatic";
     const approved = confirmBudget[row.requestId] === true;
     const limit = Number(limits[row.requestId] ?? row.budgetLimitXof ?? 0);
@@ -130,6 +130,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
         body: JSON.stringify({
           launchMode: mode,
           confirmExternalBudget: approved,
+          staffActionRequested,
           ...(approved ? { dispatchBudgetLimitXof: limit } : {}),
         }),
       });
@@ -250,14 +251,18 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
               <button type="button" disabled={busy === row.requestId} onClick={() => void configure(row)} style={primary}>
                 {busy === row.requestId ? "Enregistrement…" : "Enregistrer le mode et les autorisations"}
               </button>
-              {statusCanStaffTrigger && mode === "staff_required" && row.budgetApproved && (
-                <p style={{ margin: "4px 0 0", color: "#8a5b20", fontSize: 11, lineHeight: 1.55 }}>
-                  Le découpage autonome est préparé. Le déclenchement Sandbox reste désactivé jusqu'à l'intégration et la vérification du moteur générique capable d'exécuter ces tâches.
-                </p>
+              {statusCanStaffTrigger && mode === "staff_required" && row.budgetApproved &&
+                plan && planApprovals[row.requestId]?.client_scope &&
+                planApprovals[row.requestId]?.admin_review &&
+                planApprovals[row.requestId]?.execution_authorization && (
+                <button type="button" disabled={busy === row.requestId || !!planBusy}
+                  onClick={() => void configure(row, true)} style={secondary}>
+                  {busy === row.requestId ? "Démarrage…" : "Démarrer la fabrication (validation humaine)"}
+                </button>
               )}
             </div>
-            {mode === "automatic" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>Après vérification du paiement, du plan, des validations, du consentement et du budget, MerKora construit d'abord son propre découpage de tâches. L'exécution Sandbox reste suspendue tant que le moteur générique de tâches n'est pas activé.</p>}
-            {mode === "staff_required" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>MerKora prépare son découpage autonome et l'affiche pour contrôle. Aucune exécution externe ne démarre tant que le moteur générique de tâches n'est pas activé.</p>}
+            {mode === "automatic" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>Après vérification du paiement, du plan, des validations, du consentement et du budget, MerKora construit son découpage autonome puis transmet le travail au worker. Celui-ci revérifie les autorisations avant de démarrer la Sandbox. La livraison reste soumise à une revue humaine.</p>}
+            {mode === "staff_required" && <p style={{ margin: "12px 0 0", color: "#6a8088", fontSize: 11, lineHeight: 1.6 }}>MerKora prépare son découpage autonome et l'affiche pour contrôle. Le lancement Sandbox attend le clic explicite du personnel autorisé, après validation du plan et du budget.</p>}
           </article>
         );
       })}
