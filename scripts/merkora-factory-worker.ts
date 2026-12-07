@@ -193,10 +193,12 @@ async function main() {
   rebuildSource();
 
   let build = await runSandbox(source.files);
+  let repairAttempts = 0;
   // A failed isolated build gets a bounded AI repair pass using the project's
   // own verification task; no deployment or external side effect is permitted.
   const verificationTask = taskDefinitions.find((task) => task.kind === "verification");
   for (let repairAttempt = 0; !build.ok && verificationTask && repairAttempt < 2; repairAttempt += 1) {
+    repairAttempts += 1;
     const repair = await runFactoryTaskAgent({
       apiKey,
       model,
@@ -243,7 +245,7 @@ async function main() {
     taskResults: execution.records,
     taskGraphComplete: execution.complete,
     awaitingHumanApproval: hasApprovalTasks,
-    repairAttempts: Math.min(2, build.ok ? 0 : 2),
+    repairAttempts,
   };
 
   const completed = await callWorker(supabaseUrl, token, {
@@ -257,8 +259,11 @@ async function main() {
 
   if (completed.completed !== true) throw new Error("The factory result was not persisted.");
   if (!passed) throw new Error(build.reason ?? "Factory task graph or isolated build failed.");
-  if (hasApprovalTasks) throw new Error("Factory tasks are awaiting human approval; no external action was performed.");
-  console.log("MerKora project-specific task graph executed; build evidence persisted; no deployment performed.");
+  if (hasApprovalTasks) {
+    console.log("Project build saved; one or more external-effect tasks are held for human approval.");
+    return;
+  }
+  console.log("MerKora project-specific task graph executed; build evidence persisted; human delivery review remains required.");
   } catch (error) {
     const reason = error instanceof Error ? error.message.slice(0, 500) : "worker_execution_failed";
     try {
