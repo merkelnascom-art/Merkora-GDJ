@@ -13,7 +13,7 @@ describe("buildFactoryScope", () => {
 
     expect(scope).toHaveLength(1);
     expect(scope[0]).toMatchObject({
-      id: "feature-1",
+      id: "scope-1",
       title: expect.stringContaining("feature:"),
       description: "Les clients peuvent commander et suivre leurs commandes.",
       dimension: "feature",
@@ -32,7 +32,7 @@ describe("buildFactoryScope", () => {
     ]);
 
     expect(scope).toHaveLength(1);
-    expect(scope[0].id).toBe("feature-1");
+    expect(scope[0].id).toBe("scope-1");
   });
 
   it("caps the worker scope at 30 modules", () => {
