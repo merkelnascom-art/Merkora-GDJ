@@ -36,15 +36,6 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Install pinned TypeScript runner without changing the lockfile
         run: npm install --no-save --package-lock=false tsx@4.20.6 @vercel/sandbox@3.9.1
-      - name: Load AI Gateway credential from Vercel Preview
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx --yes vercel@latest link --project merkoragdj --scope wall-trade --yes --token "$VERCEL_TOKEN"
-          npx --yes vercel@latest env pull .env.factory --environment=preview --git-branch=integration/merkora-ai-centralized --yes --token "$VERCEL_TOKEN" --scope wall-trade
-          node scripts/export-vercel-ai-gateway-key.mjs .env.factory
       - name: Validate external worker configuration before claiming the job
         env:
           SUPABASE_URL: ${{ vars.MERKORA_SUPABASE_URL }}
