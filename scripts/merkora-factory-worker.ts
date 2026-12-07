@@ -217,9 +217,10 @@ async function main() {
   }
 
   const archive = createProjectArchive(source);
-  const hasFailedTasks = execution.records.some((record) => record.state === "failed" || record.state === "blocked");
+  const hasFailedTasks = execution.records.some((record) => record.state === "failed");
   const hasApprovalTasks = execution.records.some((record) => record.state === "awaiting_approval");
-  const passed = build.ok && !hasFailedTasks;
+  const hasBlockedTasks = execution.records.some((record) => record.state === "blocked");
+  const passed = build.ok && !hasFailedTasks && (!hasBlockedTasks || hasApprovalTasks);
   const report = {
     schemaVersion: 2,
     projectId,
