@@ -130,6 +130,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
         const mode = modes[row.requestId] ?? row.launchMode ?? "automatic";
         const approved = confirmBudget[row.requestId] ?? row.budgetApproved;
         const statusCanStaffTrigger = row.status === "awaiting_staff";
+        const plan = plans[row.requestId];
         return (
           <article key={row.outboxId} style={panel}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
@@ -153,12 +154,12 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
                 <button type="button" disabled={planBusy === "plan:" + row.requestId} onClick={() => void preparePlan(row)} style={secondary}>
                   {planBusy === "plan:" + row.requestId ? "Préparation…" : "Préparer / actualiser le plan"}
                 </button>
-                {plans[row.requestId] && <>
-                  <button type="button" disabled={!!planBusy} onClick={() => void approvePlan(row, "admin_review")} style={secondary}>Valider la revue administrative · V{plans[row.requestId].version}</button>
+                {plan && <>
+                  <button type="button" disabled={!!planBusy} onClick={() => void approvePlan(row, "admin_review")} style={secondary}>Valider la revue administrative · V{plan.version}</button>
                   <button type="button" disabled={!!planBusy} onClick={() => void approvePlan(row, "execution_authorization")} style={secondary}>Autoriser l'exécution · V{plans[row.requestId].version}</button>
                 </>}
               </div>
-              {plans[row.requestId] && <span style={{ color: "#536c75", fontSize: 10 }}>Plan V{plans[row.requestId].version} · {Array.isArray(plans[row.requestId].payload.includedScope) ? plans[row.requestId].payload.includedScope.length : 0} éléments de périmètre · empreinte {plans[row.requestId].payload_digest.slice(0, 12)}…</span>}
+              {plan && <span style={{ color: "#536c75", fontSize: 10 }}>Plan V{plan.version} · {Array.isArray(plan.payload.includedScope) ? plan.payload.includedScope.length : 0} éléments de périmètre · empreinte {plan.payload_digest.slice(0, 12)}…</span>}
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 12, paddingTop: 14, borderTop: "1px solid #e5ebed" }}>
