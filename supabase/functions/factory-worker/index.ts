@@ -125,7 +125,7 @@ Deno.serve(async (request) => {
         job.manifest.workerRunId !== identity.runId ||
         job.manifest.workerRunAttempt !== identity.runAttempt ||
         !isRecord(job.manifest.taskPlan) || !Array.isArray(job.manifest.taskPlan.tasks) ||
-        !isRecord(body.task) || !isRecord(body.project) || !isRecord(body.approvedPlan) ||
+        !isRecord(body.task) || !isRecord(body.project) || body.project.id !== job.project_id || !isRecord(body.approvedPlan) ||
         !Array.isArray(body.priorResults) || !Array.isArray(body.existingFiles)) {
       return json({ error: "factory_agent_claim_or_payload_invalid" }, 409);
     }
