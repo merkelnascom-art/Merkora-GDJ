@@ -54,6 +54,8 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
   const [planBusy, setPlanBusy] = useState("");
   const [planApprovals, setPlanApprovals] = useState<Record<string, Record<string, boolean>>>({});
   const [taskPlans, setTaskPlans] = useState<Record<string, TaskPlanView>>({});
+  const [reviewLinks, setReviewLinks] = useState<Record<string, { applicationArchive: string; sourceManifest: string; verificationReport: string }>>({});
+
 
   useEffect(() => {
     let active = true;
@@ -115,6 +117,29 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
       await configure(row);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Validation impossible."); }
     finally { setPlanBusy(""); }
+  }
+
+  async function loadDeliveryReview(row: HandoffRow) {
+    const job = taskPlans[row.requestId]?.job;
+    if (!row.projectId || !job?.id) {
+      setError("Aucun travail de fabrication à examiner.");
+      return;
+    }
+    setPlanBusy("review:" + row.requestId); setError(""); setMessage("");
+    try {
+      const response = await fetch(
+        `/api/admin/factory/projects/${encodeURIComponent(row.projectId)}/delivery?jobId=${encodeURIComponent(job.id)}`,
+        { cache: "no-store" },
+      );
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.artifacts) throw new Error(body.error ?? "Les preuves de fabrication sont indisponibles.");
+      setReviewLinks(current => ({ ...current, [row.requestId]: body.artifacts }));
+      setMessage("Preuves sécurisées chargées pour la revue humaine. Les liens expirent après dix minutes.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Lecture des preuves impossible.");
+    } finally {
+      setPlanBusy("");
+    }
   }
 
   async function approveDelivery(row: HandoffRow) {
@@ -277,6 +302,17 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
                 <span style={{ color: "#536c75", fontSize: 10 }}>
                   Graphe terminé : {taskPlanView.build.taskGraphComplete ? "oui" : "non"} · Effet externe en attente : {taskPlanView.build.awaitingHumanApproval ? "oui" : "non"}
                 </span>
+                {taskPlanView.job.status === "awaiting_approval" && taskPlanView.build.result === "passed" && (
+                  <button type="button" disabled={!!planBusy}
+                    onClick={() => void loadDeliveryReview(row)} style={secondary}>
+                    {planBusy === "review:" + row.requestId ? "Chargement des preuves…" : "Consulter les preuves de fabrication"}
+                  </button>
+                )}
+                {reviewLinks[row.requestId] && <div style={{ display: "grid", gap: 6, fontSize: 10 }}>
+                  <a href={reviewLinks[row.requestId].applicationArchive} target="_blank" rel="noreferrer" style={{ color: "#176b58", fontWeight: 700 }}>Ouvrir l'archive du projet ↗</a>
+                  <a href={reviewLinks[row.requestId].sourceManifest} target="_blank" rel="noreferrer" style={{ color: "#176b58" }}>Ouvrir le manifeste des sources ↗</a>
+                  <a href={reviewLinks[row.requestId].verificationReport} target="_blank" rel="noreferrer" style={{ color: "#176b58" }}>Lire le rapport de vérification ↗</a>
+                </div>}
                 {taskPlanView.job.status === "awaiting_approval" && taskPlanView.build.result === "passed" &&
                   taskPlanView.build.taskGraphComplete && !taskPlanView.build.awaitingHumanApproval && (
                   <button type="button" disabled={!!planBusy}
