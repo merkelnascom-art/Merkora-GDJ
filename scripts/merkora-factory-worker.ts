@@ -178,7 +178,7 @@ async function main() {
   const plan = claim.plan as Record<string, unknown>;
   const taskPlan = claim.taskPlan as { tasks?: FactoryTaskDefinition[] };
   const taskDefinitions = taskPlan.tasks;
-  if (!Array.isArray(taskDefinitions) || taskDefinitions.length < 1 || taskDefinitions.length > 20) {
+  if (!Array.isArray(taskDefinitions) || taskDefinitions.length < 1 || taskDefinitions.length > 500) {
     throw new Error("The AI-authored task plan is unavailable.");
   }
 

@@ -18,7 +18,7 @@ const TASK_PLAN_SCHEMA = {
     requirements: {
       type: "array",
       minItems: 1,
-      maxItems: 120,
+      maxItems: 1000,
       items: {
         type: "object",
         additionalProperties: false,
@@ -35,7 +35,7 @@ const TASK_PLAN_SCHEMA = {
     tasks: {
       type: "array",
       minItems: 1,
-      maxItems: 20,
+      maxItems: 500,
       items: {
         type: "object",
         additionalProperties: false,
@@ -46,7 +46,7 @@ const TASK_PLAN_SCHEMA = {
           objective: { type: "string" },
           instructions: { type: "string" },
           dependsOn: { type: "array", items: { type: "string" }, maxItems: 20 },
-          requirementIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 120 },
+          requirementIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 1000 },
           inputs: { type: "array", items: { type: "string" }, maxItems: 20 },
           outputs: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 },
           acceptanceCriteria: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 },
@@ -123,7 +123,7 @@ export async function generateFactoryTaskPlan(
     "If a contradiction or missing decision could materially change architecture, user roles, permissions, money, sensitive data, a core workflow, an integration, or the expected product, put it in blockingQuestions. Any non-empty blockingQuestions means fabrication must stop; do not guess.",
     "Use openQuestions only for non-blocking details that do not alter the approved scope. Record assumptions separately and never present them as client-confirmed facts.",
     "The verification task must create or update executable tests covering the compiled requirements, set evidenceRequired=true, and include a criterion that the generated project test suite runs. Never rely on a passWithNoTests configuration.",
-    "Choose task count, names, boundaries, ordering, and dependencies from the project itself. Use only as many tasks as needed, within the schema limit.",
+    "Choose task count, names, boundaries, ordering, and dependencies from the project itself. Use only as many tasks as needed, up to the validated 500-task graph limit. The worker executes independent tasks in bounded batches.",
     "Create a valid dependency graph: dependencies must refer to other task keys and must not contain cycles.",
     "Separate analysis, design, implementation, integration, verification, delivery, and other work only where the approved plan justifies it.",
     "Include implementation or integration work that actually creates the approved digital solution; do not return a plan made only of analysis, design, or verification.",
@@ -146,7 +146,7 @@ export async function generateFactoryTaskPlan(
     body: JSON.stringify({
       model,
       temperature: 0.1,
-      max_tokens: 12000,
+      max_tokens: 30000,
       response_format: {
         type: "json_schema",
         json_schema: {

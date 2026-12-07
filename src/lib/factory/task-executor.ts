@@ -22,22 +22,34 @@ export type FactoryTaskExecutorOptions = {
   tasks: readonly FactoryTaskDefinition[];
   initialStates?: ReadonlyMap<string, FactoryTaskRuntimeState>;
   maxAttempts?: number;
+  /** Maximum independent agents executing simultaneously. Defaults to four. */
+  maxConcurrentTasks?: number;
   execute: (task: FactoryTaskDefinition, priorResults: ReadonlyMap<string, FactoryTaskOutcome>, attempt: number, previousFailure?: string) => Promise<FactoryTaskOutcome>;
   onStateChange?: (key: string, state: FactoryTaskRuntimeState, detail?: string) => Promise<void>;
 };
 
+type TaskExecutionResult = {
+  task: FactoryTaskDefinition;
+  outcome: FactoryTaskOutcome;
+  attempts: number;
+};
+
 /**
- * Runs a model-authored task graph without a domain-specific task template.
- * Dependencies must complete before a task starts; side effects remain gated.
+ * Executes a validated, resumable task DAG with bounded concurrency.
+ * Dependencies must complete before a task starts; external effects stay gated.
  */
 export async function executeFactoryTaskGraph(
   options: FactoryTaskExecutorOptions,
 ): Promise<{ records: FactoryTaskRunRecord[]; finalStates: Map<string, FactoryTaskRuntimeState>; complete: boolean }> {
   const { tasks } = options;
-  if (!tasks.length || tasks.length > 20) throw new Error("Invalid factory task count.");
+  if (!tasks.length || tasks.length > 500) throw new Error("Invalid factory task count.");
   const maxAttempts = options.maxAttempts ?? 2;
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 3) {
     throw new Error("Factory task retry limit must be between one and three.");
+  }
+  const maxConcurrentTasks = options.maxConcurrentTasks ?? 4;
+  if (!Number.isInteger(maxConcurrentTasks) || maxConcurrentTasks < 1 || maxConcurrentTasks > 8) {
+    throw new Error("Factory task concurrency must be between one and eight.");
   }
 
   const states = new Map<string, FactoryTaskRuntimeState>();
@@ -45,8 +57,37 @@ export async function executeFactoryTaskGraph(
   const results = new Map<string, FactoryTaskOutcome>();
   const records = new Map<string, FactoryTaskRunRecord>();
 
-  // Run ready tasks one at a time. Recompute after every result so a failed
-  // prerequisite can never accidentally release a dependent task.
+  const executeWithRetry = async (task: FactoryTaskDefinition): Promise<TaskExecutionResult> => {
+    let outcome: FactoryTaskOutcome | null = null;
+    let previousFailure: string | undefined;
+    let attempts = 0;
+    while (attempts < maxAttempts) {
+      attempts += 1;
+      try {
+        const candidate = await options.execute(task, results, attempts, previousFailure);
+        if (!candidate || typeof candidate.ok !== "boolean" || typeof candidate.summary !== "string" ||
+            !Array.isArray(candidate.evidence)) throw new Error("Task executor returned an invalid result.");
+        outcome = candidate;
+        if (candidate.ok) break;
+        previousFailure = candidate.summary;
+      } catch (error) {
+        outcome = {
+          ok: false,
+          summary: error instanceof Error ? error.message.slice(0, 1000) : "Task execution failed.",
+          evidence: [],
+        };
+        previousFailure = outcome.summary;
+      }
+    }
+    return {
+      task,
+      outcome: outcome ?? { ok: false, summary: "Task execution failed.", evidence: [] },
+      attempts,
+    };
+  };
+
+  // Recompute the ready frontier after every batch. A task can only enter a
+  // batch when every prerequisite is already completed and persisted in state.
   while (true) {
     const plan = planFactoryTaskExecution(tasks, states);
     for (const key of plan.awaitingApproval) {
@@ -63,44 +104,26 @@ export async function executeFactoryTaskGraph(
       }
     }
 
-    const next = plan.runnable[0];
-    if (!next) break;
-    let outcome: FactoryTaskOutcome | null = null;
-    let previousFailure: string | undefined;
-    let attempts = 0;
-    await options.onStateChange?.(next.key, "in_progress");
-    while (attempts < maxAttempts) {
-      attempts += 1;
-      try {
-        const candidate = await options.execute(next, results, attempts, previousFailure);
-        if (!candidate || typeof candidate.ok !== "boolean" || typeof candidate.summary !== "string" ||
-            !Array.isArray(candidate.evidence)) throw new Error("Task executor returned an invalid result.");
-        outcome = candidate;
-        if (candidate.ok) break;
-        previousFailure = candidate.summary;
-      } catch (error) {
-        outcome = {
-          ok: false,
-          summary: error instanceof Error ? error.message.slice(0, 1000) : "Task execution failed.",
-          evidence: [],
-        };
-        previousFailure = outcome.summary;
+    const batch = plan.runnable.slice(0, maxConcurrentTasks);
+    if (batch.length === 0) break;
+    for (const task of batch) {
+      states.set(task.key, "in_progress");
+      await options.onStateChange?.(task.key, "in_progress");
+    }
+
+    const completedBatch = await Promise.all(batch.map(executeWithRetry));
+    for (const { task, outcome, attempts } of completedBatch) {
+      if (!outcome.ok) {
+        states.set(task.key, "failed");
+        records.set(task.key, { key: task.key, state: "failed", attempts, summary: outcome.summary, evidence: outcome.evidence });
+        await options.onStateChange?.(task.key, "failed", outcome.summary);
+        continue;
       }
+      results.set(task.key, outcome);
+      states.set(task.key, "completed");
+      records.set(task.key, { key: task.key, state: "completed", attempts, summary: outcome.summary, evidence: outcome.evidence });
+      await options.onStateChange?.(task.key, "completed", outcome.summary);
     }
-
-    if (!outcome?.ok) {
-      const summary = outcome?.summary ?? "Task execution failed.";
-      states.set(next.key, "failed");
-      records.set(next.key, { key: next.key, state: "failed", attempts, summary, evidence: outcome?.evidence ?? [] });
-      await options.onStateChange?.(next.key, "failed", summary);
-      // Mark all descendants blocked; independent branches may still run.
-      continue;
-    }
-
-    results.set(next.key, outcome);
-    states.set(next.key, "completed");
-    records.set(next.key, { key: next.key, state: "completed", attempts, summary: outcome.summary, evidence: outcome.evidence });
-    await options.onStateChange?.(next.key, "completed", outcome.summary);
   }
 
   for (const task of tasks) {
@@ -117,6 +140,5 @@ export async function executeFactoryTaskGraph(
   }
 
   const ordered = tasks.map((task) => records.get(task.key)!);
-  const complete = ordered.every((record) => record.state === "completed");
-  return { records: ordered, finalStates: states, complete };
+  return { records: ordered, finalStates: states, complete: ordered.every((record) => record.state === "completed") };
 }

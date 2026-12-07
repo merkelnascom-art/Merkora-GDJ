@@ -23,8 +23,8 @@ export function planFactoryTaskExecution(
   tasks: readonly FactoryTaskDefinition[],
   states: ReadonlyMap<string, FactoryTaskRuntimeState>,
 ): FactoryTaskExecutionPlan {
-  if (tasks.length < 1 || tasks.length > 20) {
-    throw new Error("Factory task runtime requires between 1 and 20 tasks.");
+  if (tasks.length < 1 || tasks.length > 500) {
+    throw new Error("Factory task runtime requires between 1 and 500 tasks.");
   }
 
   const byKey = new Map<string, FactoryTaskDefinition>();

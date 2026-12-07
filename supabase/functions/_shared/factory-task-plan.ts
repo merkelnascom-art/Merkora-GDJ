@@ -99,8 +99,8 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
       allowedEvidenceIds.add(text(sourceItem.id, "approvedScope.id", 100));
     }
   }
-  if (!Array.isArray(source.requirements) || source.requirements.length < 1 || source.requirements.length > 120) {
-    throw new Error("Factory decomposition must contain between 1 and 120 atomic requirements.");
+  if (!Array.isArray(source.requirements) || source.requirements.length < 1 || source.requirements.length > 1000) {
+    throw new Error("Factory decomposition must contain between 1 and 1000 atomic requirements.");
   }
   const requirements: FactoryRequirementDefinition[] = source.requirements.map((rawRequirement, index) => {
     const requirement = record(rawRequirement);
@@ -137,7 +137,7 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   }
   const allowedRequirementIds = new Set(requirementIds);
 
-  if (!Array.isArray(source.tasks) || source.tasks.length < 1 || source.tasks.length > 20) {
+  if (!Array.isArray(source.tasks) || source.tasks.length < 1 || source.tasks.length > 500) {
     throw new Error("Factory task count must be between 1 and 20.");
   }
 
@@ -152,7 +152,7 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
       throw new Error(`Invalid execution controls for ${key}.`);
     }
 
-    const requirementIds = textList(task.requirementIds, `${key}.requirementIds`, 1, 120);
+    const requirementIds = textList(task.requirementIds, `${key}.requirementIds`, 1, 1000);
     for (const requirementId of requirementIds) {
       if (!allowedRequirementIds.has(requirementId)) {
         throw new Error(`Unknown requirement reference in ${key}: ${requirementId}.`);
@@ -165,11 +165,11 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
       title: text(task.title, `${key}.title`, 160),
       objective: text(task.objective, `${key}.objective`, 1000),
       instructions: text(task.instructions, `${key}.instructions`, 4000),
-      dependsOn: textList(task.dependsOn, `${key}.dependsOn`, 0, 20),
+      dependsOn: textList(task.dependsOn, `${key}.dependsOn`, 0, 500),
       requirementIds,
-      inputs: textList(task.inputs, `${key}.inputs`, 0, 20),
-      outputs: textList(task.outputs, `${key}.outputs`, 1, 20),
-      acceptanceCriteria: textList(task.acceptanceCriteria, `${key}.acceptanceCriteria`, 1, 20),
+      inputs: textList(task.inputs, `${key}.inputs`, 0, 100),
+      outputs: textList(task.outputs, `${key}.outputs`, 1, 100),
+      acceptanceCriteria: textList(task.acceptanceCriteria, `${key}.acceptanceCriteria`, 1, 100),
       evidenceRequired: task.evidenceRequired,
       externalSideEffect: task.externalSideEffect,
     };
