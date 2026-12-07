@@ -72,6 +72,9 @@ function extractContent(value: unknown): string {
 export async function generateFactoryTaskPlan(
   approvedPlan: JsonRecord,
 ): Promise<{ plan: FactoryTaskPlan; model: string }> {
+  if (Deno.env.get("MERKORA_FACTORY_TASK_PLANNING_ENABLED") !== "true") {
+    throw new Error("factory_task_planner_disabled");
+  }
   const apiKey = Deno.env.get("AI_GATEWAY_API_KEY")?.trim();
   if (!apiKey) throw new Error("factory_task_planner_not_configured");
 
