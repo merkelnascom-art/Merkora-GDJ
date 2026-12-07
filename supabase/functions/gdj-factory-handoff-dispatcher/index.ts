@@ -681,21 +681,39 @@ Deno.serve(async (request: Request) => {
       }, 202);
     }
 
-    // The independent decomposition is persisted. The legacy worker still only
-    // understands a fixed scaffold workflow, so never dispatch it as if it could
-    // execute this project-specific task graph.
-    await finish("queued", jobId);
+    const dispatch = await dispatchWorkflow(project.id, jobId);
+    if (dispatch === "dispatched") {
+      await finish("dispatched", jobId);
+      return json({
+        status: "dispatched",
+        factoryJobId: jobId,
+        taskPlanReady: true,
+        taskCount: taskPlan.tasks.length,
+        taskPlanDigest,
+        taskPlannerModel: taskPlanModel,
+        executionStarted: false,
+        workerDispatched: true,
+        message: "GitHub Actions a accepté le lancement. Le worker doit encore réclamer le dossier et revérifier les autorisations avant toute Sandbox.",
+      }, 202);
+    }
+    if (dispatch === "unknown") {
+      await finish("dispatch_unknown", jobId, "github_dispatch_outcome_unknown", "Résultat GitHub incertain. Vérifier Actions avant toute nouvelle tentative.");
+      return json({
+        status: "dispatch_unknown",
+        factoryJobId: jobId,
+        taskPlanReady: true,
+        executionStarted: false,
+        message: "Le résultat du déclenchement est incertain. Une vérification GitHub manuelle est requise avant toute reprise.",
+      }, 202);
+    }
+    await finish("failed_retryable", jobId, "github_dispatch_rejected", "GitHub a refusé le déclenchement ; le dossier reste en attente.");
     return json({
-      status: "queued",
+      status: "failed_retryable",
       factoryJobId: jobId,
       taskPlanReady: true,
-      taskCount: taskPlan.tasks.length,
-      taskPlanDigest,
-      taskPlannerModel: taskPlanModel,
       executionStarted: false,
-      next: "generic_task_executor_required",
-      message: "Le découpage autonome est enregistré. L'exécution est volontairement suspendue jusqu'à l'activation du moteur générique de tâches.",
-    }, 202);
+      reason: "github_dispatch_rejected",
+    }, 502);
   } catch (error) {
     const code = error instanceof Error ? error.message : "dispatcher_unexpected_error";
     const safeCode = code.startsWith("github_") || code.startsWith("factory_task_planner_") ? code : "dispatcher_processing_failed";
