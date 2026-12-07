@@ -212,6 +212,13 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   if (implementationTasks.length === 0) {
     throw new Error("Generated task plan must include implementation or integration work.");
   }
+  const implementedRequirementIds = new Set(implementationTasks.flatMap((task) => task.requirementIds));
+  const missingImplementationRequirements = requirementIds.filter((id) => !implementedRequirementIds.has(id));
+  if (missingImplementationRequirements.length > 0) {
+    throw new Error(
+      `Implementation tasks must cover every compiled requirement: ${missingImplementationRequirements.join(", ")}.`,
+    );
+  }
   if (implementationTasks.some((task) => !task.evidenceRequired)) {
     throw new Error("Every implementation and integration task must require acceptance evidence.");
   }
