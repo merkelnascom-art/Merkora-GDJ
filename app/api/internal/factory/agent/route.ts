@@ -72,6 +72,7 @@ export async function POST(request: NextRequest) {
       typeof body.workerRunId !== "string" || !/^\d+$/.test(body.workerRunId) ||
       !Number.isInteger(body.workerRunAttempt) || Number(body.workerRunAttempt) < 1 ||
       !isRecord(body.project) || body.project.id !== body.projectId || !isRecord(body.approvedPlan) || !isRecord(body.task) ||
+      (body.repair !== undefined && typeof body.repair !== "boolean") ||
       !Array.isArray(body.priorResults) || !Array.isArray(body.existingFiles)) {
     return NextResponse.json({ error: "factory_agent_payload_invalid" }, { status: 400 });
   }
@@ -94,8 +95,9 @@ export async function POST(request: NextRequest) {
   const definition = job.manifest.taskPlan.tasks.find((item) =>
     isRecord(item) && item.key === task.key
   );
+  const isRepair = body.repair === true;
   if (!definition || canonicalize(definition) !== canonicalize(task) ||
-      task.externalSideEffect === true) {
+      task.externalSideEffect === true || (isRepair && task.kind !== "verification")) {
     return NextResponse.json({ error: "factory_agent_task_not_in_approved_plan" }, { status: 409 });
   }
 
@@ -104,7 +106,8 @@ export async function POST(request: NextRequest) {
     .select("state,external_side_effect")
     .eq("job_id", job.id).eq("project_id", job.project_id)
     .eq("task_key", task.key).maybeSingle();
-  if (taskRowError || !taskRow || taskRow.state !== "in_progress" || taskRow.external_side_effect === true) {
+  const expectedTaskState = isRepair ? "completed" : "in_progress";
+  if (taskRowError || !taskRow || taskRow.state !== expectedTaskState || taskRow.external_side_effect === true) {
     return NextResponse.json({ error: "factory_agent_task_not_runnable" }, { status: 409 });
   }
 
