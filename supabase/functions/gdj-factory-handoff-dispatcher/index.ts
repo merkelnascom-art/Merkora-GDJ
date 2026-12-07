@@ -353,7 +353,7 @@ Deno.serve(async (request: Request) => {
     if (!project && !projectError) {
       const { data: dossier, error: dossierError } = await admin
         .from("user_project_dossiers")
-        .select("id,user_id,title,payload")
+        .select("id,user_id,title,version,journey,payload,updated_at")
         .eq("user_id", payment.client_user_id)
         .eq("payload->>conversationId", clientRequest.project_id)
         .order("updated_at", { ascending: false })
@@ -420,14 +420,103 @@ Deno.serve(async (request: Request) => {
       return json({ status: "awaiting_prerequisites", reason: "launch_mode_unclassified" }, 202);
     }
 
-    const { data: plans, error: plansError } = await admin
+    let { data: plans, error: plansError } = await admin
       .from("project_memory_plan_versions")
       .select("version,payload,payload_digest,scope_digest")
       .eq("project_id", project.id)
       .order("version", { ascending: false })
       .limit(30);
+
+    // MerKora prepares the first draft directly from validated dossier evidence.
+    // The budget-authorizing administrator is recorded as the responsible actor;
+    // this creates NO client consent and NO approval of the plan.
+    if (!plansError && (!plans || plans.length === 0)) {
+      const { data: sourceDossier, error: sourceDossierError } = await admin
+        .from("user_project_dossiers")
+        .select("id,title,version,journey,payload,updated_at")
+        .eq("user_id", payment.client_user_id)
+        .eq("payload->>conversationId", clientRequest.project_id)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const source = isRecord(sourceDossier?.payload) ? sourceDossier.payload : null;
+      const rawEvidence = source?.evidence;
+      const includedScope: Array<Record<string, unknown>> = [];
+      const seenScope = new Set<string>();
+      if (!sourceDossierError && sourceDossier && source && Array.isArray(rawEvidence)) {
+        for (const entry of rawEvidence) {
+          if (!isRecord(entry) || entry.status !== "validated" ||
+              typeof entry.value !== "string" || !entry.value.trim()) continue;
+          const value = entry.value.trim().slice(0, 4000);
+          const dimension = typeof entry.dimension === "string" && entry.dimension.trim()
+            ? entry.dimension.trim().slice(0, 60)
+            : "unspecified";
+          const key = dimension + "\\u0000" + value;
+          if (seenScope.has(key)) continue;
+          seenScope.add(key);
+          if (includedScope.length >= 30) break;
+          const excerpt = value.replace(/\\s+/g, " ").slice(0, 72);
+          includedScope.push({
+            id: "scope-" + (includedScope.length + 1),
+            title: (dimension + ": " + excerpt).slice(0, 100) || "Élément de périmètre",
+            description: value.slice(0, 500),
+            dimension,
+            value,
+            sourceQuote: typeof entry.sourceQuote === "string" ? entry.sourceQuote.slice(0, 4000) : null,
+            sourceMessageId: typeof entry.sourceMessageId === "string" ? entry.sourceMessageId : null,
+          });
+        }
+      }
+
+      if (includedScope.length > 0 && isUuid(outbox.dispatch_budget_approved_by)) {
+        const planPayload = {
+          schemaVersion: 1,
+          status: "draft_for_review",
+          projectId: project.id,
+          projectTitle: String(clientRequest.project_title ?? sourceDossier?.title ?? "Projet MerKora").slice(0, 160),
+          sourceDossier: {
+            id: sourceDossier.id,
+            version: Number(sourceDossier.version ?? 1),
+            journey: sourceDossier.journey ?? "drt",
+          },
+          summary: typeof source.summary === "string" ? source.summary.slice(0, 12000) : null,
+          originalDescription: typeof source.originalDescription === "string"
+            ? source.originalDescription.slice(0, 16000) : null,
+          includedScope,
+          unresolvedQuestions: Array.isArray(source.unresolvedQuestions) ? source.unresolvedQuestions.slice(0, 100) : [],
+          contradictions: Array.isArray(source.contradictions) ? source.contradictions.slice(0, 100) : [],
+          explicitUnknowns: Array.isArray(source.unknowns) ? source.unknowns.slice(0, 100) : [],
+          sourceDossierUpdatedAt: sourceDossier.updated_at ?? null,
+          generationMethod: "merkora_orchestrator_validated_evidence_only",
+        };
+        const payloadDigest = await digest(planPayload);
+        const scopeDigest = await digest(includedScope);
+        const { data: latestPlan } = await admin.from("project_memory_plan_versions")
+          .select("version,payload_digest,scope_digest")
+          .eq("project_id", project.id).order("version", { ascending: false }).limit(1).maybeSingle();
+        const nextVersion = Number(latestPlan?.version ?? 0) + 1;
+        if (!latestPlan || latestPlan.payload_digest !== payloadDigest || latestPlan.scope_digest !== scopeDigest) {
+          await admin.from("project_memory_plan_versions").insert({
+            project_id: project.id,
+            version: nextVersion,
+            payload: planPayload,
+            payload_digest: payloadDigest,
+            scope_digest: scopeDigest,
+            created_by: outbox.dispatch_budget_approved_by,
+          });
+        }
+      }
+
+      const refreshed = await admin.from("project_memory_plan_versions")
+        .select("version,payload,payload_digest,scope_digest")
+        .eq("project_id", project.id).order("version", { ascending: false }).limit(30);
+      plans = refreshed.data;
+      plansError = refreshed.error;
+    }
+
     if (plansError || !plans?.length) {
-      await finish("awaiting_prerequisites", null, "approved_plan_missing", "Aucun plan de fabrication n'est disponible.");
+      await finish("awaiting_prerequisites", null, "approved_plan_missing", "Le plan de fabrication ne peut pas être généré à partir des preuves validées.");
       return json({ status: "awaiting_prerequisites", reason: "approved_plan_missing" }, 202);
     }
 
