@@ -6,12 +6,15 @@ describe("generateProjectSource", () => {
     const generated = generateProjectSource({
       projectName: "Projet de démonstration",
       projectDescription: "Projet issu d'un dossier validé.",
-      modules: [{ id: "orders", title: "Commandes", description: "Gestion des commandes." }],
+      modules: [],
     });
     const packageFile = generated.files.find((file) => file.path === "package.json");
     expect(packageFile).toBeDefined();
     const packageJson = JSON.parse(packageFile!.content);
     expect(packageJson.scripts.test).toBe("vitest run");
     expect(packageJson.scripts.test).not.toContain("passWithNoTests");
+    expect(generated.files.some((file) => file.path === "src/components/module-workspace.tsx")).toBe(false);
+    expect(generated.files.some((file) => file.path.startsWith("src/app/modules/"))).toBe(false);
+    expect(generated.moduleIds).toEqual([]);
   });
 });
