@@ -6,7 +6,7 @@ const GITHUB_API = "https://api.github.com";
 const GITHUB_OWNER = "merkelnascom-art";
 const GITHUB_REPOSITORY = "Merkora-GDJ";
 const GITHUB_WORKFLOW = "merkora-factory-worker.yml";
-const GITHUB_WORKFLOW_REF = "feature/merkora-factory-unified-runtime";
+const GITHUB_WORKFLOW_REF = "integration/merkora-ai-centralized";
 
 type JsonRecord = Record<string, unknown>;
 
