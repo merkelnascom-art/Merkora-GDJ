@@ -64,7 +64,16 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
   }
 
   const source = dossier.payload;
-  const includedScope = buildFactoryScope(source.evidence);
+  let includedScope;
+  try {
+    includedScope = buildFactoryScope(source.evidence);
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "factory_dossier_compilation_failed";
+    return NextResponse.json({
+      error: code,
+      message: "Le dossier doit être consolidé avant fabrication. Aucune preuve n'a été supprimée.",
+    }, { status: 413 });
+  }
 
   if (!includedScope.length) return NextResponse.json({ error: "Aucun élément validé du dossier ne peut encore constituer le périmètre." }, { status: 422 });
 
