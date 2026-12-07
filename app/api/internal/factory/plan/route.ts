@@ -83,13 +83,37 @@ export async function POST(request: NextRequest) {
   });
   const { data: outbox, error: outboxError } = await admin
     .from("gdj_factory_handoff_outbox")
-    .select("id,claim_token,lease_expires_at,project_id")
+    .select("id,claim_token,lease_expires_at,invoice_id,client_user_id")
     .eq("id", body.outboxId)
     .eq("claim_token", body.claimToken)
     .gt("lease_expires_at", new Date().toISOString())
     .maybeSingle();
-  if (outboxError || !outbox || outbox.project_id !== body.projectId) {
+  if (outboxError || !outbox) {
     return NextResponse.json({ error: "factory_task_planner_claim_invalid" }, { status: 409 });
+  }
+  const { data: invoice, error: invoiceError } = await admin
+    .from("client_invoices").select("id,quote_version_id,client_user_id,payment_status")
+    .eq("id", outbox.invoice_id).eq("client_user_id", outbox.client_user_id).maybeSingle();
+  if (invoiceError || !invoice || invoice.payment_status !== "paid") {
+    return NextResponse.json({ error: "factory_task_planner_invoice_not_paid" }, { status: 409 });
+  }
+  const { data: quoteVersion, error: quoteVersionError } = await admin
+    .from("client_quote_versions").select("quote_id,client_user_id")
+    .eq("id", invoice.quote_version_id).eq("client_user_id", invoice.client_user_id).maybeSingle();
+  if (quoteVersionError || !quoteVersion) {
+    return NextResponse.json({ error: "factory_task_planner_quote_version_missing" }, { status: 409 });
+  }
+  const { data: quote, error: quoteError } = await admin
+    .from("client_quotes").select("request_id,client_user_id")
+    .eq("id", quoteVersion.quote_id).eq("client_user_id", invoice.client_user_id).maybeSingle();
+  if (quoteError || !quote) {
+    return NextResponse.json({ error: "factory_task_planner_quote_missing" }, { status: 409 });
+  }
+  const { data: clientRequest, error: requestError } = await admin
+    .from("client_requests").select("project_id,user_id")
+    .eq("id", quote.request_id).eq("user_id", invoice.client_user_id).maybeSingle();
+  if (requestError || !clientRequest || clientRequest.project_id !== body.projectId) {
+    return NextResponse.json({ error: "factory_task_planner_project_mismatch" }, { status: 409 });
   }
 
   const { data: versions, error: versionError } = await admin
