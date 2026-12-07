@@ -165,7 +165,7 @@ Deno.serve(async (request) => {
         await sha256(approved.payload) !== job.plan_digest) {
       return json({ error: "factory_agent_approved_scope_mismatch" }, 409);
     }
-    if (body.priorResults.length > 20 || body.existingFiles.length > 200 ||
+    if (body.priorResults.length > 500 || body.existingFiles.length > 200 ||
         JSON.stringify(body).length > 1_000_000) {
       return json({ error: "factory_agent_context_too_large" }, 413);
     }
@@ -376,7 +376,7 @@ Deno.serve(async (request) => {
     if (report.schemaVersion === 2 && Array.isArray(taskResults)) {
       const taskPlan = isRecord(job.manifest) ? job.manifest.taskPlan : null;
       if (!isRecord(taskPlan) || !Array.isArray(taskPlan.tasks) ||
-          taskResults.length !== taskPlan.tasks.length || taskResults.length < 1 || taskResults.length > 20) {
+          taskResults.length !== taskPlan.tasks.length || taskResults.length < 1 || taskResults.length > 500) {
         return json({ error: "factory_task_results_invalid" }, 400);
       }
       const { data: dynamicTasks, error: dynamicTasksError } = await admin
@@ -652,7 +652,7 @@ Deno.serve(async (request) => {
 
   const taskPlan = isRecord(job.manifest) ? job.manifest.taskPlan : null;
   if (!isRecord(taskPlan) || !Array.isArray(taskPlan.tasks) ||
-      taskPlan.tasks.length < 1 || taskPlan.tasks.length > 20) {
+      taskPlan.tasks.length < 1 || taskPlan.tasks.length > 500) {
     return json({ error: "generic_factory_task_plan_unavailable" }, 503);
   }
 
