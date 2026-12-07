@@ -102,7 +102,7 @@ Deno.serve(async (request) => {
   } catch { return json({ error: "invalid_json" }, 400); }
 
   const action = body.action;
-  if (!["verify", "claim", "complete", "fail"].includes(String(action)) ||
+  if (!["verify", "claim", "progress", "complete", "fail"].includes(String(action)) ||
       !isProjectId(body.projectId) || !isUuid(body.jobId)) {
     return json({ error: "unsupported_action_or_invalid_identifiers" }, 400);
   }
@@ -119,6 +119,43 @@ Deno.serve(async (request) => {
     .select("id,project_id,status,plan_version,plan_digest,scope_digest,approval_ids,correlation_id,manifest,requested_by,authorized_by")
     .eq("id", body.jobId).eq("project_id", body.projectId).maybeSingle();
   if (jobError || !job) return json({ error: "factory_job_not_found" }, 404);
+
+  if (action === "progress") {
+    if (job.status !== "building" || !isRecord(job.manifest) ||
+        job.manifest.workerRunId !== identity.runId ||
+        job.manifest.workerRunAttempt !== identity.runAttempt ||
+        typeof body.taskKey !== "string" ||
+        !["in_progress", "completed", "failed", "blocked", "awaiting_approval"].includes(String(body.state))) {
+      return json({ error: "factory_progress_claim_mismatch" }, 409);
+    }
+    const { data: task, error: taskError } = await admin
+      .from("project_factory_tasks").select("id,task_key")
+      .eq("job_id", job.id).eq("project_id", job.project_id)
+      .eq("task_key", body.taskKey).maybeSingle();
+    if (taskError || !task) return json({ error: "factory_progress_task_not_found" }, 404);
+    const state = String(body.state);
+    const detail = typeof body.detail === "string" ? body.detail.slice(0, 500) : "";
+    const { error: updateError } = await admin.from("project_factory_tasks")
+      .update({
+        state,
+        last_error_safe: state === "failed" || state === "blocked" ? detail || state : null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", task.id).eq("job_id", job.id);
+    if (updateError) return json({ error: "factory_progress_persistence_failed" }, 503);
+    const eventType = state === "in_progress" ? "task_started" :
+      state === "completed" ? "task_completed" :
+      state === "failed" ? "task_failed" : "task_blocked";
+    const { error: eventError } = await admin.from("project_memory_events").insert({
+      project_id: job.project_id, event_type: eventType, actor_user_id: null,
+      actor_role: "system", correlation_id: job.correlation_id,
+      plan_version: job.plan_version, task_key: task.task_key,
+      summary: detail || `Tâche ${task.task_key} : ${state}.`,
+      payload: { state, githubRunId: identity.runId },
+    });
+    if (eventError) return json({ error: "factory_progress_event_failed" }, 503);
+    return json({ updated: true, taskKey: task.task_key, state });
+  }
 
   // A claimed run can report a safe failure without leaving the job indefinitely in building.
   if (action === "fail") {
