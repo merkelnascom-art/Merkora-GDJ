@@ -76,6 +76,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Validation administrative impossible.");
+      setPlanApprovals(current => ({ ...current, [row.requestId]: { ...(current[row.requestId] ?? {}), [approvalKind]: true } }));
       setMessage(approvalKind === "admin_review" ? "Revue administrative enregistrée pour cette version du plan." : "Autorisation d'exécution enregistrée pour cette version du plan.");
       await configure(row);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Validation impossible."); }
