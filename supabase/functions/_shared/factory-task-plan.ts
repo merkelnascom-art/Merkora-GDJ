@@ -133,7 +133,7 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
 
   const blockingQuestions = textList(source.blockingQuestions, "blockingQuestions", 0, 30);
   if (blockingQuestions.length > 0) {
-    throw new Error(`Factory plan blocked by unresolved material decision: ${blockingQuestions.join(" | ")}.`);
+    throw new Error(`factory_task_plan_blocked_by_unresolved_material_decision:${blockingQuestions.join(" | ")}`);
   }
   const allowedRequirementIds = new Set(requirementIds);
 
