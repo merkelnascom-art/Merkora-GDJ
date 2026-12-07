@@ -64,6 +64,19 @@ describe("validateFactoryTaskPlan", () => {
     unverified.tasks[2].kind = "implementation";
     expect(() => validateFactoryTaskPlan(unverified, scope)).toThrow(/verification task/i);
   });
+
+  it("rejects plans that contain no implementation or integration work", () => {
+    const analysisOnly = structuredClone(validPlan);
+    analysisOnly.tasks[1].kind = "design";
+    expect(() => validateFactoryTaskPlan(analysisOnly, scope)).toThrow(/implementation or integration/i);
+  });
+
+  it("requires verification to depend on every implementation task", () => {
+    const outOfOrder = structuredClone(validPlan);
+    outOfOrder.tasks[2].dependsOn = [];
+    expect(() => validateFactoryTaskPlan(outOfOrder, scope)).toThrow(/prerequisites of a verification task/i);
+  });
+
   it("persists model-authored task keys instead of a fixed task template", () => {
     const taskPlan = validateFactoryTaskPlan(validPlan, scope);
     const payload = buildFactoryJobPayload({
