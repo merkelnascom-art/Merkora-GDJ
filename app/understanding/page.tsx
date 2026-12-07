@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { persistCurrentProjectArtifacts } from "@/lib/dossiers/project-bundle";
 import {
   attachKnowledgeProposalToUnderstanding,
   createProjectUnderstanding,
@@ -121,6 +122,11 @@ export default function UnderstandingPage() {
   function persist(next: ProjectUnderstanding) {
     setDossier(next);
     try { window.sessionStorage.setItem(DOSSIER_KEY, JSON.stringify(next)); } catch { setNotice("Le navigateur n'a pas pu conserver cette mise à jour."); }
+    void persistCurrentProjectArtifacts({ understanding: next }).then((result) => {
+      if (result?.sync.status === "conflict") {
+        setNotice("Une autre version du dossier existe sur le cloud. Ta version locale est conservée ; vérifie le dossier avant de continuer.");
+      }
+    });
   }
 
   function validateItem(itemId: string) {

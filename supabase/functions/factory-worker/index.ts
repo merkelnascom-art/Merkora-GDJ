@@ -102,7 +102,7 @@ Deno.serve(async (request) => {
   } catch { return json({ error: "invalid_json" }, 400); }
 
   const action = body.action;
-  if (!["verify", "claim", "complete", "fail"].includes(String(action)) ||
+  if (!["verify", "claim", "agent", "progress", "complete", "fail"].includes(String(action)) ||
       !isProjectId(body.projectId) || !isUuid(body.jobId)) {
     return json({ error: "unsupported_action_or_invalid_identifiers" }, 400);
   }
@@ -110,6 +110,7 @@ Deno.serve(async (request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return json({ error: "worker_backend_not_configured" }, 503);
+  const previewBypassSecret = Deno.env.get("VERCEL_AUTOMATION_BYPASS_SECRET")?.trim() ?? "";
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
@@ -120,6 +121,137 @@ Deno.serve(async (request) => {
     .eq("id", body.jobId).eq("project_id", body.projectId).maybeSingle();
   if (jobError || !job) return json({ error: "factory_job_not_found" }, 404);
 
+  if (action === "agent") {
+    if (!previewBypassSecret) return json({ error: "factory_agent_preview_bypass_missing" }, 503);
+    if (job.status !== "building" || !isRecord(job.manifest) ||
+        job.manifest.workerRunId !== identity.runId ||
+        job.manifest.workerRunAttempt !== identity.runAttempt ||
+        !isRecord(job.manifest.taskPlan) || !Array.isArray(job.manifest.taskPlan.tasks) ||
+        !isRecord(body.task) || !isRecord(body.project) || body.project.id !== job.project_id || !isRecord(body.approvedPlan) ||
+        !Array.isArray(body.priorResults) || !Array.isArray(body.existingFiles)) {
+      return json({ error: "factory_agent_claim_or_payload_invalid" }, 409);
+    }
+    const taskKey = body.task.key;
+    const definition = job.manifest.taskPlan.tasks.find((item) =>
+      isRecord(item) && item.key === taskKey
+    );
+    if (!definition || canonicalize(definition) !== canonicalize(body.task)) {
+      return json({ error: "factory_agent_task_not_in_approved_plan" }, 409);
+    }
+    const isRepair = body.repair === true;
+    if (body.repair !== undefined && typeof body.repair !== "boolean") {
+      return json({ error: "factory_agent_repair_flag_invalid" }, 400);
+    }
+    if (isRepair && definition.kind !== "verification") {
+      return json({ error: "factory_agent_repair_requires_verification_task" }, 409);
+    }
+    const { data: taskRow, error: taskRowError } = await admin
+      .from("project_factory_tasks").select("state,external_side_effect")
+      .eq("job_id", job.id).eq("project_id", job.project_id)
+      .eq("task_key", taskKey).maybeSingle();
+    const expectedState = isRepair ? "completed" : "in_progress";
+    if (taskRowError || !taskRow || taskRow.state !== expectedState || taskRow.external_side_effect === true) {
+      return json({ error: "factory_agent_task_not_runnable" }, 409);
+    }
+
+    const { data: planRows, error: planError } = await admin
+      .from("project_memory_plan_versions")
+      .select("payload,payload_digest,scope_digest")
+      .eq("project_id", job.project_id).eq("version", job.plan_version).limit(1);
+    const approved = planRows?.[0];
+    if (planError || !approved || approved.payload_digest !== job.plan_digest ||
+        approved.scope_digest !== job.scope_digest ||
+        canonicalize(approved.payload) !== canonicalize(body.approvedPlan) ||
+        await sha256(approved.payload) !== job.plan_digest) {
+      return json({ error: "factory_agent_approved_scope_mismatch" }, 409);
+    }
+    if (body.priorResults.length > 500 || body.existingFiles.length > 200 ||
+        JSON.stringify(body).length > 1_000_000) {
+      return json({ error: "factory_agent_context_too_large" }, 413);
+    }
+    for (const file of body.existingFiles) {
+      const allowedRootFile = isRecord(file) &&
+        ["package.json", "tsconfig.json", "README.md"].includes(String(file.path));
+      const allowedProjectPath = isRecord(file) && typeof file.path === "string" &&
+        /^(src|docs)\/[a-zA-Z0-9._/-]+$/.test(file.path) &&
+        file.path.split("/").every((part) => part && part !== "." && part !== "..");
+      if (!isRecord(file) || typeof file.path !== "string" || typeof file.content !== "string" ||
+          (!allowedRootFile && !allowedProjectPath) || file.content.length > 100_000) {
+        return json({ error: "factory_agent_existing_file_invalid" }, 400);
+      }
+    }
+
+    const endpoint = "https://merkoragdj-git-integration-merkora-ai-centralized-wall-trade.vercel.app/api/internal/factory/agent";
+    const agentResponse = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${serviceKey}`,
+        "x-vercel-protection-bypass": previewBypassSecret,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        projectId: job.project_id, jobId: job.id,
+        workerRunId: identity.runId, workerRunAttempt: identity.runAttempt,
+        project: body.project, approvedPlan: body.approvedPlan, task: body.task,
+        priorResults: body.priorResults, existingFiles: body.existingFiles, repair: isRepair,
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    const agentPayload = await agentResponse.json().catch(() => ({}));
+    if (!agentResponse.ok) {
+      const error = isRecord(agentPayload) && typeof agentPayload.error === "string"
+        ? agentPayload.error : "factory_agent_proxy_failed";
+      return json({ error }, agentResponse.status >= 400 && agentResponse.status < 600
+        ? agentResponse.status : 502);
+    }
+    if (!isRecord(agentPayload) || typeof agentPayload.ok !== "boolean" ||
+        typeof agentPayload.summary !== "string" || !Array.isArray(agentPayload.files) ||
+        !Array.isArray(agentPayload.evidence)) {
+      return json({ error: "factory_agent_proxy_result_invalid" }, 502);
+    }
+    return json(agentPayload);
+  }
+
+  if (action === "progress") {
+    if (job.status !== "building" || !isRecord(job.manifest) ||
+        job.manifest.workerRunId !== identity.runId ||
+        job.manifest.workerRunAttempt !== identity.runAttempt ||
+        typeof body.taskKey !== "string" ||
+        !["in_progress", "completed", "failed", "blocked", "awaiting_approval"].includes(String(body.state))) {
+      return json({ error: "factory_progress_claim_mismatch" }, 409);
+    }
+    const { data: task, error: taskError } = await admin
+      .from("project_factory_tasks").select("id,task_key,external_side_effect")
+      .eq("job_id", job.id).eq("project_id", job.project_id)
+      .eq("task_key", body.taskKey).maybeSingle();
+    if (taskError || !task) return json({ error: "factory_progress_task_not_found" }, 404);
+    const state = String(body.state);
+    if (task.external_side_effect === true && state !== "awaiting_approval" && state !== "blocked") {
+      return json({ error: "external_task_requires_human_approval" }, 409);
+    }
+    const detail = typeof body.detail === "string" ? body.detail.slice(0, 500) : "";
+    const { error: updateError } = await admin.from("project_factory_tasks")
+      .update({
+        state: state === "awaiting_approval" ? "blocked" : state,
+        last_error_safe: state === "failed" || state === "blocked" || state === "awaiting_approval" ? detail || state : "",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", task.id).eq("job_id", job.id);
+    if (updateError) return json({ error: "factory_progress_persistence_failed" }, 503);
+    const eventType = state === "in_progress" ? "task_started" :
+      state === "completed" ? "task_completed" :
+      state === "failed" ? "task_failed" : "task_blocked";
+    const { error: eventError } = await admin.from("project_memory_events").insert({
+      project_id: job.project_id, event_type: eventType, actor_user_id: null,
+      actor_role: "system", correlation_id: job.correlation_id,
+      plan_version: job.plan_version, task_key: task.task_key,
+      summary: detail || `Tâche ${task.task_key} : ${state}.`,
+      payload: { state, githubRunId: identity.runId },
+    });
+    if (eventError) return json({ error: "factory_progress_event_failed" }, 503);
+    return json({ updated: true, taskKey: task.task_key, state });
+  }
+
   // A claimed run can report a safe failure without leaving the job indefinitely in building.
   if (action === "fail") {
     if (job.status !== "building" || !isRecord(job.manifest) ||
@@ -129,11 +261,12 @@ Deno.serve(async (request) => {
       return json({ error: "factory_job_claim_mismatch" }, 409);
     }
     const { data: tasks, error: tasksError } = await admin
-      .from("project_factory_tasks").select("id,task_key")
+      .from("project_factory_tasks").select("id,task_key,state")
       .eq("job_id", job.id).eq("project_id", job.project_id);
     if (tasksError || !tasks) return json({ error: "factory_tasks_unavailable" }, 503);
     for (const task of tasks) {
-      const state = task.task_key === "prepare_specification" ? "failed" : "blocked";
+      if (task.state === "completed" || task.state === "failed") continue;
+      const state = task.state === "in_progress" ? "failed" : "blocked";
       const { error } = await admin.from("project_factory_tasks")
         .update({ state, last_error_safe: body.reason.slice(0, 500), updated_at: new Date().toISOString() })
         .eq("id", task.id).eq("job_id", job.id);
@@ -154,7 +287,7 @@ Deno.serve(async (request) => {
     const { error: eventError } = await admin.from("project_memory_events").insert({
       project_id: job.project_id, event_type: "task_failed",
       actor_user_id: null, actor_role: "system", correlation_id: job.correlation_id,
-      plan_version: job.plan_version, task_key: "prepare_specification",
+      plan_version: job.plan_version, task_key: null,
       summary: "Le worker a signalé un échec avant la fin de la fabrication.",
       payload: { githubRunId: identity.runId, reason: body.reason.slice(0, 500) },
     });
@@ -195,7 +328,7 @@ Deno.serve(async (request) => {
         report.projectId !== job.project_id || report.jobId !== job.id ||
         report.sourceDigest !== source.digest ||
         !["passed", "failed"].includes(String(report.result)) ||
-        !["completed", "install", "typecheck", "build", "sandbox"].includes(String(report.stage))) {
+        !["completed", "install", "typecheck", "test", "build", "sandbox"].includes(String(report.stage))) {
       return json({ error: "invalid_factory_result" }, 400);
     }
     const actualSourceDigest = await sha256({
@@ -214,7 +347,7 @@ Deno.serve(async (request) => {
     const reportPayload = {
       ...report,
       logs: safeLog(report.logs),
-      implementationLevel: "scaffold",
+      implementationLevel: typeof report.implementationLevel === "string" ? report.implementationLevel : "scaffold",
       delivery: "not_deployed_human_review_required",
       archiveDigest,
     };
@@ -239,132 +372,202 @@ Deno.serve(async (request) => {
       return json({ error: "factory_artifact_storage_failed" }, 503);
     }
 
-    const { data: tasks, error: tasksError } = await admin
-      .from("project_factory_tasks")
-      .select("id,task_key,state")
-      .eq("job_id", job.id).eq("project_id", job.project_id);
-    if (tasksError || !tasks || tasks.length !== 5) return json({ error: "factory_tasks_incomplete" }, 409);
-    const taskByKey = new Map(tasks.map((task) => [task.task_key, task]));
-    const requiredKeys = [
-      "prepare_specification", "generate_application", "run_quality_checks",
-      "repair_and_retest", "human_delivery_review",
-    ];
-    if (requiredKeys.some((key) => !taskByKey.has(key))) return json({ error: "factory_task_set_invalid" }, 409);
+    const taskResults = report.taskResults;
+    if (report.schemaVersion === 2 && Array.isArray(taskResults)) {
+      const taskPlan = isRecord(job.manifest) ? job.manifest.taskPlan : null;
+      if (!isRecord(taskPlan) || !Array.isArray(taskPlan.tasks) ||
+          taskResults.length !== taskPlan.tasks.length || taskResults.length < 1 || taskResults.length > 500) {
+        return json({ error: "factory_task_results_invalid" }, 400);
+      }
+      const { data: dynamicTasks, error: dynamicTasksError } = await admin
+        .from("project_factory_tasks")
+        .select("id,task_key,state,evidence_required")
+        .eq("job_id", job.id).eq("project_id", job.project_id);
+      if (dynamicTasksError || !dynamicTasks || dynamicTasks.length !== taskResults.length) {
+        return json({ error: "factory_tasks_incomplete" }, 409);
+      }
+      const taskRows = new Map(dynamicTasks.map((task) => [task.task_key, task]));
+      const resultKeys = new Set<string>();
+      const taskDefinitions = new Map(taskPlan.tasks.filter(isRecord).map((task) => [String(task.key), task]));
+      for (const result of taskResults) {
+        if (!isRecord(result) || typeof result.key !== "string" ||
+            !["completed", "failed", "blocked", "awaiting_approval"].includes(String(result.state)) ||
+            !Number.isInteger(result.attempts) || Number(result.attempts) < 0 || Number(result.attempts) > 3 ||
+            typeof result.summary !== "string" || result.summary.length > 2000 ||
+            !Array.isArray(result.evidence) || result.evidence.length > 10 ||
+            result.evidence.some((item) => !isRecord(item) ||
+              typeof item.type !== "string" || item.type.length > 60 ||
+              typeof item.name !== "string" || item.name.length > 160 ||
+              typeof item.content !== "string" || item.content.length > 3000) ||
+            resultKeys.has(result.key) || !taskRows.has(result.key) || !taskDefinitions.has(result.key)) {
+          return json({ error: "factory_task_result_contract_invalid" }, 400);
+        }
+        const definition = taskDefinitions.get(result.key);
+        if (definition?.externalSideEffect === true &&
+            result.state !== "awaiting_approval" && result.state !== "blocked") {
+          return json({ error: "external_task_result_requires_human_approval" }, 409);
+        }
+        resultKeys.add(result.key);
+      }
+      if (taskPlan.tasks.some((task) => !isRecord(task) || !resultKeys.has(String(task.key)))) {
+        return json({ error: "factory_task_result_coverage_incomplete" }, 409);
+      }
+      const stateByKey = new Map(taskResults.map((result) =>
+        [String((result as Record<string, unknown>).key), String((result as Record<string, unknown>).state)]
+      ));
+      let allCompleted = true;
+      let hasAwaitingApproval = false;
+      for (const result of taskResults) {
+        const key = String((result as Record<string, unknown>).key);
+        const state = String((result as Record<string, unknown>).state);
+        const definition = taskDefinitions.get(key);
+        const dependencies = Array.isArray(definition?.dependsOn)
+          ? definition.dependsOn.filter((item): item is string => typeof item === "string") : [];
+        const dependenciesCompleted = dependencies.every((dependency) => stateByKey.get(dependency) === "completed");
+        if (state !== "completed") allCompleted = false;
+        if (state === "awaiting_approval") hasAwaitingApproval = true;
+        if (state === "completed" && !dependenciesCompleted) {
+          return json({ error: "factory_task_dependency_not_completed" }, 409);
+        }
+        if (state === "awaiting_approval" &&
+            (definition?.externalSideEffect !== true || !dependenciesCompleted)) {
+          return json({ error: "factory_task_approval_gate_invalid" }, 409);
+        }
+        if (state === "blocked" && dependenciesCompleted) {
+          return json({ error: "factory_task_blocked_without_dependency" }, 409);
+        }
+      }
+      if (report.taskGraphComplete !== allCompleted ||
+          report.awaitingHumanApproval !== hasAwaitingApproval) {
+        return json({ error: "factory_task_graph_summary_mismatch" }, 409);
+      }
+      const actorId = job.authorized_by ?? job.requested_by;
+      if (!isUuid(actorId)) return json({ error: "factory_actor_missing" }, 409);
 
-    const actorId = job.authorized_by ?? job.requested_by;
-    if (!isUuid(actorId)) return json({ error: "factory_actor_missing" }, 409);
-    const passed = report.result === "passed";
-    const taskStates = passed
-      ? [
-          ["prepare_specification", "completed"],
-          ["generate_application", "completed"],
-          ["run_quality_checks", "completed"],
-          ["repair_and_retest", "completed"],
-          ["human_delivery_review", "ready"],
-        ] as const
-      : [
-          ["prepare_specification", "completed"],
-          ["generate_application", "completed"],
-          ["run_quality_checks", "failed"],
-          ["repair_and_retest", "blocked"],
-          ["human_delivery_review", "blocked"],
-        ] as const;
-
-    const evidence = [
-      {
-        job_id: job.id, project_id: job.project_id,
-        task_id: taskByKey.get("generate_application")?.id,
+      const evidenceRows: Record<string, unknown>[] = [{
+        job_id: job.id, project_id: job.project_id, task_id: null,
         evidence_type: "artifact", storage_path: `storage://${BUCKET}/${sourcePath}`,
         content_digest: source.digest,
         metadata: { sourceManifestPath, generatorVersion: source.generatorVersion, fileCount: source.files.length, moduleIds: source.moduleIds },
         created_by: actorId,
-      },
-      {
-        job_id: job.id, project_id: job.project_id,
-        task_id: taskByKey.get("run_quality_checks")?.id,
+      }, {
+        job_id: job.id, project_id: job.project_id, task_id: null,
         evidence_type: "test_result", storage_path: `storage://${BUCKET}/${reportPath}`,
         content_digest: reportDigest,
-        metadata: { result: report.result, stage: report.stage },
+        metadata: { result: report.result, stage: report.stage, schemaVersion: 2 },
         created_by: actorId,
-      },
-    ];
-    const { error: evidenceError } = await admin.from("project_factory_evidence").insert(evidence);
-    if (evidenceError) return json({ error: "factory_evidence_persistence_failed" }, 503);
+      }];
+      let failed = false;
+      let awaitingApproval = false;
+      for (const result of taskResults) {
+        const row = taskRows.get(String(result.key));
+        if (!row) return json({ error: "factory_task_row_missing" }, 409);
+        const state = String(result.state);
+        failed ||= state === "failed";
+        awaitingApproval ||= state === "awaiting_approval";
+        const { error: stateError } = await admin.from("project_factory_tasks")
+          .update({
+            state: state === "awaiting_approval" ? "blocked" : state,
+            last_error_safe: state === "failed" || state === "blocked" || state === "awaiting_approval" ? String(result.summary).slice(0, 500) : "",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", row.id).eq("job_id", job.id);
+        if (stateError) return json({ error: "factory_task_state_persistence_failed", taskKey: result.key }, 503);
 
-    for (const [key, state] of taskStates) {
-      const task = taskByKey.get(key);
-      if (!task) return json({ error: "factory_task_missing", taskKey: key }, 409);
-      const { error } = await admin.from("project_factory_tasks")
-        .update({ state, updated_at: new Date().toISOString() })
-        .eq("id", task.id).eq("job_id", job.id);
-      if (error) return json({ error: "factory_task_state_persistence_failed", taskKey: key }, 503);
-    }
+        const eventType = state === "completed" ? "task_completed" :
+          state === "failed" ? "task_failed" : state === "blocked" ? "task_blocked" : "task_blocked";
+        const { error: taskEventError } = await admin.from("project_memory_events").insert({
+          project_id: job.project_id, event_type: eventType, actor_user_id: null,
+          actor_role: "system", correlation_id: job.correlation_id, plan_version: job.plan_version,
+          task_key: result.key,
+          summary: String(result.summary).slice(0, 2000),
+          payload: { state, attempts: result.attempts, githubRunId: identity.runId },
+        });
+        if (taskEventError) return json({ error: "factory_task_event_persistence_failed", taskKey: result.key }, 503);
 
-    const finalManifest = {
-      ...job.manifest,
-      sourcePath, sourceManifestPath, reportPath,
-      sourceDigest: source.digest, reportDigest, archiveDigest,
-      generatorVersion: source.generatorVersion,
-      generatedFileCount: source.files.length,
-      generatedModuleIds: source.moduleIds,
-      buildResult: passed ? "passed" : "failed",
-      buildStage: report.stage,
-      buildLogs: safeLog(report.logs),
-      implementationLevel: "scaffold",
-      fullBusinessLogicImplementationPending: true,
-      deployment: "not_started",
-      deliveryRequiresHumanReview: true,
-    };
-    const finalStatus = passed ? "awaiting_approval" : "failed";
-    const { data: updatedJob, error: updateError } = await admin
-      .from("project_factory_jobs")
-      .update({ status: finalStatus, manifest: finalManifest, updated_at: new Date().toISOString() })
-      .eq("id", job.id).eq("project_id", job.project_id).eq("status", "building")
-      .select("id,status").maybeSingle();
-    if (updateError || !updatedJob) return json({ error: "factory_final_status_persistence_failed" }, 503);
-
-    const { error: eventError } = await admin.from("project_memory_events").insert({
-      project_id: job.project_id,
-      event_type: passed ? "evidence_recorded" : "task_failed",
-      actor_user_id: null,
-      actor_role: "system",
-      correlation_id: job.correlation_id,
-      plan_version: job.plan_version,
-      task_key: passed ? "human_delivery_review" : "run_quality_checks",
-      summary: passed
-        ? "Le squelette applicatif a été généré et compilé dans un Sandbox isolé ; la logique métier complète et la livraison restent en attente."
-        : "La compilation du squelette applicatif a échoué ; les journaux et artefacts sont conservés pour correction.",
-      payload: { sourceDigest: source.digest, reportDigest, buildStage: report.stage, githubRunId: identity.runId },
-    });
-    if (eventError) return json({ error: "factory_audit_event_persistence_failed", status: finalStatus }, 503);
-    if (isUuid(job.manifest.outboxId)) {
-      const { data: outboxUpdated, error: outboxError } = await admin
-        .from("gdj_factory_handoff_outbox")
-        .update({
-          status: passed ? "awaiting_approval" : "blocked",
-          last_error_code: passed ? null : "factory_build_failed",
-          last_error: passed ? null : "La compilation du squelette applicatif a échoué.",
-          processed_at: new Date().toISOString(),
-        })
-        .eq("id", job.manifest.outboxId)
-        .eq("factory_job_id", job.id)
-        .eq("status", "dispatched")
-        .select("id").maybeSingle();
-      if (outboxError || !outboxUpdated) {
-        return json({ error: "factory_handoff_completion_status_persistence_failed", status: finalStatus }, 503);
+        if (row.evidence_required && result.evidence.length === 0 && state === "completed") {
+          return json({ error: "required_task_evidence_missing", taskKey: result.key }, 409);
+        }
+        if (result.evidence.length) {
+          evidenceRows.push({
+            job_id: job.id, project_id: job.project_id, task_id: row.id,
+            evidence_type: "other", storage_path: `storage://${BUCKET}/${reportPath}`,
+            content_digest: reportDigest,
+            metadata: { taskKey: result.key, summary: result.summary, evidence: result.evidence },
+            created_by: actorId,
+          });
+        }
       }
+      const { error: dynamicEvidenceError } = await admin.from("project_factory_evidence").insert(evidenceRows);
+      if (dynamicEvidenceError) return json({ error: "factory_evidence_persistence_failed" }, 503);
+
+      const passed = report.result === "passed" && !failed;
+      if (!passed) return json({ error: "factory_task_or_build_failed", status: "failed" }, 409);
+      const finalManifest = {
+        ...job.manifest,
+        sourcePath, sourceManifestPath, reportPath,
+        sourceDigest: source.digest, reportDigest, archiveDigest,
+        generatorVersion: source.generatorVersion,
+        generatedFileCount: source.files.length,
+        generatedModuleIds: source.moduleIds,
+        buildResult: "passed",
+        buildStage: report.stage,
+        buildLogs: safeLog(report.logs),
+        implementationLevel: "project_specific_ai_generated",
+        taskGraphComplete: report.taskGraphComplete === true,
+        awaitingHumanApproval: awaitingApproval,
+        deployment: "not_started",
+        deliveryRequiresHumanReview: true,
+        projectSpecificImplementationPendingHumanReview: true,
+      };
+      const { data: updatedJob, error: updateError } = await admin
+        .from("project_factory_jobs")
+        .update({ status: "awaiting_approval", manifest: finalManifest, updated_at: new Date().toISOString() })
+        .eq("id", job.id).eq("project_id", job.project_id).eq("status", "building")
+        .select("id,status").maybeSingle();
+      if (updateError || !updatedJob) return json({ error: "factory_final_status_persistence_failed" }, 503);
+
+      const { error: auditError } = await admin.from("project_memory_events").insert({
+        project_id: job.project_id, event_type: "evidence_recorded", actor_user_id: null,
+        actor_role: "system", correlation_id: job.correlation_id, plan_version: job.plan_version,
+        task_key: null,
+        summary: "La réalisation spécifique au projet a été générée par les agents IA et compilée en Sandbox isolé. La revue humaine reste obligatoire avant livraison.",
+        payload: { sourceDigest: source.digest, reportDigest, buildStage: report.stage, githubRunId: identity.runId },
+      });
+      if (auditError) return json({ error: "factory_audit_event_persistence_failed", status: "awaiting_approval" }, 503);
+      if (isUuid(job.manifest.outboxId)) {
+        const { data: outboxUpdated, error: outboxError } = await admin
+          .from("gdj_factory_handoff_outbox")
+          .update({
+            status: "awaiting_approval", last_error_code: null, last_error: null,
+            processed_at: new Date().toISOString(),
+          })
+          .eq("id", job.manifest.outboxId).eq("factory_job_id", job.id).eq("status", "dispatched")
+          .select("id").maybeSingle();
+        if (outboxError || !outboxUpdated) {
+          return json({ error: "factory_handoff_completion_status_persistence_failed", status: "awaiting_approval" }, 503);
+        }
+      }
+      return json({
+        completed: true, status: "awaiting_approval", buildPassed: true,
+        deployed: false, humanReviewRequired: true,
+        implementationLevel: "project_specific_ai_generated",
+        sourceDigest: source.digest, reportDigest,
+      });
     }
 
-    return json({
-      completed: true,
-      status: finalStatus,
-      buildPassed: passed,
-      deployed: false,
-      humanReviewRequired: true,
-      implementationLevel: "scaffold",
-      sourceDigest: source.digest,
-      reportDigest,
-    });
+    return json({ error: "unsupported_factory_report_schema" }, 400);
+  }
+
+  // Fail closed unless the job declares the supported generic task executor
+  // and its stored AI-authored task plan still matches the recorded digest.
+  if (!isRecord(job.manifest) ||
+      job.manifest.taskPlanSchemaVersion !== 1 ||
+      job.manifest.taskPlanExecutor !== "generic-task-executor-v1" ||
+      !isRecord(job.manifest.taskPlan) ||
+      typeof job.manifest.taskPlanDigest !== "string" ||
+      await sha256(job.manifest.taskPlan) !== job.manifest.taskPlanDigest) {
+    return json({ error: "generic_task_executor_or_plan_digest_not_ready" }, 409);
   }
 
   if (job.status !== "queued") return json({ error: "factory_job_not_queued" }, 409);
@@ -421,6 +624,25 @@ Deno.serve(async (request) => {
     Number(l.confirmed_amount_at_launch) >= Number(l.required_amount)
   )) return json({ error: "commercial_launch_or_payment_not_confirmed" }, 409);
 
+  const outboxId = isRecord(job.manifest) ? job.manifest.outboxId : null;
+  if (!isUuid(outboxId)) return json({ error: "factory_handoff_reference_missing" }, 409);
+  const { data: handoff, error: handoffError } = await admin
+    .from("gdj_factory_handoff_outbox")
+    .select("id,factory_job_id,status,launch_mode,dispatch_budget_approved_at,dispatch_budget_approved_by,dispatch_budget_limit_xof")
+    .eq("id", outboxId).eq("factory_job_id", job.id).maybeSingle();
+  if (handoffError || !handoff || handoff.status !== "dispatched" ||
+      !handoff.dispatch_budget_approved_at || !isUuid(handoff.dispatch_budget_approved_by) ||
+      !Number.isSafeInteger(Number(handoff.dispatch_budget_limit_xof)) ||
+      Number(handoff.dispatch_budget_limit_xof) <= 0 ||
+      (handoff.launch_mode !== "automatic" && handoff.launch_mode !== "staff_required") ||
+      job.manifest.launchMode !== handoff.launch_mode) {
+    return json({ error: "factory_external_budget_or_handoff_not_authorized" }, 409);
+  }
+
+  if (!previewBypassSecret) {
+    return json({ error: "factory_agent_preview_bypass_missing" }, 503);
+  }
+
   if (action === "verify") {
     return json({
       authorized: true, jobId: job.id, status: "queued", eligible: true,
@@ -428,17 +650,28 @@ Deno.serve(async (request) => {
     });
   }
 
+  const taskPlan = isRecord(job.manifest) ? job.manifest.taskPlan : null;
+  if (!isRecord(taskPlan) || !Array.isArray(taskPlan.tasks) ||
+      taskPlan.tasks.length < 1 || taskPlan.tasks.length > 500) {
+    return json({ error: "generic_factory_task_plan_unavailable" }, 503);
+  }
+
   const { data: tasks, error: tasksError } = await admin
     .from("project_factory_tasks")
-    .select("id,task_key,state,external_side_effect")
+    .select("id,task_key,state,dependencies,evidence_required,external_side_effect")
     .eq("job_id", job.id).eq("project_id", job.project_id);
-  if (tasksError || !tasks || tasks.length !== 5) return json({ error: "factory_tasks_incomplete" }, 409);
-  const taskKeys = [
-    "prepare_specification", "generate_application", "run_quality_checks",
-    "repair_and_retest", "human_delivery_review",
-  ];
-  if (taskKeys.some((key) => !tasks.some((task) => task.task_key === key && task.state === "not_started")) ||
-      tasks.some((task) => task.task_key === "human_delivery_review" && task.external_side_effect !== true)) {
+  if (tasksError || !tasks || tasks.length !== taskPlan.tasks.length) {
+    return json({ error: "factory_tasks_incomplete" }, 409);
+  }
+  const plannedKeys = taskPlan.tasks.map((task) => isRecord(task) ? task.key : null);
+  if (plannedKeys.some((key) => typeof key !== "string") ||
+      new Set(plannedKeys).size !== plannedKeys.length ||
+      tasks.some((task) => !plannedKeys.includes(task.task_key) || task.state !== "not_started") ||
+      taskPlan.tasks.some((task) => !isRecord(task) ||
+        !tasks.some((row) => row.task_key === task.key &&
+          JSON.stringify(row.dependencies ?? []) === JSON.stringify(task.dependsOn ?? []) &&
+          row.external_side_effect === task.externalSideEffect &&
+          row.evidence_required === task.evidenceRequired))) {
     return json({ error: "factory_task_set_invalid" }, 409);
   }
 
@@ -457,43 +690,6 @@ Deno.serve(async (request) => {
     .select("id,status").maybeSingle();
   if (claimError || !claimed) return json({ error: "factory_job_claim_conflict" }, 409);
 
-  const firstTask = tasks.find((task) => task.task_key === "prepare_specification");
-  if (!firstTask) return json({ error: "factory_initial_task_missing" }, 409);
-  const { error: taskUpdateError } = await admin.from("project_factory_tasks")
-    .update({ state: "in_progress", updated_at: new Date().toISOString() })
-    .eq("id", firstTask.id).eq("state", "not_started");
-  if (taskUpdateError) {
-    await admin.from("project_factory_jobs")
-      .update({ status: "queued", manifest: job.manifest, updated_at: new Date().toISOString() })
-      .eq("id", job.id).eq("status", "building");
-    return json({ error: "factory_task_claim_failed" }, 503);
-  }
-
-  const { error: eventError } = await admin.from("project_memory_events").insert({
-    project_id: job.project_id,
-    event_type: "task_started",
-    actor_user_id: null,
-    actor_role: "system",
-    correlation_id: job.correlation_id,
-    plan_version: job.plan_version,
-    task_key: "prepare_specification",
-    summary: "Le worker GitHub Actions a réservé le travail et démarre la fabrication isolée.",
-    payload: { githubRunId: identity.runId, githubRunAttempt: identity.runAttempt, engine: "github-actions-vercel-sandbox" },
-  });
-  if (eventError) {
-    await admin.from("project_factory_tasks")
-      .update({ state: "failed", last_error_safe: "Événement de réservation non enregistré.", updated_at: new Date().toISOString() })
-      .eq("id", firstTask.id).eq("job_id", job.id);
-    await admin.from("project_factory_jobs")
-      .update({
-        status: "failed",
-        manifest: { ...manifest, failureStage: "claim_audit_event" },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", job.id).eq("status", "building");
-    return json({ error: "factory_claim_audit_failed" }, 503);
-  }
-
   return json({
     claimed: true,
     jobId: job.id,
@@ -503,6 +699,16 @@ Deno.serve(async (request) => {
       desired_outcome: project.desired_outcome, category: project.category,
     },
     plan: plan.payload,
-    tasks: tasks.map((task) => ({ id: task.id, taskKey: task.task_key, state: task.state })),
+    taskPlan,
+    taskPlanModel: job.manifest.taskPlannerModel,
+    // Bind the runner to the exact OIDC run that claimed this job. The script
+    // uses these values for progress and agent requests; clients cannot choose them.
+    workerRunId: identity.runId,
+    workerRunAttempt: Number(identity.runAttempt),
+    tasks: tasks.map((task) => ({
+      id: task.id, taskKey: task.task_key, state: task.state,
+      dependencies: task.dependencies, evidenceRequired: task.evidence_required,
+      externalSideEffect: task.external_side_effect,
+    })),
   });
 });

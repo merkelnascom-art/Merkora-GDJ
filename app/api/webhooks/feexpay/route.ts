@@ -13,6 +13,14 @@ function adminClient() {
     : null;
 }
 
+function normalizePhone(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const digits = value.replace(/[^0-9]/g, "");
+  if (/^01\d{8}$/.test(digits)) return "229" + digits;
+  if (/^22901\d{8}$/.test(digits)) return digits;
+  return null;
+}
+
 function optionalText(value: unknown, maxLength = 500): string | null {
   return typeof value === "string" && value.trim()
     ? value.trim().slice(0, maxLength)
@@ -159,7 +167,7 @@ export async function POST(request: NextRequest) {
   // This records the provider state but deliberately does not credit a wallet or
   // mark an invoice paid until the provider's dedicated status API is verified.
   const { data: matchingPayin, error: matchError } = await admin.from("gdj_feexpay_payins")
-    .select("id,amount_xof")
+    .select("id,user_id,purpose,invoice_id,amount_xof,phone_number,feexpay_reference")
     .eq("feexpay_reference", reference)
     .maybeSingle();
   if (matchError) {
@@ -202,12 +210,62 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  let settlementStatus = "awaiting_provider_status_verification";
+  let factoryHandoffStatus: string | null = null;
+  const apiKey = process.env.FEEXPAY_API_KEY ||
+    (process.env.FEEXPAY_API_ID?.startsWith("test_key_") ? process.env.FEEXPAY_API_ID : undefined);
+  if (linked && matchingPayin && status === "SUCCESSFUL" && apiKey) {
+    const apiBase = configuredEnv === "sandbox"
+      ? "https://sandbox-api.feexpay.me" : "https://api-v2.feexpay.me";
+    try {
+      const providerResponse = await fetch(
+        apiBase + "/api/transactions/public/single/status/" + encodeURIComponent(reference),
+        {
+          method: "GET",
+          headers: { Authorization: "Bearer " + apiKey, Accept: "application/json" },
+          cache: "no-store",
+          signal: AbortSignal.timeout(12_000),
+        },
+      );
+      const providerJson: unknown = await providerResponse.json();
+      const provider = providerJson && typeof providerJson === "object" && !Array.isArray(providerJson)
+        ? providerJson as Record<string, unknown> : {};
+      const providerPhone = normalizePhone(provider.phoneNumber);
+      const savedPhone = normalizePhone(matchingPayin.phone_number);
+      const providerStatus = String(provider.status ?? provider.responsecode ?? "").trim().toUpperCase();
+      if (providerResponse.ok && provider.reference === reference &&
+          Number(provider.amount) === amount &&
+          (!providerPhone || !savedPhone || providerPhone === savedPhone) &&
+          providerStatus === "SUCCESSFUL") {
+        const { data: settlement, error: settlementError } = await admin.rpc("gdj_feexpay_settle_payin", {
+          p_payin_id: matchingPayin.id,
+          p_provider_status: "SUCCESSFUL",
+          p_provider_payload: provider,
+        });
+        if (!settlementError && settlement) {
+          settlementStatus = "settled";
+          if (matchingPayin.purpose === "invoice" && typeof matchingPayin.invoice_id === "string") {
+            const { data: handoff, error: handoffError } = await admin.functions.invoke(
+              "gdj-factory-handoff-dispatcher", { body: { invoiceId: matchingPayin.invoice_id } },
+            );
+            factoryHandoffStatus = !handoffError && handoff && typeof handoff.status === "string"
+              ? handoff.status : "pending_dispatcher_activation";
+          }
+        }
+      }
+    } catch {
+      // The signed webhook is recorded. The authenticated status endpoint can
+      // still reconcile the provider transaction without creating a new payin.
+    }
+  }
+
   return NextResponse.json({
     received: true,
     recorded: true,
     duplicate,
     linkedToPayin: linked,
     status,
-    settlement: "awaiting_provider_status_verification",
+    settlement: settlementStatus,
+    ...(factoryHandoffStatus ? { factoryHandoffStatus } : {}),
   }, { headers: { "Cache-Control": "no-store" } });
 }

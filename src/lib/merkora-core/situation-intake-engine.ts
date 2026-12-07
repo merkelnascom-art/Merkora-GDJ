@@ -139,6 +139,33 @@ function newMessage(conversationId: string, role: ConversationMessage["role"], c
   return { id: makeId("message"), conversationId, role, content, createdAt: now() };
 }
 
+/**
+ * Adds a short AI acknowledgement while preserving the deterministic engine's
+ * question, stage, evidence, graph and validation decisions.
+ */
+export function appendContextualAcknowledgement(
+  session: UnderstandingSession,
+  rawAcknowledgement: string,
+): UnderstandingSession {
+  const acknowledgement = rawAcknowledgement
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (
+    !acknowledgement ||
+    acknowledgement.length > 180 ||
+    acknowledgement.split(" ").length > 18 ||
+    /[?\n]/.test(acknowledgement)
+  ) return session;
+
+  const index = session.messages.findLastIndex((message) => message.role === "merkora");
+  if (index < 0 || session.messages[index].content.startsWith(acknowledgement)) return session;
+
+  const messages = [...session.messages];
+  messages[index] = { ...messages[index], content: acknowledgement + " " + messages[index].content };
+  return { ...session, messages };
+}
+
 function makeQuestion(dimension: NeedDimension, prompt: string, rationale: string): QuestionCandidate {
   return {
     id: "missing-" + dimension + "-v2",

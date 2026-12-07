@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { persistCurrentProjectArtifacts } from "@/lib/dossiers/project-bundle";
 import {
   acceptSolutionComponent,
   buildSolutionProposal,
@@ -19,7 +20,7 @@ import {
 } from "../../src/lib/merkora-core/solution-catalog";
 import type { ProjectUnderstanding } from "../../src/lib/merkora-core/project-diagnostic";
 import type { ProductDefinitionSession } from "../../src/lib/merkora-core/product-definition";
-import { canAdvanceSolutionProfileStep, SOLUTION_PROFILE_QUESTIONS } from "../../src/lib/merkora-core/solution-profile-wizard";
+import { canAdvanceSolutionProfileStep, isValidProjectName, SOLUTION_PROFILE_QUESTIONS, suggestProjectName } from "../../src/lib/merkora-core/solution-profile-wizard";
 
 const DOSSIER_KEY = "merkora-v2-project-understanding";
 const DEFINITION_KEY = "merkora-v2-product-definition-session";
@@ -83,23 +84,36 @@ export default function SolutionProposalPage() {
 
       setDossier(loadedDossier);
       setDefinition(loadedDefinition);
-      const activity = loadedDossier.items.find((item) => item.status === "user_stated" && item.dimension === "activity")?.value ?? "";
+      const suggestedProjectName = suggestProjectName(loadedDossier);
       const storedProfileRaw = window.sessionStorage.getItem(PROFILE_KEY);
       const storedProfile = storedProfileRaw ? JSON.parse(storedProfileRaw) as SolutionProductProfile : null;
       if (storedProfile) {
-        setProfileDraft(storedProfile);
+        const storedName = storedProfile.projectName.trim();
+        const safeProfile: SolutionProductProfile = {
+          ...storedProfile,
+          projectName: isValidProjectName(storedName)
+            ? storedProfile.projectName
+            : suggestedProjectName,
+        };
+        setProfileDraft(safeProfile);
         const storedRaw = window.sessionStorage.getItem(PROPOSAL_KEY);
         const stored = storedRaw ? JSON.parse(storedRaw) as StoredProposal : null;
-        const current = stored?.definitionVersion === loadedDefinition.version
+        const profileWasRepaired = safeProfile.projectName !== storedProfile.projectName;
+        const current = stored?.definitionVersion === loadedDefinition.version && !profileWasRepaired
           ? stored
-          : { definitionVersion: loadedDefinition.version, proposal: buildSolutionProposal(loadedDossier, loadedDefinition, storedProfile), validated: false };
+          : { definitionVersion: loadedDefinition.version, proposal: buildSolutionProposal(loadedDossier, loadedDefinition, safeProfile), validated: false };
         setProposal(current.proposal);
         setValidated(current.validated);
+        window.sessionStorage.setItem(PROFILE_KEY, JSON.stringify(safeProfile));
         window.sessionStorage.setItem(PROPOSAL_KEY, JSON.stringify(current));
       } else {
         const draftRaw = window.sessionStorage.getItem(PROFILE_DRAFT_KEY);
         const draft = draftRaw ? JSON.parse(draftRaw) as { profile?: Partial<ProfileDraft>; step?: number } : null;
-        setProfileDraft((current) => ({ ...current, projectName: activity, ...draft?.profile }));
+        const draftName = draft?.profile?.projectName?.trim() ?? "";
+        const safeDraftName = isValidProjectName(draftName)
+          ? draftName
+          : suggestedProjectName;
+        setProfileDraft((current) => ({ ...current, ...draft?.profile, projectName: safeDraftName }));
         setProfileStep(Math.min(4, Math.max(0, draft?.step ?? 0)));
         setNeedsProfile(true);
       }
@@ -133,6 +147,17 @@ export default function SolutionProposalPage() {
     } catch {
       setProblem("La modification est visible, mais le navigateur n'a pas pu la conserver. Garde cet onglet ouvert.");
     }
+    void persistCurrentProjectArtifacts({
+      ...(dossier ? { understanding: dossier } : {}),
+      ...(definition ? { productDefinition: definition } : {}),
+      solutionProposal: next,
+      ...(next.productProfile ? { productProfile: next.productProfile } : {}),
+      validations: {
+        solutionProposal: { status: nextValidated ? "confirmed" : "proposed", version: next.version },
+      },
+    }).then((result) => {
+      if (result?.sync.status === "conflict") setProblem("Une version différente existe sur le cloud. Ta copie locale est conservée.");
+    });
   }
 
   function updateProfileDraft(patch: Partial<ProfileDraft>) {
@@ -176,6 +201,15 @@ export default function SolutionProposalPage() {
         proposal: next,
         validated: false,
       } satisfies StoredProposal));
+      void persistCurrentProjectArtifacts({
+        understanding: dossier,
+        productDefinition: definition,
+        solutionProposal: next,
+        productProfile: profile,
+        validations: { solutionProposal: { status: "proposed", version: next.version } },
+      }).then((result) => {
+        if (result?.sync.status === "conflict") setProblem("Une version différente existe sur le cloud. Ta copie locale est conservée.");
+      });
     } catch {
       setProblem("La proposition est prête, mais le navigateur n'a pas pu conserver le cadrage. Garde cet onglet ouvert.");
     }
@@ -261,7 +295,7 @@ export default function SolutionProposalPage() {
                   value={profileDraft.projectName}
                   onChange={(event) => updateProfileDraft({ projectName: event.target.value })}
                   placeholder="Ex. : Aéro Service"
-                  maxLength={100}
+                  maxLength={80}
                 />
               </label>
             )}

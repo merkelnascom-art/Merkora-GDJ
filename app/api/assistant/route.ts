@@ -1,8 +1,14 @@
 import { createHmac } from "node:crypto";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { generateAssistantResponse } from "@/lib/merkora-ai/provider-client";
 import { NextResponse, type NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
+const DRT_ACK_SYSTEM = `Tu es le co-pilote conversationnel de MerKora GDJ pendant la compréhension d'un projet.
+Lis le dernier message du client et l'historique. Réponds par UNE phrase courte en français, 18 mots maximum, qui reconnaît un détail concret du message.
+N'invente aucun fait, rôle, fonctionnalité, prix ou contrainte. N'ajoute aucune question et ne répète pas la prochaine question.
+Si le client corrige MerKora ou dit ne pas avoir été compris, reconnais le décalage et excuse-toi sans te justifier.
+Évite les formules vides. Retourne uniquement la phrase, sans titre ni guillemets.`;
 const SYSTEM = `Tu es l'Assistant MerKora, le guide officiel de MerKora GDJ. Réponds en français simple, naturellement et avec bienveillance.
 MerKora GDJ aide les personnes et organisations à transformer leurs idées et problèmes en solutions numériques : sites, applications web/mobile, plateformes, boutiques, logiciels métiers, ERP/CRM, portails, réservations, outils d'analyse et projets hybrides.
 Parcours : Catalogue (découvrir/configurer), DRT (décrire le besoin avec questions adaptatives et structurer le dossier), IDP (accompagnement humain lorsqu'il est disponible). Le client décrit son activité avec ses mots ; l'assistant clarifie, structure et propose. Le diagnostic et la maquette ne sont pas une commande de réalisation.
@@ -12,6 +18,13 @@ GDJ est une unité de valeur interne du portefeuille. Les moyens de paiement peu
 Suppression projet : sélectionner le bon projet, confirmation, puis saisir exactement CONFIRMER LA SUPPRESSION. Corbeille prévue 7 jours ; factures, paiements et documents légalement nécessaires restent conservés. Fermeture compte distincte, vérification, revue et période de récupération prévue de 30 jours.
 Différence de MerKora : compréhension en langage naturel, questionnement adaptatif, projets hybrides, dossier structuré, validation client et séparation claire entre proposition, devis, commande, paiement et réalisation. Ne prétends pas être supérieur à tous les concurrents.
 Tu n'accèdes pas au compte personnel, au solde, aux factures ni aux statuts temps réel. N'invente jamais de prix, délais, disponibilité, état de paiement ou fonction active. Oriente vers les paramètres ou la messagerie d'aide pour les demandes personnelles. Tu ne peux pas exécuter de suppression, paiement, commande ou modification de compte.`;
+
+function redactSensitiveText(value: string): string {
+ return value
+  .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "[redacted]")
+  .replace(/\b(?:password|mot[_ -]?de[_ -]?passe|api[_ -]?key|secret|token)\s*[:=]\s*[^\s,;]+/gi, "[redacted]")
+  .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, "[redacted]");
+}
 
 function fallback(text: string) {
  const q=text.toLowerCase();
@@ -29,23 +42,67 @@ export async function POST(request: NextRequest) {
  try { body=await request.json(); } catch { return NextResponse.json({error:"Message invalide."},{status:400}); }
  const messages=(body && typeof body==="object" && "messages" in body ? (body as {messages:unknown}).messages : null);
  if (!Array.isArray(messages) || messages.length===0 || messages.length>16) return NextResponse.json({error:"Conversation invalide."},{status:400});
- const safe=messages.slice(-12).filter((m):m is {role:"user"|"assistant";content:string} => !!m && typeof m==="object" && ((m as {role?:unknown}).role==="user"||(m as {role?:unknown}).role==="assistant") && typeof (m as {content?:unknown}).content==="string").map(m=>({role:m.role,content:m.content.slice(0,3000)}));
+ const safe=messages.slice(-12).filter((m):m is {role:"user"|"assistant";content:string} => !!m && typeof m==="object" && ((m as {role?:unknown}).role==="user"||(m as {role?:unknown}).role==="assistant") && typeof (m as {content?:unknown}).content==="string").map(m=>({role:m.role,content:redactSensitiveText(m.content).slice(0,3000)}));
  const latest=[...safe].reverse().find(m=>m.role==="user");
  if(!latest) return NextResponse.json({error:"Écris une question pour commencer."},{status:400});
- const key=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY;
- const supabase=await getSupabaseServerClient();
- if(!supabase)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
- const forwarded=request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
- const quotaHash=createHmac("sha256",key || process.env.NEXT_PUBLIC_SITE_URL || "merkora-public-assistant").update(forwarded).digest("hex");
- const {data:allowed,error:quotaError}=await supabase.rpc("merkora_consume_assistant_quota",{p_ip_hash:quotaHash});
- if(quotaError)return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
- if(allowed!==true)return NextResponse.json({error:"Tu as atteint la limite temporaire de questions. Réessaie dans un moment."},{status:429});
- if(key){
-   try {
-     const model=process.env.MERKORA_ASSISTANT_MODEL || "openai/gpt-4.1-mini";
-     const response=await fetch("https://ai-gateway.vercel.sh/v1/chat/completions",{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"system",content:SYSTEM},...safe],temperature:0.25,max_tokens:700}),signal:AbortSignal.timeout(25000)});
-     if(response.ok){const data=await response.json();const answer=data.choices?.[0]?.message?.content;if(typeof answer==="string"&&answer.trim())return NextResponse.json({answer:answer.trim(),mode:"ai"});}
-   } catch { /* Safe deterministic help remains available if the AI provider is unavailable. */ }
+ const requestBody = body as { mode?: unknown; drtNextStep?: unknown; drtStage?: unknown };
+ const drtContextual = requestBody.mode === "drt_contextual";
+ const drtNextStep = typeof requestBody.drtNextStep === "string"
+   ? redactSensitiveText(requestBody.drtNextStep).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 1800)
+   : "";
+ if (drtContextual && (!drtNextStep || !["clarification", "summary_validation", "complete"].includes(String(requestBody.drtStage)))) {
+   return NextResponse.json({ error: "Contexte de compréhension invalide." }, { status: 400 });
  }
- return NextResponse.json({answer:fallback(latest.content),mode:"guide"});
+ const quotaKey=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY;
+ const supabase=await getSupabaseServerClient();
+ if(!supabase)return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {answer:fallback(latest.content),mode:"guide"});
+ const forwarded=request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+ const quotaHash=createHmac("sha256",quotaKey || process.env.NEXT_PUBLIC_SITE_URL || "merkora-public-assistant").update(forwarded).digest("hex");
+ const {data:allowed,error:quotaError}=await supabase.rpc("merkora_consume_assistant_quota",{p_ip_hash:quotaHash});
+ if(quotaError)return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {answer:fallback(latest.content),mode:"guide"});
+ if(allowed!==true)return NextResponse.json(drtContextual ? {acknowledgement:"",mode:"guide"} : {error:"Tu as atteint la limite temporaire de questions. Réessaie dans un moment."},{status:drtContextual ? 200 : 429});
+ const providerMessages = drtContextual
+   ? [
+       { role: "system" as const, content: DRT_ACK_SYSTEM },
+       ...safe,
+       { role: "user" as const, content: `Prochaine étape déjà décidée par le moteur (ne pas la répéter) : ${drtNextStep}` },
+     ]
+   : [{role:"system" as const,content:SYSTEM},...safe];
+ const providerResult=await generateAssistantResponse({
+   messages:providerMessages,
+   env:{
+     openaiApiKey:process.env.OPENAI_API_KEY,
+     geminiApiKey:process.env.GEMINI_API_KEY,
+     aiGatewayApiKey:process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_API_KEY,
+     openaiModel:process.env.MERKORA_OPENAI_TEST_MODEL || "gpt-4.1-mini",
+     geminiModel:process.env.MERKORA_GEMINI_TEST_MODEL || "gemini-2.5-flash",
+   },
+ });
+ if (drtContextual) {
+   const acknowledgement = providerResult.status === "valid" && providerResult.text
+     ? providerResult.text.replace(/^[\"'«»\s]+|[\"'«»\s]+$/g, "").trim()
+     : "";
+   const safeAcknowledgement = acknowledgement.length <= 180 &&
+     acknowledgement.split(/\s+/).length <= 18 &&
+     !/[?\n]/.test(acknowledgement)
+     ? acknowledgement
+     : "";
+   return NextResponse.json({
+     acknowledgement: safeAcknowledgement,
+     mode: safeAcknowledgement ? "ai" : "guide",
+     provider: providerResult.provider,
+     providerStatus: providerResult.status,
+   });
+ }
+ if(providerResult.status==="valid" && providerResult.text){
+   return NextResponse.json({answer:providerResult.text,mode:"ai",provider:providerResult.provider});
+ }
+ return NextResponse.json({
+   answer:fallback(latest.content),
+   mode:"guide",
+   provider:providerResult.provider,
+   providerStatus:providerResult.status,
+   providerError:providerResult.errorCode,
+ });
+
 }

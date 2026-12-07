@@ -1,12 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 import { buildFactoryJobPayload, type VerifiedFactoryHandoff } from "../_shared/factory-handoff-job.ts";
+import { validateFactoryTaskPlan, type FactoryTaskPlan } from "../_shared/factory-task-plan.ts";
+import { buildFactoryScope } from "../_shared/factory-plan-scope.ts";
 
 const GITHUB_API = "https://api.github.com";
 const GITHUB_OWNER = "merkelnascom-art";
 const GITHUB_REPOSITORY = "Merkora-GDJ";
 const GITHUB_WORKFLOW = "merkora-factory-worker.yml";
-const GITHUB_WORKFLOW_REF = "feature/merkora-factory-unified-runtime";
+const GITHUB_WORKFLOW_REF = "integration/merkora-ai-centralized";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -189,33 +191,61 @@ Deno.serve(async (request: Request) => {
     return json({ error: "dispatcher_backend_not_configured" }, 503);
   }
 
-  const userClient = createClient(supabaseUrl, anonKey, {
+  const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { headers: { Authorization: authorization } },
   });
-  const { data: authData, error: authError } = await userClient.auth.getUser(tokenMatch[1]);
-  if (authError || !authData.user) return json({ error: "invalid_user_session" }, 401);
-  const user = authData.user;
+  const isInternalServiceCall = tokenMatch[1] === serviceKey;
 
   let body: unknown;
   try { body = await request.json(); } catch { return json({ error: "invalid_json" }, 400); }
   if (!isRecord(body)) return json({ error: "invalid_payload" }, 400);
   const paymentId = body.paymentId;
-  const outboxId = body.outboxId;
+  let outboxId = body.outboxId;
+  const invoiceId = body.invoiceId;
   const staffActionRequested = body.staffActionRequested === true;
   if ((paymentId !== undefined && !isUuid(paymentId)) ||
       (outboxId !== undefined && !isUuid(outboxId)) ||
-      (paymentId === undefined && outboxId === undefined) ||
-      (paymentId !== undefined && outboxId !== undefined)) {
-    return json({ error: "payment_or_outbox_id_required" }, 400);
+      (invoiceId !== undefined && !isUuid(invoiceId)) ||
+      [paymentId, outboxId, invoiceId].filter((value) => value !== undefined).length !== 1) {
+    return json({ error: "payment_outbox_or_invoice_id_required" }, 400);
+  }
+  if (isInternalServiceCall && (typeof invoiceId !== "string" ||
+      paymentId !== undefined || outboxId !== undefined || staffActionRequested)) {
+    return json({ error: "internal_dispatch_invoice_only" }, 400);
   }
 
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { data: isAdminData, error: adminCheckError } = await userClient.rpc("is_merkora_admin");
-  const isAdmin = !adminCheckError && isAdminData === true;
+  let userId: string | null = null;
+  let isAdmin = false;
+  if (!isInternalServiceCall) {
+    const userClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { headers: { Authorization: authorization } },
+    });
+    const { data: authData, error: authError } = await userClient.auth.getUser(tokenMatch[1]);
+    if (authError || !authData.user) return json({ error: "invalid_user_session" }, 401);
+    userId = authData.user.id;
+    const { data: isAdminData, error: adminCheckError } = await userClient.rpc("is_merkora_admin");
+    isAdmin = !adminCheckError && isAdminData === true;
+  }
   if (staffActionRequested && !isAdmin) return json({ error: "authorized_staff_required" }, 403);
+
+  if (typeof invoiceId === "string") {
+    if (!isInternalServiceCall && !isAdmin) {
+      const { data: invoiceOwner, error: ownerError } = await admin
+        .from("client_invoices").select("client_user_id").eq("id", invoiceId).maybeSingle();
+      if (ownerError || !invoiceOwner || invoiceOwner.client_user_id !== userId) {
+        return json({ error: "handoff_owner_mismatch" }, 403);
+      }
+    }
+    const { data: ensured, error: ensureError } = await admin.rpc(
+      "gdj_ensure_factory_handoff_for_paid_invoice",
+      { p_invoice_id: invoiceId },
+    );
+    if (ensureError || !isRecord(ensured) || !isUuid(ensured.outbox_id)) {
+      return json({ error: "paid_invoice_handoff_creation_failed" }, 409);
+    }
+    outboxId = ensured.outbox_id;
+  }
 
   // Fail closed: no automatic or staff-triggered factory work is dispatched
   // until an administrator explicitly enables the audited global AI switch.
@@ -230,13 +260,33 @@ Deno.serve(async (request: Request) => {
       message: "La Fabrique IA est désactivée ou son contrôle runtime n'est pas installé.",
     }, 423);
   }
+  const previewBypassSecret = Deno.env.get("VERCEL_AUTOMATION_BYPASS_SECRET")?.trim() ?? "";
+  if (!previewBypassSecret) {
+    return json({
+      error: "factory_agent_preview_bypass_missing",
+      message: "L'accès automatisé au Preview protégé n'est pas configuré ; aucun worker n'est déclenché.",
+    }, 423);
+  }
 
   let outboxQuery = admin.from("gdj_factory_handoff_outbox").select("*").limit(1);
   if (typeof paymentId === "string") outboxQuery = outboxQuery.eq("invoice_payment_id", paymentId);
   if (typeof outboxId === "string") outboxQuery = outboxQuery.eq("id", outboxId);
   const { data: outbox, error: outboxError } = await outboxQuery.maybeSingle();
   if (outboxError || !outbox) return json({ error: "factory_handoff_not_found" }, 404);
-  if (outbox.client_user_id !== user.id && !isAdmin) return json({ error: "handoff_owner_mismatch" }, 403);
+  if (!isInternalServiceCall && outbox.client_user_id !== userId && !isAdmin) {
+    return json({ error: "handoff_owner_mismatch" }, 403);
+  }
+
+  const { data: verifiedHandoff, error: verifiedHandoffError } = await admin.rpc(
+    "gdj_ensure_factory_handoff_for_paid_invoice",
+    { p_invoice_id: outbox.invoice_id },
+  );
+  if (verifiedHandoffError || !isRecord(verifiedHandoff) ||
+      verifiedHandoff.outbox_id !== outbox.id ||
+      (outbox.invoice_payment_id === null && verifiedHandoff.external_payment !== true) ||
+      (outbox.invoice_payment_id !== null && verifiedHandoff.payment_id !== outbox.invoice_payment_id)) {
+    return json({ error: "verified_invoice_receipt_or_outbox_mismatch" }, 409);
+  }
 
   const claimToken = crypto.randomUUID();
   const { data: claim, error: claimError } = await admin.rpc("gdj_claim_factory_handoff", {
@@ -270,28 +320,44 @@ Deno.serve(async (request: Request) => {
   };
 
   try {
-    const { data: payment, error: paymentError } = await admin
-      .from("gdj_invoice_payments")
-      .select("id,invoice_id,client_user_id,amount_xof,status")
-      .eq("id", outbox.invoice_payment_id)
-      .eq("client_user_id", outbox.client_user_id)
-      .maybeSingle();
-    if (paymentError || !payment || payment.status !== "paid") {
-      await finish("blocked", null, "payment_not_confirmed", "Le paiement GDJ n'est pas confirmé.");
-      return json({ status: "blocked", reason: "payment_not_confirmed" }, 409);
-    }
-
     const { data: invoice, error: invoiceError } = await admin
       .from("client_invoices")
       .select("id,quote_version_id,client_user_id,total_amount,payment_status")
-      .eq("id", payment.invoice_id)
-      .eq("client_user_id", payment.client_user_id)
+      .eq("id", outbox.invoice_id)
+      .eq("client_user_id", outbox.client_user_id)
       .maybeSingle();
     if (invoiceError || !invoice || invoice.payment_status !== "paid" ||
-        Number(invoice.total_amount) !== Number(payment.amount_xof)) {
-      await finish("blocked", null, "invoice_payment_mismatch", "La facture ne correspond pas au reçu GDJ.");
+        Number(invoice.total_amount) <= 0) {
+      await finish("blocked", null, "invoice_payment_mismatch", "La facture ne correspond pas à un reçu acquitté.");
       return json({ status: "blocked", reason: "invoice_payment_mismatch" }, 409);
     }
+
+    let paymentAmountXof = Number(invoice.total_amount);
+    if (outbox.invoice_payment_id !== null) {
+      const { data: walletPayment, error: paymentError } = await admin
+        .from("gdj_invoice_payments")
+        .select("id,invoice_id,client_user_id,amount_xof,status")
+        .eq("id", outbox.invoice_payment_id)
+        .eq("invoice_id", invoice.id)
+        .eq("client_user_id", invoice.client_user_id)
+        .maybeSingle();
+      if (paymentError || !walletPayment || walletPayment.status !== "paid" ||
+          Number(walletPayment.amount_xof) !== Number(invoice.total_amount)) {
+        await finish("blocked", null, "payment_not_confirmed", "Le paiement GDJ n'est pas confirmé.");
+        return json({ status: "blocked", reason: "payment_not_confirmed" }, 409);
+      }
+      paymentAmountXof = Number(walletPayment.amount_xof);
+    } else if (verifiedHandoff.external_payment !== true) {
+      await finish("blocked", null, "external_invoice_receipt_missing", "Le reçu externe vérifié est introuvable.");
+      return json({ status: "blocked", reason: "external_invoice_receipt_missing" }, 409);
+    }
+
+    const payment = {
+      invoice_id: invoice.id,
+      client_user_id: invoice.client_user_id,
+      amount_xof: paymentAmountXof,
+      status: "paid",
+    };
 
     const { data: launches, error: launchError } = await admin
       .from("client_project_launches")
@@ -331,7 +397,7 @@ Deno.serve(async (request: Request) => {
 
     const { data: clientRequest, error: requestError } = await admin
       .from("client_requests")
-      .select("id,user_id,project_id,factory_launch_mode")
+      .select("id,user_id,project_id,project_title,factory_launch_mode")
       .eq("id", quote.request_id)
       .eq("user_id", payment.client_user_id)
       .maybeSingle();
@@ -340,14 +406,77 @@ Deno.serve(async (request: Request) => {
       return json({ status: "awaiting_prerequisites", reason: "project_link_missing" }, 202);
     }
 
-    const { data: project, error: projectError } = await admin
+    let { data: project, error: projectError } = await admin
       .from("user_projects")
       .select("id,user_id")
       .eq("id", clientRequest.project_id)
-      .eq("user_id", payment.client_user_id)
       .maybeSingle();
-    if (projectError || !project) {
-      await finish("awaiting_prerequisites", null, "project_owner_mismatch", "Le projet n'appartient pas au client de la facture.");
+
+    // DRT dossiers use a conversation ID as their commercial project key,
+    // while the durable user_projects row may not have been materialized yet.
+    // Recover it only from the exact dossier conversation and exact owner;
+    // never attach a dossier belonging to another account.
+    if (!project && !projectError) {
+      const { data: dossier, error: dossierError } = await admin
+        .from("user_project_dossiers")
+        .select("id,user_id,title,version,journey,payload,updated_at")
+        .eq("user_id", payment.client_user_id)
+        .eq("payload->>conversationId", clientRequest.project_id)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!dossierError && dossier && isRecord(dossier.payload)) {
+        const originalDescription = typeof dossier.payload.originalDescription === "string"
+          ? dossier.payload.originalDescription
+          : typeof dossier.payload.summary === "string" ? dossier.payload.summary : "";
+        const domains = Array.isArray((dossier.payload.reasoning as JsonRecord | undefined)?.domains)
+          ? (dossier.payload.reasoning as JsonRecord).domains as unknown[]
+          : [];
+        const category = typeof domains[0] === "string" ? domains[0] : "general";
+        const { data: createdProject, error: createProjectError } = await admin
+          .from("user_projects")
+          .insert({
+            id: clientRequest.project_id,
+            user_id: payment.client_user_id,
+            title: typeof clientRequest.project_title === "string" && clientRequest.project_title.trim()
+              ? clientRequest.project_title.trim().slice(0, 160)
+              : dossier.title.slice(0, 160),
+            category: category.slice(0, 100),
+            problem: (originalDescription || dossier.title).slice(0, 10000),
+            desired_outcome: (typeof dossier.payload.summary === "string"
+              ? dossier.payload.summary
+              : originalDescription || dossier.title).slice(0, 10000),
+            budget: "À définir",
+            urgency: "normal",
+            status: "discovery",
+            recommendations: [],
+          })
+          .select("id,user_id")
+          .maybeSingle();
+
+        if (!createProjectError && createdProject) {
+          project = createdProject;
+          projectError = null;
+        } else if (createProjectError?.code === "23505") {
+          // A concurrent, idempotent materialization may have won the race.
+          const { data: racedProject, error: racedProjectError } = await admin
+            .from("user_projects")
+            .select("id,user_id")
+            .eq("id", clientRequest.project_id)
+            .maybeSingle();
+          project = racedProject;
+          projectError = racedProjectError;
+        } else {
+          projectError = createProjectError;
+        }
+      } else {
+        projectError = dossierError;
+      }
+    }
+
+    if (projectError || !project || project.user_id !== payment.client_user_id) {
+      await finish("awaiting_prerequisites", null, "project_owner_mismatch", "Le projet durable est absent ou son propriétaire ne correspond pas au dossier client.");
       return json({ status: "awaiting_prerequisites", reason: "project_owner_mismatch" }, 202);
     }
 
@@ -357,18 +486,96 @@ Deno.serve(async (request: Request) => {
       return json({ status: "awaiting_prerequisites", reason: "launch_mode_unclassified" }, 202);
     }
 
-    const { data: plans, error: plansError } = await admin
+    let { data: plans, error: plansError } = await admin
       .from("project_memory_plan_versions")
       .select("version,payload,payload_digest,scope_digest")
       .eq("project_id", project.id)
       .order("version", { ascending: false })
       .limit(30);
+
+    // MerKora prepares the first draft directly from validated dossier evidence.
+    // The budget-authorizing administrator is recorded as the responsible actor;
+    // this creates NO client consent and NO approval of the plan.
+    if (!plansError && (!plans || plans.length === 0)) {
+      const { data: sourceDossier, error: sourceDossierError } = await admin
+        .from("user_project_dossiers")
+        .select("id,title,version,journey,payload,updated_at")
+        .eq("user_id", payment.client_user_id)
+        .eq("payload->>conversationId", clientRequest.project_id)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const source = isRecord(sourceDossier?.payload) ? sourceDossier.payload : null;
+      const includedScope = buildFactoryScope(source?.evidence);
+
+      if (includedScope.length > 0 && sourceDossier && source && isUuid(outbox.dispatch_budget_approved_by)) {
+        const planPayload = {
+          schemaVersion: 1,
+          status: "draft_for_review",
+          projectId: project.id,
+          projectTitle: String(clientRequest.project_title ?? sourceDossier?.title ?? "Projet MerKora").slice(0, 160),
+          sourceDossier: {
+            id: sourceDossier.id,
+            version: Number(sourceDossier.version ?? 1),
+            journey: sourceDossier.journey ?? "drt",
+          },
+          summary: typeof source.summary === "string" ? source.summary : null,
+          originalDescription: typeof source.originalDescription === "string"
+            ? source.originalDescription : null,
+          includedScope,
+          unresolvedQuestions: Array.isArray(source.unresolvedQuestions) ? source.unresolvedQuestions : [],
+          contradictions: Array.isArray(source.contradictions) ? source.contradictions : [],
+          explicitUnknowns: Array.isArray(source.unknowns) ? source.unknowns : [],
+          sourceDossierUpdatedAt: sourceDossier.updated_at ?? null,
+          generationMethod: "merkora_orchestrator_validated_evidence_only",
+        };
+        if (new TextEncoder().encode(JSON.stringify(planPayload)).byteLength > 120000) {
+          await finish(
+            "awaiting_prerequisites",
+            null,
+            "factory_dossier_too_large_for_safe_compilation",
+            "Le dossier dépasse la capacité de compilation intégrale. Aucune information n'a été tronquée.",
+          );
+          return json({
+            status: "awaiting_prerequisites",
+            reason: "factory_dossier_too_large_for_safe_compilation",
+            fabricationStarted: false,
+            message: "Le dossier est trop volumineux pour être compilé sans perte. Il doit être consolidé avant toute fabrication.",
+          }, 202);
+        }
+        const payloadDigest = await digest(planPayload);
+        const scopeDigest = await digest(includedScope);
+        const { data: latestPlan } = await admin.from("project_memory_plan_versions")
+          .select("version,payload_digest,scope_digest")
+          .eq("project_id", project.id).order("version", { ascending: false }).limit(1).maybeSingle();
+        const nextVersion = Number(latestPlan?.version ?? 0) + 1;
+        if (!latestPlan || latestPlan.payload_digest !== payloadDigest || latestPlan.scope_digest !== scopeDigest) {
+          await admin.from("project_memory_plan_versions").insert({
+            project_id: project.id,
+            version: nextVersion,
+            payload: planPayload,
+            payload_digest: payloadDigest,
+            scope_digest: scopeDigest,
+            created_by: outbox.dispatch_budget_approved_by,
+          });
+        }
+      }
+
+      const refreshed = await admin.from("project_memory_plan_versions")
+        .select("version,payload,payload_digest,scope_digest")
+        .eq("project_id", project.id).order("version", { ascending: false }).limit(30);
+      plans = refreshed.data;
+      plansError = refreshed.error;
+    }
+
     if (plansError || !plans?.length) {
-      await finish("awaiting_prerequisites", null, "approved_plan_missing", "Aucun plan de fabrication n'est disponible.");
+      await finish("awaiting_prerequisites", null, "approved_plan_missing", "Le plan de fabrication ne peut pas être généré à partir des preuves validées.");
       return json({ status: "awaiting_prerequisites", reason: "approved_plan_missing" }, 202);
     }
 
     let verified: VerifiedFactoryHandoff | null = null;
+    let verifiedPlanPayload: JsonRecord | null = null;
     for (const plan of plans) {
       if (!isRecord(plan.payload) || !Array.isArray(plan.payload.includedScope) ||
           plan.payload.includedScope.length < 1 || plan.payload.includedScope.length > 30 ||
@@ -396,27 +603,30 @@ Deno.serve(async (request: Request) => {
           aiProcessingConsent: row.ai_processing_consent === true,
         }];
       });
-      try {
-        verified = {
-          outboxId: outbox.id,
-          invoiceId: invoice.id,
-          clientUserId: payment.client_user_id,
-          projectId: project.id,
-          planVersion: Number(plan.version),
-          planDigest: plan.payload_digest,
-          scopeDigest: plan.scope_digest,
-          approvals,
-          launchMode,
-        };
-        // This call rejects duplicate, missing or mismatched required approvals and consent.
-        buildFactoryJobPayload(verified);
-        break;
-      } catch {
-        verified = null;
+      const requiredKinds = ["client_scope", "admin_review", "execution_authorization"] as const;
+      const approvalCounts = new Map<string, number>();
+      for (const approval of approvals) {
+        approvalCounts.set(approval.kind, (approvalCounts.get(approval.kind) ?? 0) + 1);
       }
+      if (requiredKinds.some((kind) => approvalCounts.get(kind) !== 1)) continue;
+      if (!approvals.some((approval) => approval.kind === "client_scope" && approval.aiProcessingConsent)) continue;
+
+      verified = {
+        outboxId: outbox.id,
+        invoiceId: invoice.id,
+        clientUserId: payment.client_user_id,
+        projectId: project.id,
+        planVersion: Number(plan.version),
+        planDigest: plan.payload_digest,
+        scopeDigest: plan.scope_digest,
+        approvals,
+        launchMode,
+      };
+      verifiedPlanPayload = plan.payload;
+      break;
     }
 
-    if (!verified) {
+    if (!verified || !verifiedPlanPayload) {
       await finish("awaiting_prerequisites", null, "approvals_or_plan_missing", "Le plan exact et ses trois validations sont incomplets.");
       return json({ status: "awaiting_prerequisites", reason: "approvals_or_plan_missing" }, 202);
     }
@@ -427,102 +637,224 @@ Deno.serve(async (request: Request) => {
       Number.isSafeInteger(Number(claim.dispatch_budget_limit_xof)) &&
       Number(claim.dispatch_budget_limit_xof) > 0,
     );
-    if (launchMode === "staff_required" && !staffActionRequested) {
-      const payload = buildFactoryJobPayload(verified);
-      const { data: created, error: createError } = await admin.rpc("create_factory_job_with_tasks", {
-        p_job: payload.job,
-        p_tasks: payload.tasks,
-      });
-      let jobId = isRecord(created) && typeof created.job_id === "string" ? created.job_id : null;
-      if (createError) {
-        const { data: existing } = await admin.from("project_factory_jobs")
-          .select("id,plan_digest,scope_digest,manifest,status")
-          .eq("project_id", project.id)
-          .eq("correlation_id", outbox.id)
-          .maybeSingle();
-        if (existing && existing.plan_digest === verified.planDigest &&
-            existing.scope_digest === verified.scopeDigest &&
-            isRecord(existing.manifest) && existing.manifest.outboxId === outbox.id) {
-          jobId = existing.id;
-        }
-      }
-      if (!jobId) {
-        await finish("failed_retryable", null, "factory_job_creation_failed", "La création atomique du dossier de fabrication a échoué.");
-        return json({ status: "failed_retryable", reason: "factory_job_creation_failed" }, 503);
-      }
-      await finish("awaiting_staff", jobId);
-      return json({ status: "awaiting_staff", factoryJobId: jobId }, 202);
+    if (!budgetApproved) {
+      await finish("awaiting_cost_authorization", null, "dispatch_budget_not_approved", "L'autorisation du budget externe doit être enregistrée avant toute génération IA de tâches ou exécution.");
+      return json({ status: "awaiting_cost_authorization", reason: "dispatch_budget_not_approved", taskPlanningStarted: false }, 202);
     }
 
-    if (launchMode === "staff_required" && !isAdmin) {
+    if (launchMode === "staff_required" && staffActionRequested && !isAdmin) {
       await finish("blocked", null, "staff_not_authorized", "Le déclenchement exige un membre du personnel autorisé.");
       return json({ status: "blocked", reason: "staff_not_authorized" }, 403);
     }
 
-    if (!budgetApproved) {
-      const payload = buildFactoryJobPayload(verified);
+    const { data: existingJob, error: existingJobError } = await admin
+      .from("project_factory_jobs")
+      .select("id,plan_digest,scope_digest,status,manifest")
+      .eq("project_id", project.id)
+      .eq("correlation_id", outbox.id)
+      .maybeSingle();
+    if (existingJobError) {
+      await finish("failed_retryable", null, "factory_job_lookup_failed", "La vérification d'un travail de fabrication existant a échoué.");
+      return json({ status: "failed_retryable", reason: "factory_job_lookup_failed" }, 503);
+    }
+
+    let taskPlan: FactoryTaskPlan;
+    let taskPlanModel: string;
+    let taskPlanCreatedAt: string;
+    if (existingJob) {
+      if (existingJob.plan_digest !== verified.planDigest ||
+          existingJob.scope_digest !== verified.scopeDigest ||
+          !isRecord(existingJob.manifest) ||
+          !isRecord(existingJob.manifest.taskPlan) ||
+          typeof existingJob.manifest.taskPlanDigest !== "string" ||
+          typeof existingJob.manifest.taskPlannerModel !== "string" ||
+          typeof existingJob.manifest.taskPlanCreatedAt !== "string") {
+        await finish("blocked", existingJob.id, "existing_factory_job_plan_mismatch", "Un travail antérieur existe avec un plan de tâches absent ou différent. Réconciliation administrative requise.");
+        return json({ status: "blocked", factoryJobId: existingJob.id, reason: "existing_factory_job_plan_mismatch" }, 409);
+      }
+      taskPlan = validateFactoryTaskPlan(existingJob.manifest.taskPlan, verifiedPlanPayload.includedScope);
+      const storedTaskPlanDigest = await digest(taskPlan);
+      if (storedTaskPlanDigest !== existingJob.manifest.taskPlanDigest) {
+        await finish("blocked", existingJob.id, "existing_factory_task_plan_digest_mismatch", "L'empreinte du plan de tâches enregistré ne correspond plus à son contenu.");
+        return json({ status: "blocked", factoryJobId: existingJob.id, reason: "existing_factory_task_plan_digest_mismatch" }, 409);
+      }
+      taskPlanModel = existingJob.manifest.taskPlannerModel;
+      taskPlanCreatedAt = existingJob.manifest.taskPlanCreatedAt;
+    } else {
+      if (Deno.env.get("MERKORA_FACTORY_TASK_PLANNING_ENABLED") !== "true") {
+        await finish("awaiting_prerequisites", null, "factory_task_planner_disabled", "Le planificateur IA n'est pas activé.");
+        return json({ status: "awaiting_prerequisites", reason: "factory_task_planner_disabled", taskPlanningStarted: false }, 202);
+      }
+      const plannerModel = Deno.env.get("MERKORA_FACTORY_TASK_PLANNER_MODEL")?.trim() ||
+        "google/gemini-2.5-flash-lite";
+      const plannerResponse = await fetch(
+        "https://merkoragdj-git-integration-merkora-ai-centralized-wall-trade.vercel.app/api/internal/factory/plan",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${serviceKey}`,
+            "x-vercel-protection-bypass": previewBypassSecret,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            projectId: project.id,
+            outboxId: outbox.id,
+            claimToken,
+            planVersion: verified.planVersion,
+            planDigest: verified.planDigest,
+            scopeDigest: verified.scopeDigest,
+            approvedPlan: verifiedPlanPayload,
+            model: plannerModel,
+          }),
+          signal: AbortSignal.timeout(60_000),
+        },
+      );
+      const plannerPayload = await plannerResponse.json().catch(() => ({}));
+      if (!plannerResponse.ok || !isRecord(plannerPayload) ||
+          !isRecord(plannerPayload.plan) || typeof plannerPayload.model !== "string") {
+        const reason = isRecord(plannerPayload) && typeof plannerPayload.error === "string"
+          ? plannerPayload.error : "factory_task_planner_proxy_failed";
+        if (reason.startsWith("factory_task_plan_blocked_by_unresolved_material_decision")) {
+          await finish(
+            "awaiting_prerequisites",
+            null,
+            "factory_task_plan_blocked_by_unresolved_material_decision",
+            "Une décision importante du dossier doit être clarifiée avant la fabrication.",
+          );
+          return json({
+            status: "awaiting_prerequisites",
+            reason: "factory_task_plan_blocked_by_unresolved_material_decision",
+            fabricationStarted: false,
+            message: "Une décision importante reste ambiguë. Aucun worker ni code de fabrication n'a été lancé.",
+          }, 202);
+        }
+        await finish("failed_retryable", null, "factory_task_planner_proxy_failed", reason.slice(0, 500));
+        return json({ status: "failed_retryable", reason }, 503);
+      }
+      taskPlan = validateFactoryTaskPlan(plannerPayload.plan, verifiedPlanPayload.includedScope);
+      taskPlanModel = plannerPayload.model;
+      taskPlanCreatedAt = new Date().toISOString();
+    }
+
+    const taskPlanDigest = await digest(taskPlan);
+    const payload = buildFactoryJobPayload(verified, taskPlan, {
+      digest: taskPlanDigest,
+      model: taskPlanModel,
+      createdAt: taskPlanCreatedAt,
+    });
+
+    let jobId = existingJob?.id ?? null;
+    if (!jobId) {
       const { data: created, error: createError } = await admin.rpc("create_factory_job_with_tasks", {
         p_job: payload.job,
         p_tasks: payload.tasks,
       });
-      let jobId = isRecord(created) && typeof created.job_id === "string" ? created.job_id : null;
-      if (createError) {
-        const { data: existing } = await admin.from("project_factory_jobs")
-          .select("id,plan_digest,scope_digest,manifest,status")
+      jobId = isRecord(created) && typeof created.job_id === "string" ? created.job_id : null;
+      if (!jobId && createError) {
+        const { data: racedJob } = await admin.from("project_factory_jobs")
+          .select("id,plan_digest,scope_digest,manifest")
           .eq("project_id", project.id)
           .eq("correlation_id", outbox.id)
           .maybeSingle();
-        if (existing && existing.plan_digest === verified.planDigest &&
-            existing.scope_digest === verified.scopeDigest &&
-            isRecord(existing.manifest) && existing.manifest.outboxId === outbox.id) {
-          jobId = existing.id;
+        if (racedJob && racedJob.plan_digest === verified.planDigest &&
+            racedJob.scope_digest === verified.scopeDigest &&
+            isRecord(racedJob.manifest) &&
+            racedJob.manifest.taskPlanDigest === taskPlanDigest) {
+          jobId = racedJob.id;
         }
       }
-      if (!jobId) {
-        await finish("failed_retryable", null, "factory_job_creation_failed", "La création atomique du dossier de fabrication a échoué.");
-        return json({ status: "failed_retryable", reason: "factory_job_creation_failed" }, 503);
-      }
-      await finish("awaiting_cost_authorization", jobId);
-      return json({ status: "awaiting_cost_authorization", factoryJobId: jobId }, 202);
     }
 
-    const payload = buildFactoryJobPayload(verified);
-    const { data: created, error: createError } = await admin.rpc("create_factory_job_with_tasks", {
-      p_job: payload.job,
-      p_tasks: payload.tasks,
-    });
-    let jobId = isRecord(created) && typeof created.job_id === "string" ? created.job_id : null;
-    if (createError) {
-      const { data: existing } = await admin.from("project_factory_jobs")
-        .select("id,plan_digest,scope_digest,manifest,status")
-        .eq("project_id", project.id)
-        .eq("correlation_id", outbox.id)
-        .maybeSingle();
-      if (existing && existing.plan_digest === verified.planDigest &&
-          existing.scope_digest === verified.scopeDigest &&
-          isRecord(existing.manifest) && existing.manifest.outboxId === outbox.id) {
-        jobId = existing.id;
-      }
-    }
     if (!jobId) {
-      await finish("failed_retryable", null, "factory_job_creation_failed", "La création atomique du dossier de fabrication a échoué.");
+      await finish("failed_retryable", null, "factory_job_creation_failed", "La création atomique du travail et de ses tâches IA a échoué.");
       return json({ status: "failed_retryable", reason: "factory_job_creation_failed" }, 503);
+    }
+
+    if (launchMode === "staff_required" && !staffActionRequested) {
+      await finish("awaiting_staff", jobId);
+      return json({
+        status: "awaiting_staff",
+        factoryJobId: jobId,
+        taskPlanReady: true,
+        taskCount: taskPlan.tasks.length,
+        taskPlanDigest,
+        executionStarted: false,
+      }, 202);
     }
 
     const dispatch = await dispatchWorkflow(project.id, jobId);
     if (dispatch === "dispatched") {
       await finish("dispatched", jobId);
-      return json({ status: "dispatched", factoryJobId: jobId, sandboxStarted: false, message: "GitHub Actions a accepté la demande. Le worker doit encore vérifier et réclamer le dossier." }, 202);
+      return json({
+        status: "dispatched",
+        factoryJobId: jobId,
+        taskPlanReady: true,
+        taskCount: taskPlan.tasks.length,
+        taskPlanDigest,
+        taskPlannerModel: taskPlanModel,
+        executionStarted: false,
+        workerDispatched: true,
+        message: "GitHub Actions a accepté le lancement. Le worker doit encore réclamer le dossier et revérifier les autorisations avant toute Sandbox.",
+      }, 202);
     }
     if (dispatch === "unknown") {
       await finish("dispatch_unknown", jobId, "github_dispatch_outcome_unknown", "Résultat GitHub incertain. Vérifier Actions avant toute nouvelle tentative.");
-      return json({ status: "dispatch_unknown", factoryJobId: jobId, message: "Vérification manuelle de GitHub Actions requise avant une reprise." }, 202);
+      return json({
+        status: "dispatch_unknown",
+        factoryJobId: jobId,
+        taskPlanReady: true,
+        executionStarted: false,
+        message: "Le résultat du déclenchement est incertain. Une vérification GitHub manuelle est requise avant toute reprise.",
+      }, 202);
     }
     await finish("failed_retryable", jobId, "github_dispatch_rejected", "GitHub a refusé le déclenchement ; le dossier reste en attente.");
-    return json({ status: "failed_retryable", factoryJobId: jobId, reason: "github_dispatch_rejected" }, 502);
+    return json({
+      status: "failed_retryable",
+      factoryJobId: jobId,
+      taskPlanReady: true,
+      executionStarted: false,
+      reason: "github_dispatch_rejected",
+    }, 502);
   } catch (error) {
     const code = error instanceof Error ? error.message : "dispatcher_unexpected_error";
-    const safeCode = code.startsWith("github_") ? code : "dispatcher_processing_failed";
+    if (code.startsWith("factory_dossier_")) {
+      try {
+        await finish(
+          "awaiting_prerequisites",
+          null,
+          code.split(":")[0],
+          "Le dossier doit être consolidé avant toute fabrication. Aucune information n'a été tronquée.",
+        );
+      } catch {
+        return json({ error: "handoff_finalize_failed" }, 503);
+      }
+      return json({
+        status: "awaiting_prerequisites",
+        reason: code.split(":")[0],
+        fabricationStarted: false,
+        message: "Le dossier dépasse une limite de compilation intégrale. Il doit être consolidé avant toute fabrication.",
+      }, 202);
+    }
+    if (code.startsWith("factory_task_plan_blocked_by_unresolved_material_decision")) {
+      try {
+        await finish(
+          "awaiting_prerequisites",
+          null,
+          "factory_task_plan_blocked_by_unresolved_material_decision",
+          "Une décision importante du dossier doit être clarifiée avant la fabrication.",
+        );
+      } catch {
+        return json({ error: "handoff_finalize_failed" }, 503);
+      }
+      return json({
+        status: "awaiting_prerequisites",
+        reason: "factory_task_plan_blocked_by_unresolved_material_decision",
+        fabricationStarted: false,
+        message: "Une décision importante reste ambiguë. Aucun worker ni code de fabrication n'a été lancé.",
+      }, 202);
+    }
+    const safeCode = code.startsWith("github_") || code.startsWith("factory_task_planner_") ||
+      code.startsWith("factory_task_plan_") ? code : "dispatcher_processing_failed";
     try {
       await finish("failed_retryable", null, safeCode, "Le traitement du dossier de lancement a échoué. Une reprise contrôlée est nécessaire.");
     } catch {

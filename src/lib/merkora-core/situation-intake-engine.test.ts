@@ -76,4 +76,27 @@ describe("whole-message situation intake", () => {
     expect(activity?.knowledge?.typeConceptId).toBe("core:activity");
     expect(actor?.knowledge?.typeConceptId).toBe("core:actor");
   });
+  it("adds one concise contextual acknowledgement without changing the engine's next step", async () => {
+    const { appendContextualAcknowledgement } = await import("./situation-intake-engine");
+    const initial = beginUnderstanding("Je veux une plateforme pour suivre les livraisons de mes clients.");
+    const session = answerUnderstanding(initial, "Le problème est que je ne sais pas où en sont les livraisons.");
+    const originalQuestion = session.pendingQuestion;
+    const acknowledged = appendContextualAcknowledgement(
+      session,
+      "Je retiens que tu veux suivre les livraisons de tes clients.",
+    );
+    expect(acknowledged.messages.at(-1)?.content).toMatch(/^Je retiens que tu veux suivre les livraisons de tes clients\./);
+    expect(acknowledged.pendingQuestion).toEqual(originalQuestion);
+    expect(acknowledged.evidence).toEqual(session.evidence);
+  });
+
+  it("rejects unsafe, long or question-shaped acknowledgements", async () => {
+    const { appendContextualAcknowledgement } = await import("./situation-intake-engine");
+    const initial = beginUnderstanding("Je veux une application pour organiser mes réservations.");
+    const session = answerUnderstanding(initial, "Le problème est le manque de visibilité sur les réservations.");
+    expect(appendContextualAcknowledgement(session, "Et combien de clients veux-tu gérer ?")).toEqual(session);
+    expect(appendContextualAcknowledgement(session, "x".repeat(181))).toEqual(session);
+    expect(appendContextualAcknowledgement(session, "   ")).toEqual(session);
+  });
+
 });

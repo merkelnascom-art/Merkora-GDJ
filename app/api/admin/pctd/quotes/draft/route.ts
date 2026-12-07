@@ -143,11 +143,10 @@ export async function POST(request: NextRequest) {
     onDate,
     createdAt: new Date().toISOString(),
   });
-  if (evaluation.quote.externalCostsXof > 0) {
-    return NextResponse.json({
-      error: "Les coûts réels des fournisseurs (API, IA, SMS, WhatsApp, e-mail, hébergement fournisseur) restent à la charge interne de MerKora. Ajoute au devis uniquement des prestations du catalogue tarifaire client.",
-    }, { status: 422 });
-  }
+  // Client-selected pass-through services (for example a domain or hosting plan)
+  // remain separately itemized by the quote engine in externalCostsXof.
+  // Internal infrastructure consumption (AI/API/SMS) is not a quote line and
+  // therefore must never be added to this client-facing payload.
 
   let quoteForPersistence = evaluation.quote;
   const { data: subscription } = await supabase.from("client_subscriptions")

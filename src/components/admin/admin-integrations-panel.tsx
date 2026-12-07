@@ -31,6 +31,7 @@ const categoryLabels: Record<string, string> = {
 const authLabels: Record<string, string> = {
   oauth: "Autorisation sécurisée (OAuth)",
   api_key: "Clé API (à configurer)",
+  github_app: "Application GitHub MerKora (installation)",
   manual: "Utilisation manuelle",
   external_link: "Lien externe",
   none: "Aucune authentification",
@@ -52,6 +53,7 @@ const workspaceLabels: Record<string, string> = {
 
 const transportLabels: Record<string, string> = {
   oauth: "OAuth",
+  github_app: "GitHub App API",
   rest_api: "API REST",
   mcp: "MCP",
   manual_handoff: "Passage manuel",
@@ -70,14 +72,28 @@ export default function AdminIntegrationsPage() {
   const [aiSaving, setAiSaving] = useState(false);
   const [aiMessage, setAiMessage] = useState("");
   const [diagnosticLoading, setDiagnosticLoading] = useState(false);
+  const [expandedIntegrationId, setExpandedIntegrationId] = useState<string | null>(null);
   const [diagnosticError, setDiagnosticError] = useState("");
+  const [githubLoading, setGithubLoading] = useState(false);
+  const [githubDiagnostic, setGithubDiagnostic] = useState<{
+    verified: boolean;
+    message: string;
+    read?: boolean;
+    write?: boolean;
+    workflow?: boolean;
+    cleanup?: string;
+    reason?: string;
+    cleanupBranch?: string;
+  } | null>(null);
   const [diagnosticResults, setDiagnosticResults] = useState<Array<{
-    provider: "openai" | "gemini";
+    provider: "openai" | "gemini" | "vercel_ai_gateway";
     status: string;
     model: string;
     httpStatus?: number;
     latencyMs?: number;
     errorType?: string;
+    providerMessage?: string;
+    modelsAvailable?: number;
   }> | null>(null);
 
   async function runAiDiagnostics() {
@@ -94,12 +110,14 @@ export default function AdminIntegrationsPage() {
       const payload = await response.json() as {
         error?: string;
         results?: Array<{
-          provider: "openai" | "gemini";
+          provider: "openai" | "gemini" | "vercel_ai_gateway";
           status: string;
           model: string;
           httpStatus?: number;
           latencyMs?: number;
           errorType?: string;
+    providerMessage?: string;
+    modelsAvailable?: number;
         }>;
       };
       if (!response.ok) throw new Error(payload.error || "Le contrôle des fournisseurs IA a échoué.");
@@ -108,6 +126,47 @@ export default function AdminIntegrationsPage() {
       setDiagnosticError(cause instanceof Error ? cause.message : "Impossible de joindre le contrôle IA.");
     } finally {
       setDiagnosticLoading(false);
+    }
+  }
+
+  async function runGitHubConnectionCheck() {
+    setGithubLoading(true);
+    setGithubDiagnostic(null);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/integrations/github/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+        cache: "no-store",
+      });
+      const payload = await response.json() as {
+        verified?: boolean;
+        read?: boolean;
+        write?: boolean;
+        workflow?: boolean;
+        cleanup?: string;
+        message?: string;
+        reason?: string;
+        cleanupBranch?: string;
+      };
+      setGithubDiagnostic({
+        verified: response.ok && payload.verified === true,
+        message: payload.message || "Le contrôle GitHub n'a pas abouti.",
+        read: payload.read,
+        write: payload.write,
+        workflow: payload.workflow,
+        cleanup: payload.cleanup,
+        reason: payload.reason,
+        cleanupBranch: payload.cleanupBranch,
+      });
+    } catch (cause) {
+      setGithubDiagnostic({
+        verified: false,
+        message: cause instanceof Error ? cause.message : "Impossible de joindre le contrôle GitHub.",
+      });
+    } finally {
+      setGithubLoading(false);
     }
   }
 
@@ -197,12 +256,14 @@ export default function AdminIntegrationsPage() {
                   : "Erreur fournisseur ou modèle";
                 return (
                   <article key={result.provider} style={{ border: "1px solid #e5e7ef", borderRadius: 12, padding: 14 }}>
-                    <strong style={{ display: "block", fontSize: 14 }}>{result.provider === "openai" ? "OpenAI" : "Google Gemini"}</strong>
+                    <strong style={{ display: "block", fontSize: 14 }}>{result.provider === "openai" ? "OpenAI" : result.provider === "gemini" ? "Google Gemini" : "Vercel AI Gateway"}</strong>
                     <p style={{ margin: "8px 0 4px", fontSize: 12, fontWeight: 800, color: valid ? "#176b3a" : "#8a5a00" }}>{label}</p>
                     <p style={{ margin: 0, color: "#667085", fontSize: 11 }}>Modèle : {result.model}</p>
                     {typeof result.httpStatus === "number" && <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 11 }}>HTTP {result.httpStatus}</p>}
                     {typeof result.latencyMs === "number" && <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 11 }}>Temps : {result.latencyMs} ms</p>}
+                    {typeof result.modelsAvailable === "number" && <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 11 }}>Modèles disponibles : {result.modelsAvailable}</p>}
                     {result.errorType && <p style={{ margin: "4px 0 0", color: "#667085", fontSize: 11 }}>Détail : {result.errorType}</p>}
+                    {result.providerMessage && <p style={{ margin: "6px 0 0", color: "#8a3b32", fontSize: 11, lineHeight: 1.45 }}>{result.providerMessage}</p>}
                   </article>
                 );
               })}
@@ -242,7 +303,7 @@ export default function AdminIntegrationsPage() {
 
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 28 }}>
           <Summary label="Outils référencés" value={integrations.length} />
-          <Summary label="Connexions actives" value={0} />
+          <Summary label="Connexions IA vérifiées" value={diagnosticResults?.filter((item) => item.status === "valid").length ?? 0} />
           <Summary label="Flux bidirectionnels prévus" value={integrations.filter((item) => item.directions.includes("inbound") && item.directions.includes("outbound")).length} />
           <Summary label="Vérifications nécessaires" value={integrations.filter((item) => item.verificationRequired).length} />
         </section>
@@ -275,7 +336,13 @@ export default function AdminIntegrationsPage() {
             <h2 style={{ fontSize: 19, marginBottom: 12 }}>{categoryLabels[category] ?? category}</h2>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 310px), 1fr))", gap: 14 }}>
               {items.map((item) => {
-                const status = getIntegrationStatusPresentation(item.initialStatus);
+                const diagnosticProvider = item.id === "vercel_ai_gateway" ? "vercel_ai_gateway" : item.id === "openai" || item.id === "gemini" ? item.id : null;
+                const diagnostic = diagnosticProvider ? diagnosticResults?.find((result) => result.provider === diagnosticProvider) : undefined;
+                const status = getIntegrationStatusPresentation(
+                  item.id === "github"
+                    ? githubDiagnostic?.verified ? "connected" : githubDiagnostic ? "error" : item.initialStatus
+                    : diagnostic?.status === "valid" ? "connected" : diagnostic ? "error" : item.initialStatus,
+                );
                 return (
                   <article key={item.id} style={{ background: "#fff", border: "1px solid #e6e8ef", borderRadius: 18, padding: 20, boxShadow: "0 5px 18px rgba(25, 30, 60, .04)" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
@@ -297,7 +364,44 @@ export default function AdminIntegrationsPage() {
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
                       {item.capabilities.map((capability) => <span key={capability} style={{ fontSize: 10, color: "#5550a8", background: "#f0efff", padding: "5px 7px", borderRadius: 6 }}>{capability}</span>)}
                     </div>
-                    <button type="button" disabled style={{ marginTop: 18, width: "100%", border: 0, borderRadius: 10, padding: 11, background: "#eceef3", color: "#737b8a", fontWeight: 700, cursor: "not-allowed" }}>Connexion à construire</button>
+                    <button type="button"
+                      onClick={() => {
+                        if (item.id === "github") {
+                          void runGitHubConnectionCheck();
+                          return;
+                        }
+                        if (item.id === "openai" || item.id === "gemini" || item.id === "vercel_ai_gateway") {
+                          void runAiDiagnostics();
+                          return;
+                        }
+                        setExpandedIntegrationId((current) => current === item.id ? null : item.id);
+                      }}
+                      style={{ marginTop: 18, width: "100%", border: 0, borderRadius: 10, padding: 11, background: "#29245f", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+                      {item.id === "github" ? githubLoading ? "Vérification GitHub…" : "Tester lecture et écriture" : item.id === "openai" || item.id === "gemini" || item.id === "vercel_ai_gateway" ? "Tester la connexion" : expandedIntegrationId === item.id ? "Fermer le guide" : "Préparer la connexion"}
+                    </button>
+                    {item.id === "github" && githubDiagnostic && (
+                      <div role="status" aria-live="polite" style={{ marginTop: 12, padding: 13, borderRadius: 10, background: githubDiagnostic.verified ? "#edf8f0" : "#fff5e8", border: "1px solid #e4e5ef" }}>
+                        <strong style={{ fontSize: 12, color: githubDiagnostic.verified ? "#176b3a" : "#8a5a00" }}>
+                          {githubDiagnostic.verified ? "Accès GitHub confirmé" : "Vérification GitHub non concluante"}
+                        </strong>
+                        <p style={{ margin: "6px 0", fontSize: 11, lineHeight: 1.5, color: "#475467" }}>{githubDiagnostic.message}</p>
+                        {githubDiagnostic.verified && <p style={{ margin: 0, fontSize: 11, color: "#176b3a" }}>Lecture : confirmée · Écriture : confirmée · Workflow Actions : confirmé · Branche de contrôle : supprimée</p>}
+                        {githubDiagnostic.cleanupBranch && <p style={{ margin: 0, fontSize: 11, color: "#9b2922" }}>Branche temporaire à nettoyer : {githubDiagnostic.cleanupBranch}</p>}
+                      </div>
+                    )}
+                    {expandedIntegrationId === item.id && (
+                      <div style={{ marginTop: 12, padding: 13, borderRadius: 10, background: "#f7f7fb", border: "1px solid #e4e5ef" }}>
+                        <strong style={{ fontSize: 12 }}>Parcours de connexion · {item.name}</strong>
+                        {item.authMethod === "api_key" ? (
+                          <p style={{ fontSize: 11, lineHeight: 1.55, color: "#475467" }}>La clé doit être ajoutée dans Vercel → Projet MerKora GDJ → Settings → Environment Variables, sur Preview et sur cette branche. Ne colle jamais une clé dans cette page ni dans le chat. Après configuration, utilise le bouton de test fournisseur.</p>
+                        ) : item.authMethod === "oauth" ? (
+                          <p style={{ fontSize: 11, lineHeight: 1.55, color: "#475467" }}>L'autorisation OAuth de {item.name} n'est pas encore implémentée dans cette version. Il faut enregistrer l'application OAuth du fournisseur, définir son identifiant et son secret côté serveur, puis créer et tester le rappel OAuth avant de déclarer la connexion active.</p>
+                        ) : (
+                          <p style={{ fontSize: 11, lineHeight: 1.55, color: "#475467" }}>Cette intégration nécessite une procédure manuelle et une validation des permissions avant toute utilisation. Aucun accès n'est déclaré actif automatiquement.</p>
+                        )}
+                        <p style={{ margin: "6px 0 0", fontSize: 10, color: "#7b8292" }}>État honnête : aucun accès n'est considéré comme connecté sans authentification et test dédiés.</p>
+                      </div>
+                    )}
                   </article>
                 );
               })}

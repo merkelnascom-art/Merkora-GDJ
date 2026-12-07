@@ -1,3 +1,5 @@
+import type { FactoryTaskPlan } from "./factory-task-plan.ts";
+
 export type FactoryHandoffLaunchMode = "automatic" | "staff_required";
 export type FactoryApprovalKind = "client_scope" | "admin_review" | "execution_authorization";
 
@@ -26,13 +28,19 @@ export interface FactoryJobPayload {
     plan_version: number;
     plan_digest: string;
     scope_digest: string;
-    status: "queued";
+    status: "planning";
     manifest: {
       source: "gdj_invoice_payment";
       outboxId: string;
       invoiceId: string;
       clientUserId: string;
       launchMode: FactoryHandoffLaunchMode;
+      taskPlan: FactoryTaskPlan;
+      taskPlanSchemaVersion: 1;
+      taskPlanExecutor: "generic-task-executor-v1";
+      taskPlanDigest: string;
+      taskPlannerModel: string;
+      taskPlanCreatedAt: string;
     };
     requested_by: string;
     authorized_by: string;
@@ -62,12 +70,13 @@ function requireUuid(value: string, label: string): void {
 }
 
 /**
- * Builds the stable job/task payload only from server-verified commercial and
- * approval records. The outbox UUID doubles as the unique project correlation
- * key, so retries resolve to the same factory job.
+ * Builds a job from server-verified approvals and a separately validated,
+ * AI-authored task graph. No project-specific task template is embedded here.
  */
 export function buildFactoryJobPayload(
   handoff: VerifiedFactoryHandoff,
+  taskPlan: FactoryTaskPlan,
+  taskPlanMetadata: { digest: string; model: string; createdAt: string },
 ): FactoryJobPayload {
   requireUuid(handoff.outboxId, "outbox");
   requireUuid(handoff.invoiceId, "facture");
@@ -78,11 +87,15 @@ export function buildFactoryJobPayload(
   if (!Number.isSafeInteger(handoff.planVersion) || handoff.planVersion < 1) {
     throw new Error("Version du plan invalide.");
   }
-  if (!DIGEST.test(handoff.planDigest) || !DIGEST.test(handoff.scopeDigest)) {
+  if (!DIGEST.test(handoff.planDigest) || !DIGEST.test(handoff.scopeDigest) ||
+      !DIGEST.test(taskPlanMetadata.digest)) {
     throw new Error("Empreinte du plan ou du périmètre invalide.");
   }
   if (handoff.launchMode !== "automatic" && handoff.launchMode !== "staff_required") {
     throw new Error("Mode de lancement invalide.");
+  }
+  if (!taskPlanMetadata.model.trim() || !Number.isFinite(Date.parse(taskPlanMetadata.createdAt))) {
+    throw new Error("Métadonnées du plan de tâches invalides.");
   }
 
   const byKind = new Map<FactoryApprovalKind, VerifiedFactoryApproval>();
@@ -109,48 +122,14 @@ export function buildFactoryJobPayload(
   const adminApproval = byKind.get("admin_review");
   if (!adminApproval) throw new Error("Approbation administrative manquante.");
 
-  const tasks: FactoryJobPayload["tasks"] = [
-    {
-      task_key: "prepare_specification",
-      state: "not_started",
-      dependencies: [],
-      evidence_required: true,
-      external_side_effect: false,
-      result_is_known: true,
-    },
-    {
-      task_key: "generate_application",
-      state: "not_started",
-      dependencies: ["prepare_specification"],
-      evidence_required: true,
-      external_side_effect: false,
-      result_is_known: true,
-    },
-    {
-      task_key: "run_quality_checks",
-      state: "not_started",
-      dependencies: ["generate_application"],
-      evidence_required: true,
-      external_side_effect: false,
-      result_is_known: true,
-    },
-    {
-      task_key: "repair_and_retest",
-      state: "not_started",
-      dependencies: ["run_quality_checks"],
-      evidence_required: true,
-      external_side_effect: false,
-      result_is_known: true,
-    },
-    {
-      task_key: "human_delivery_review",
-      state: "not_started",
-      dependencies: ["repair_and_retest"],
-      evidence_required: true,
-      external_side_effect: true,
-      result_is_known: true,
-    },
-  ];
+  const tasks: FactoryJobPayload["tasks"] = taskPlan.tasks.map((task) => ({
+    task_key: task.key,
+    state: "not_started",
+    dependencies: task.dependsOn,
+    evidence_required: task.evidenceRequired,
+    external_side_effect: task.externalSideEffect,
+    result_is_known: true,
+  }));
 
   return {
     job: {
@@ -158,13 +137,19 @@ export function buildFactoryJobPayload(
       plan_version: handoff.planVersion,
       plan_digest: handoff.planDigest,
       scope_digest: handoff.scopeDigest,
-      status: "queued",
+      status: "planning",
       manifest: {
         source: "gdj_invoice_payment",
         outboxId: handoff.outboxId,
         invoiceId: handoff.invoiceId,
         clientUserId: handoff.clientUserId,
         launchMode: handoff.launchMode,
+        taskPlan,
+        taskPlanSchemaVersion: taskPlan.schemaVersion,
+        taskPlanExecutor: "generic-task-executor-v1",
+        taskPlanDigest: taskPlanMetadata.digest,
+        taskPlannerModel: taskPlanMetadata.model,
+        taskPlanCreatedAt: taskPlanMetadata.createdAt,
       },
       requested_by: handoff.clientUserId,
       authorized_by: adminApproval.actorUserId,

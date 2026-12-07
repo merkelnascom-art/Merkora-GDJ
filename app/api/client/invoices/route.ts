@@ -22,9 +22,11 @@ export async function GET() {
     return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
   }
 
+  // FeexPay's pay-in ledger is intentionally service-role-only. Its optional
+  // history must not take down invoice listing or GDJ wallet checkout when the
+  // privileged key is unavailable in a Preview environment.
   const admin = adminClient();
-  if (!admin) return NextResponse.json({ error: "Le service de suivi des paiements est indisponible." }, { status: 503 });
-  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult, monnizRequestResult, feexpayPayinResult] = await Promise.all([
+  const [invoiceResult, walletResult, paymentResult, handoffResult, fedapayPaymentResult, monnizPaymentResult, monnizRequestResult] = await Promise.all([
     supabase.from("client_invoices")
       .select("id,invoice_number,description,currency,total_amount,due_date,created_at,gdj_payment_enabled,payment_status,paid_at")
       .eq("client_user_id", user.id)
@@ -37,7 +39,7 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(200),
     supabase.from("gdj_factory_handoff_outbox")
-      .select("invoice_payment_id,status,factory_job_id")
+      .select("invoice_id,invoice_payment_id,status,factory_job_id")
       .eq("client_user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(200),
@@ -55,11 +57,14 @@ export async function GET() {
       .select("id,invoice_id,external_reference,payer_name,status,review_note,amount_xof,created_at")
       .eq("user_id", user.id).eq("purpose", "invoice")
       .order("created_at", { ascending: false }).limit(100),
-    admin.from("gdj_feexpay_payins")
-      .select("id,invoice_id,feexpay_reference,amount_xof,provider_status,settlement_status,created_at")
-      .eq("user_id", user.id).eq("purpose", "invoice")
-      .order("created_at", { ascending: false }).limit(100),
   ]);
+
+  const feexpayPayinResult = admin
+    ? await admin.from("gdj_feexpay_payins")
+        .select("id,invoice_id,feexpay_reference,amount_xof,provider_status,settlement_status,created_at")
+        .eq("user_id", user.id).eq("purpose", "invoice")
+        .order("created_at", { ascending: false }).limit(100)
+    : { data: [], error: null };
 
   if (invoiceResult.error || walletResult.error || paymentResult.error || handoffResult.error || fedapayPaymentResult.error || monnizPaymentResult.error || monnizRequestResult.error || feexpayPayinResult.error) {
     return NextResponse.json({
@@ -93,7 +98,15 @@ export async function GET() {
     linesByPayment.set(key, [...(linesByPayment.get(key) ?? []), line]);
   }
   const handoffByPayment = new Map<string, (typeof handoffs)[number]>();
-  for (const handoff of handoffs) handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
+  const handoffByInvoice = new Map<string, (typeof handoffs)[number]>();
+  for (const handoff of handoffs) {
+    if (handoff.invoice_payment_id && !handoffByPayment.has(String(handoff.invoice_payment_id))) {
+      handoffByPayment.set(String(handoff.invoice_payment_id), handoff);
+    }
+    if (!handoffByInvoice.has(String(handoff.invoice_id))) {
+      handoffByInvoice.set(String(handoff.invoice_id), handoff);
+    }
+  }
   type InvoicePaymentView = {
     id: string; invoice_id: string; payment_reference: string;
     amount_gdj: number; amount_xof: number; status: string; created_at: string;
@@ -161,13 +174,25 @@ export async function GET() {
       quoteAccepted: enabled,
       invoiceStatus: paymentStatus === "paid" || paymentStatus === "void" ? paymentStatus : "unpaid",
     });
+    const invoiceHandoff = handoffByInvoice.get(String(invoice.id));
+    const invoicePayment = paymentByInvoice.get(String(invoice.id)) ?? null;
+    const factoryHandoffStatus = invoiceHandoff
+      ? String(invoiceHandoff.status) : invoicePayment?.factory_handoff_status ?? null;
+    const factoryJobId = invoiceHandoff && typeof invoiceHandoff.factory_job_id === "string"
+      ? invoiceHandoff.factory_job_id : invoicePayment?.factory_job_id ?? null;
     return {
       ...invoice,
       amountXof,
       amountGdj: amountXof * 4,
       availableGdj,
       paymentEvaluation: evaluation,
-      payment: paymentByInvoice.get(String(invoice.id)) ?? null,
+      factory_handoff_status: factoryHandoffStatus,
+      factory_job_id: factoryJobId,
+      payment: invoicePayment ? {
+        ...invoicePayment,
+        factory_handoff_status: factoryHandoffStatus,
+        factory_job_id: factoryJobId,
+      } : null,
       monnizPaymentRequest: latestMonnizRequestByInvoice.get(String(invoice.id)) ?? null,
       feexpayPayin: latestFeexpayPayinByInvoice.get(String(invoice.id)) ?? null,
     };

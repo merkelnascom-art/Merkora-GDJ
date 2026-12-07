@@ -29,6 +29,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
   const input = body as Record<string, unknown>;
   const launchMode = input.launchMode;
   const confirmExternalBudget = input.confirmExternalBudget === true;
+  const staffActionRequested = input.staffActionRequested === true;
   const budgetLimit = input.dispatchBudgetLimitXof;
   if (launchMode !== "automatic" && launchMode !== "staff_required") {
     return NextResponse.json({ error: "Choisis un mode de lancement valide." }, { status: 400 });
@@ -79,11 +80,21 @@ export async function POST(request: NextRequest, context: { params: Promise<{ re
   for (const outbox of outboxes ?? []) {
     if (["dispatched", "dispatch_unknown", "completed", "blocked"].includes(String(outbox.status))) continue;
     const { data, error } = await supabase.functions.invoke("gdj-factory-handoff-dispatcher", {
-      body: { outboxId: outbox.id },
+      body: { outboxId: outbox.id, staffActionRequested },
     });
     dispatch.push({
       outboxId: outbox.id,
       status: !error && data && typeof data.status === "string" ? data.status : "pending_dispatcher_activation",
+      // Keep the dispatcher failure visible to administrators instead of
+      // collapsing missing deployment, invocation and runtime errors into
+      // the same opaque pending status.
+      ...(error ? { dispatcherError: String(error.message ?? "Invocation du dispatcher impossible.").slice(0, 240) } : {}),
+      ...(data && typeof data === "object" && typeof data.reason === "string" ? { reason: data.reason } : {}),
+      ...(data && typeof data === "object" && typeof data.error === "string" ? { dispatcherError: data.error } : {}),
+      ...(data && typeof data === "object" && typeof data.message === "string" ? { message: data.message } : {}),
+      ...(data && typeof data === "object" && typeof data.taskCount === "number" ? { taskCount: data.taskCount } : {}),
+      ...(data && typeof data === "object" && data.taskPlanReady === true ? { taskPlanReady: true } : {}),
+      ...(data && typeof data === "object" && data.executionStarted === false ? { executionStarted: false } : {}),
     });
   }
 

@@ -22,9 +22,9 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'merkelnascom-art/Merkora-GDJ' && contains(fromJSON('["refs/heads/feature/merkora-factory-unified-runtime","refs/heads/feature/admin-owned-factory-planning","refs/heads/feature/merkora-production-security-hardening","refs/heads/main"]'), github.ref)
+    if: github.repository == 'merkelnascom-art/Merkora-GDJ' && github.ref == 'refs/heads/integration/merkora-ai-centralized'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - name: Checkout approved factory code
         uses: actions/checkout@v4
@@ -35,7 +35,7 @@ jobs:
       - name: Install application dependencies
         run: npm install --no-audit --no-fund
       - name: Install pinned TypeScript runner without changing the lockfile
-        run: npm install --no-save --package-lock=false tsx@4.20.6
+        run: npm install --no-save --package-lock=false tsx@4.20.6 @vercel/sandbox@3.9.1
       - name: Validate external worker configuration before claiming the job
         env:
           SUPABASE_URL: ${{ vars.MERKORA_SUPABASE_URL }}

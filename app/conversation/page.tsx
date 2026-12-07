@@ -7,10 +7,12 @@ import { WalletBalanceBadge } from "../../src/components/wallet/wallet-balance-b
 import React, { useEffect, useRef, useState } from "react";
 import { browserDossierStorage, getLatestLocalDossier, markDossierSyncedIfNotOlder, readLocalDossiers, saveLocalDossier } from "../../src/lib/dossiers/local-dossiers";
 import { syncDossierToCloud } from "../../src/lib/dossiers/cloud-sync";
+import { mergeMerkoraProjectBundle, persistCurrentProjectArtifacts } from "@/lib/dossiers/project-bundle";
 import { getSupabaseBrowserClient } from "../../src/lib/supabase/client";
 import { isDrtUnderstandingSessionPayload } from "../../src/lib/merkora-core/journey-boundaries";
 import {
   answerUnderstanding,
+  appendContextualAcknowledgement,
   beginUnderstanding,
   decideUnderstandingSummary,
   deferUnderstandingQuestion,
@@ -173,7 +175,7 @@ export default function ConversationPage() {
               id: session.id,
               title: session.originalDescription.slice(0, 120) || "Nouveau projet",
               journey: "drt",
-              payload: session,
+              payload: mergeMerkoraProjectBundle(session, null, {}),
               version: session.version,
               updatedAt: new Date().toISOString(),
             };
@@ -238,7 +240,7 @@ export default function ConversationPage() {
           id: next.id,
           title: next.originalDescription.slice(0, 120) || "Nouveau projet",
           journey: "drt",
-          payload: next,
+          payload: mergeMerkoraProjectBundle(next, existing?.payload, {}),
           version: next.version,
           syncedVersion: existing?.syncedVersion,
           updatedAt: new Date().toISOString(),
@@ -250,6 +252,7 @@ export default function ConversationPage() {
     try {
       window.sessionStorage.removeItem("merkora-v2-new-journey");
       window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+      void persistCurrentProjectArtifacts({}).catch(() => undefined);
       window.sessionStorage.removeItem(DRAFT_KEY);
       window.sessionStorage.removeItem(ANSWER_DRAFT_KEY);
       window.sessionStorage.removeItem(CORRECTION_DRAFT_KEY);
@@ -275,45 +278,83 @@ export default function ConversationPage() {
     }
   }
 
-  function processIncomingMessage(process: () => void) {
+  async function requestContextualResponse(nextSession: UnderstandingSession): Promise<UnderstandingSession> {
+    const nextMessage = nextSession.messages.at(-1);
+    if (!nextMessage || nextMessage.role !== "merkora") return nextSession;
+    const history = nextSession.messages.slice(0, -1).slice(-12).map((item) => ({
+      role: item.role === "visitor" ? "user" as const : "assistant" as const,
+      content: item.content,
+    }));
+    try {
+      const requestBody = {
+        mode: "drt_contextual",
+        projectId: nextSession.id,
+        messages: history,
+        drtNextStep: nextMessage.content,
+        drtStage: nextSession.stage,
+      };
+      let response = await fetch("/api/merkora-ai/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody),
+      });
+      if (response.status === 401 || response.status === 404) {
+        response = await fetch("/api/assistant", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: "drt_contextual",
+            messages: history,
+            drtNextStep: nextMessage.content,
+            drtStage: nextSession.stage,
+          }),
+        });
+      }
+      if (!response.ok) return nextSession;
+      const payload = await response.json() as { acknowledgement?: unknown };
+      return typeof payload.acknowledgement === "string"
+        ? appendContextualAcknowledgement(nextSession, payload.acknowledgement)
+        : nextSession;
+    } catch {
+      // The deterministic diagnostic remains available if the AI service is offline.
+      return nextSession;
+    }
+  }
+
+  async function processIncomingMessage(process: () => UnderstandingSession) {
     if (isProcessing) return;
     setIsProcessing(true);
     setOrbActivity("receiving");
-    window.setTimeout(() => {
+    try {
+      const deterministicSession = process();
       setOrbActivity("analyzing");
-      window.setTimeout(() => {
-        process();
-        setOrbActivity("responding");
-        window.setTimeout(() => {
-          setOrbActivity("idle");
-          setIsProcessing(false);
-          setPendingMessage("");
-        }, 760);
-      }, 950);
-    }, 300);
+      const contextualSession = await requestContextualResponse(deterministicSession);
+      storeSession(contextualSession);
+      setOrbActivity("responding");
+    } finally {
+      setOrbActivity("idle");
+      setIsProcessing(false);
+      setPendingMessage("");
+    }
   }
 
   function startJourney() {
     if (!message.trim() || isProcessing) return;
     const firstMessage = message.trim();
     setPendingMessage(firstMessage);
-    processIncomingMessage(() => {
-      storeSession(beginUnderstanding(firstMessage));
-      setMessage("");
-      setCorrection("");
-      setShowCorrection(false);
-    });
+    setMessage("");
+    setCorrection("");
+    setShowCorrection(false);
+    void processIncomingMessage(() => beginUnderstanding(firstMessage));
   }
 
   function sendAnswer() {
     if (!session || !message.trim() || isProcessing) return;
-    const answer = message;
+    const answer = message.trim();
     const currentSession = session;
-    setPendingMessage(answer.trim());
-    processIncomingMessage(() => {
-      storeSession(answerUnderstanding(currentSession, answer));
-      setMessage("");
-    });
+    setPendingMessage(answer);
+    setMessage("");
+    void processIncomingMessage(() => answerUnderstanding(currentSession, answer));
   }
 
   function skipQuestion() {
@@ -327,10 +368,13 @@ export default function ConversationPage() {
   }
 
   function submitCorrection() {
-    if (!session || !correction.trim()) return;
-    storeSession(decideUnderstandingSummary(session, "corrected", correction));
+    if (!session || !correction.trim() || isProcessing) return;
+    const correctionText = correction.trim();
+    const currentSession = session;
+    setPendingMessage(correctionText);
     setCorrection("");
     setShowCorrection(false);
+    void processIncomingMessage(() => decideUnderstandingSummary(currentSession, "corrected", correctionText));
   }
 
   function deferSummary() {

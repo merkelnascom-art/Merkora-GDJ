@@ -86,7 +86,23 @@ export async function POST(request: NextRequest) {
         p_amount_xof: amount,
       });
       if (error || !data) return NextResponse.json({ error: "Le règlement de la facture MerKora n'a pas pu être confirmé." }, { status: 409 });
-      return NextResponse.json({ received: true, paymentType: "invoice", settlement: data }, { headers: { "Cache-Control": "no-store" } });
+      const invoiceId = typeof metadata.invoice_id === "string"
+        ? metadata.invoice_id
+        : data && typeof data === "object" && "invoice_id" in data && typeof data.invoice_id === "string"
+          ? data.invoice_id : null;
+      let factoryHandoffStatus = "pending_dispatcher_activation";
+      if (invoiceId) {
+        const { data: handoff, error: handoffError } = await admin.functions.invoke(
+          "gdj-factory-handoff-dispatcher", { body: { invoiceId } },
+        );
+        if (!handoffError && handoff && typeof handoff.status === "string") {
+          factoryHandoffStatus = handoff.status;
+        }
+      }
+      return NextResponse.json({
+        received: true, paymentType: "invoice", settlement: data,
+        factoryHandoffStatus,
+      }, { headers: { "Cache-Control": "no-store" } });
     }
     const { data: walletCheckout, error: walletCheckoutError } = await admin.from("gdj_fedapay_checkouts")
       .select("id").eq("fedapay_transaction_id", transactionId).maybeSingle();
