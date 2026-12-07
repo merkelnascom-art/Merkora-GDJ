@@ -163,7 +163,7 @@ async function main() {
   if (claim.claimed !== true || !claim.project || !claim.plan || !Array.isArray(claim.tasks)) {
     throw new Error("The factory job was not claimed with a complete approved payload.");
   }
-  const workerRunId = typeof claim.workerRunId === "string" && /^\\d+$/.test(claim.workerRunId)
+  const workerRunId = typeof claim.workerRunId === "string" && /^\d+$/.test(claim.workerRunId)
     ? claim.workerRunId : "";
   const workerRunAttempt = Number(claim.workerRunAttempt);
   if (!workerRunId || !Number.isSafeInteger(workerRunAttempt) || workerRunAttempt < 1) {
