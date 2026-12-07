@@ -150,7 +150,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
       }
       setMessage(statuses
         ? `Configuration enregistrée. État de transmission : ${statuses}.`
-        : "Mode de lancement enregistré. Aucun déclenchement payant n'a été demandé.");
+        : "Configuration enregistrée. Le dossier reste en attente des validations ou autorisations manquantes.");
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Impossible d'enregistrer la configuration.");
