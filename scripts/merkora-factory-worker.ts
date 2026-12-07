@@ -3,6 +3,7 @@ import { Sandbox } from "@vercel/sandbox";
 import { generateProjectSource } from "../src/lib/factory/project-generator";
 import { createProjectArchive } from "../src/lib/factory/project-archive";
 import { createProjectMemoryDigest } from "../src/lib/factory/project-memory-digest";
+import { validateGeneratedProjectSource } from "../src/lib/factory/validate-generated-source";
 import { executeFactoryTaskGraph } from "../src/lib/factory/task-executor";
 import { findFactoryArtifactConflict } from "../src/lib/factory/task-artifact-ownership";
 import type { FactoryTaskAgentResult } from "../src/lib/factory/task-agent";
@@ -256,6 +257,10 @@ async function main() {
       files,
       digest,
     };
+    const validation = validateGeneratedProjectSource(source);
+    if (!validation.ok) {
+      throw new Error(`factory_generated_source_invalid:${validation.reason}`);
+    }
   };
   rebuildSource();
 

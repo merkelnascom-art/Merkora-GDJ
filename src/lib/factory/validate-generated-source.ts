@@ -8,6 +8,7 @@ export type GeneratedSourceValidationReason =
   | "manifest_too_large"
   | "missing_entrypoint"
   | "invalid_package_manifest"
+  | "unimplemented_scaffold"
   | "digest_mismatch";
 
 export type GeneratedSourceValidation =
@@ -21,6 +22,12 @@ const REQUIRED_PATHS = [
   "src/app/layout.tsx",
   "src/app/globals.css",
   "src/app/page.tsx",
+] as const;
+const SCAFFOLD_PLACEHOLDERS = [
+  "Les écrans et fonctionnalités seront construits depuis les exigences atomiques validées.",
+  "Écran initial. Les comportements métier doivent être implémentés depuis les exigences atomiques validées.",
+  "Cette version est un squelette applicatif généré à partir du périmètre transmis.",
+  "Les règles métier, les accès, la persistance, les intégrations et les contrôles de sécurité doivent être implémentés et vérifiés avant toute livraison.",
 ] as const;
 const MAX_FILES = 200;
 const MAX_TOTAL_BYTES = 1_000_000;
@@ -64,6 +71,11 @@ export function validateGeneratedProjectSource(
 
   if (!REQUIRED_PATHS.every((path) => seen.has(path))) {
     return { ok: false, reason: "missing_entrypoint" };
+  }
+  if (candidate.files.some((file) =>
+    SCAFFOLD_PLACEHOLDERS.some((placeholder) => file.content.includes(placeholder))
+  )) {
+    return { ok: false, reason: "unimplemented_scaffold" };
   }
 
   if (!matchesProjectMemoryDigest(
