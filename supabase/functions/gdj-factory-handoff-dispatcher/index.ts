@@ -700,6 +700,20 @@ Deno.serve(async (request: Request) => {
           !isRecord(plannerPayload.plan) || typeof plannerPayload.model !== "string") {
         const reason = isRecord(plannerPayload) && typeof plannerPayload.error === "string"
           ? plannerPayload.error : "factory_task_planner_proxy_failed";
+        if (reason.startsWith("factory_task_plan_blocked_by_unresolved_material_decision")) {
+          await finish(
+            "awaiting_prerequisites",
+            null,
+            "factory_task_plan_blocked_by_unresolved_material_decision",
+            "Une décision importante du dossier doit être clarifiée avant la fabrication.",
+          );
+          return json({
+            status: "awaiting_prerequisites",
+            reason: "factory_task_plan_blocked_by_unresolved_material_decision",
+            fabricationStarted: false,
+            message: "Une décision importante reste ambiguë. Aucun worker ni code de fabrication n'a été lancé.",
+          }, 202);
+        }
         await finish("failed_retryable", null, "factory_task_planner_proxy_failed", reason.slice(0, 500));
         return json({ status: "failed_retryable", reason }, 503);
       }
