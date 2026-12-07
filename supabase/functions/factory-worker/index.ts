@@ -367,6 +367,15 @@ Deno.serve(async (request) => {
     });
   }
 
+  // Fail closed: the current worker is only a legacy fixed-scaffold executor.
+  // AI-authored task graphs must not be claimed until a generic task executor
+  // explicitly declares support for the stored plan schema.
+  if (!isRecord(job.manifest) ||
+      job.manifest.taskPlanSchemaVersion !== 1 ||
+      job.manifest.taskPlanExecutor !== "generic-task-executor-v1") {
+    return json({ error: "generic_task_executor_not_ready" }, 409);
+  }
+
   if (job.status !== "queued") return json({ error: "factory_job_not_queued" }, 409);
 
   const { data: project, error: projectError } = await admin
