@@ -166,8 +166,6 @@ async function main() {
 
   const taskPlan = claim.taskPlan as { tasks?: FactoryTaskDefinition[] };
   const taskDefinitions = taskPlan.tasks;
-  const model = typeof claim.taskPlanModel === "string" && claim.taskPlanModel.trim()
-    ? claim.taskPlanModel : "google/gemini-2.5-flash-lite";
   if (!Array.isArray(taskDefinitions) || taskDefinitions.length < 1 || taskDefinitions.length > 20) {
     throw new Error("The AI-authored task plan is unavailable.");
   }
@@ -189,14 +187,17 @@ async function main() {
         action: "progress", projectId, jobId, taskKey, state, detail,
       });
     },
-    execute: async (task, priorResults) => {
+    execute: async (task, priorResults, attempt, previousFailure) => {
       const result = await runFactoryTaskAgent({
         supabaseUrl,
         token,
         project,
         approvedPlan: plan,
         task,
-        priorResults: Array.from(priorResults, ([key, value]) => ({ key, summary: value.summary })),
+        priorResults: [
+          ...Array.from(priorResults, ([key, value]) => ({ key, summary: value.summary })),
+          ...(previousFailure ? [{ key: `previous_attempt_${attempt - 1}_failed`, summary: previousFailure }] : []),
+        ],
         existingFiles: Array.from(generatedFiles, ([path, content]) => ({ path, content })),
       });
       for (const file of result.files) generatedFiles.set(file.path, file.content);
