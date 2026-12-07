@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateProjectSource } from "./project-generator";
+import { validateGeneratedProjectSource } from "./validate-generated-source";
 
 describe("generateProjectSource", () => {
   it("requires at least one real project test before a build can pass", () => {
@@ -18,3 +19,16 @@ describe("generateProjectSource", () => {
     expect(generated.moduleIds).toEqual([]);
   });
 });
+
+
+  it("rejects the generic starter scaffold as a deliverable application", () => {
+    const generated = generateProjectSource({
+      projectName: "Projet client",
+      projectDescription: "Une application issue du dossier validé.",
+      modules: [],
+    });
+    expect(validateGeneratedProjectSource(generated)).toEqual({
+      ok: false,
+      reason: "unimplemented_scaffold",
+    });
+  });
