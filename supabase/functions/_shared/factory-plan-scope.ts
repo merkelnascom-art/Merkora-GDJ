@@ -23,7 +23,6 @@ export type FactoryScopeItem = {
 export function buildFactoryScope(evidence: unknown): FactoryScopeItem[] {
   if (!Array.isArray(evidence)) return [];
   const groups = new Map<string, FactoryEvidenceItem[]>();
-  const seen = new Set<string>();
   let totalCharacters = 0;
   let evidenceIndex = 0;
 
@@ -42,9 +41,6 @@ export function buildFactoryScope(evidence: unknown): FactoryScopeItem[] {
         (sourceMessageId !== null && sourceMessageId.length > 120)) {
       throw new Error("factory_dossier_evidence_item_too_large: une preuve validée dépasse la limite de conservation intégrale.");
     }
-    const dedupeKey = dimension + "\u0000" + value;
-    if (seen.has(dedupeKey)) continue;
-    seen.add(dedupeKey);
     totalCharacters += value.length + (sourceQuote?.length ?? 0);
     if (totalCharacters > 100_000 || evidenceIndex >= 200) {
       throw new Error("factory_dossier_evidence_capacity_exceeded: le dossier dépasse la capacité sûre de compilation des preuves. Aucune preuve n'a été supprimée.");
