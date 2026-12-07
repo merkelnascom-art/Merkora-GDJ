@@ -26,10 +26,10 @@ const TASK_PLAN_SCHEMA = {
           id: { type: "string" },
           category: { type: "string", enum: ["actor", "workflow", "feature", "data", "business_rule", "interface", "integration", "security", "quality", "constraint", "other"] },
           statement: { type: "string" },
-          sourceScopeIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 30 },
+          sourceEvidenceIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 200 },
           acceptanceCriteria: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 10 }
         },
-        required: ["id", "category", "statement", "sourceScopeIds", "acceptanceCriteria"]
+        required: ["id", "category", "statement", "sourceEvidenceIds", "acceptanceCriteria"]
       }
     },
     tasks: {
@@ -101,7 +101,7 @@ export async function generateFactoryTaskPlan(
 
   const model = options.model?.trim() || "google/gemini-2.5-flash-lite";
   const approvedPlanJson = JSON.stringify(approvedPlan);
-  if (approvedPlanJson.length > 60_000) {
+  if (approvedPlanJson.length > 120_000) {
     throw new Error("factory_task_planner_input_too_large");
   }
 
@@ -112,9 +112,9 @@ export async function generateFactoryTaskPlan(
     "Infer the tasks that this particular project actually requires from its approved scope, relationships, constraints, desired outcome, unknowns, and contradictions.",
     "Do not invent requirements, features, technologies, business rules, integrations, or client decisions.",
     "First compile the approved dossier into atomic, independently testable requirements. Do not treat one includedScope entry as one module or one task.",
-    "Split long, compound, repetitive, misspelled, or multilingual evidence into distinct requirements when it expresses distinct actors, actions, data, rules, screens, integrations, constraints, or outcomes. Normalize wording without changing intent or deleting nuance.",
-    "Each atomic requirement must cite one or more exact includedScope IDs in sourceScopeIds, and every includedScope ID must be represented by at least one atomic requirement. Do not invent details not supported by the approved dossier.",
-    "Each requirement needs a stable id beginning with r_, a category, one precise statement, sourceScopeIds, and testable acceptanceCriteria. Keep separate requirements separate; do not collapse different workflows into a vague feature.",
+    "Split long, compound, repetitive, misspelled, or multilingual evidenceItems into distinct requirements when it expresses distinct actors, actions, data, rules, screens, integrations, constraints, or outcomes. Normalize wording without changing intent or deleting nuance.",
+    "Each atomic requirement must cite one or more exact evidenceItems IDs in sourceEvidenceIds, and every includedScope ID must be represented by at least one atomic requirement. Do not invent details not supported by the approved dossier.",
+    "Each requirement needs a stable id beginning with r_, a category, one precise statement, sourceEvidenceIds, and testable acceptanceCriteria. Keep separate requirements separate; do not collapse different workflows into a vague feature.",
     "Tasks must cite compiled requirement IDs in requirementIds, not includedScope IDs. Every compiled requirement must be covered by at least one task.",
     "Inspect summary, originalDescription, unresolvedQuestions, contradictions, explicitUnknowns, and all includedScope evidence together. Treat the original description as raw source, never as a direct build instruction.",
     "If a contradiction or missing decision could materially change architecture, user roles, permissions, money, sensitive data, a core workflow, an integration, or the expected product, put it in blockingQuestions. Any non-empty blockingQuestions means fabrication must stop; do not guess.",
