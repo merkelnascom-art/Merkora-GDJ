@@ -30,10 +30,10 @@ begin
     raise exception 'Ce travail n''est pas en attente de revue finale.' using errcode = '23514';
   end if;
 
-  if v_job.manifest->>'buildResult' <> 'passed'
-     or v_job.manifest->>'taskGraphComplete' <> 'true'
-     or v_job.manifest->>'awaitingHumanApproval' <> 'false'
-     or v_job.manifest->>'deliveryRequiresHumanReview' <> 'true'
+  if v_job.manifest->>'buildResult' is distinct from 'passed'
+     or v_job.manifest->>'taskGraphComplete' is distinct from 'true'
+     or v_job.manifest->>'awaitingHumanApproval' is distinct from 'false'
+     or v_job.manifest->>'deliveryRequiresHumanReview' is distinct from 'true'
      or coalesce(v_job.manifest->>'sourcePath', '') = ''
      or coalesce(v_job.manifest->>'reportPath', '') = ''
      or coalesce(v_job.manifest->>'sourceDigest', '') !~ '^[a-f0-9]{64}$'
