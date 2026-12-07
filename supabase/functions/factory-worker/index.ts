@@ -138,11 +138,19 @@ Deno.serve(async (request) => {
     if (!definition || canonicalize(definition) !== canonicalize(body.task)) {
       return json({ error: "factory_agent_task_not_in_approved_plan" }, 409);
     }
+    const isRepair = body.repair === true;
+    if (body.repair !== undefined && typeof body.repair !== "boolean") {
+      return json({ error: "factory_agent_repair_flag_invalid" }, 400);
+    }
+    if (isRepair && definition.kind !== "verification") {
+      return json({ error: "factory_agent_repair_requires_verification_task" }, 409);
+    }
     const { data: taskRow, error: taskRowError } = await admin
       .from("project_factory_tasks").select("state,external_side_effect")
       .eq("job_id", job.id).eq("project_id", job.project_id)
       .eq("task_key", taskKey).maybeSingle();
-    if (taskRowError || !taskRow || taskRow.state !== "in_progress" || taskRow.external_side_effect === true) {
+    const expectedState = isRepair ? "completed" : "in_progress";
+    if (taskRowError || !taskRow || taskRow.state !== expectedState || taskRow.external_side_effect === true) {
       return json({ error: "factory_agent_task_not_runnable" }, 409);
     }
 
@@ -185,7 +193,7 @@ Deno.serve(async (request) => {
         projectId: job.project_id, jobId: job.id,
         workerRunId: identity.runId, workerRunAttempt: identity.runAttempt,
         project: body.project, approvedPlan: body.approvedPlan, task: body.task,
-        priorResults: body.priorResults, existingFiles: body.existingFiles,
+        priorResults: body.priorResults, existingFiles: body.existingFiles, repair: isRepair,
       }),
       signal: AbortSignal.timeout(120_000),
     });
