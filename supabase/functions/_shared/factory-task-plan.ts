@@ -217,6 +217,9 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   if (verificationTasks.length === 0) {
     throw new Error("Generated task plan must include at least one verification task.");
   }
+  if (verificationTasks.some((task) => !task.evidenceRequired)) {
+    throw new Error("Every verification task must require acceptance evidence.");
+  }
 
   // A verification task must be downstream of every implementation/integration
   // task it is intended to validate. Otherwise an AI plan could verify an empty
