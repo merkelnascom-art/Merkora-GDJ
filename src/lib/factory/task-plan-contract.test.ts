@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateFactoryTaskPlan } from "../../../supabase/functions/_shared/factory-task-plan";
+import { buildFactoryJobPayload } from "../../../supabase/functions/_shared/factory-handoff-job";
 
 const scope = [{ id: "req-a" }, { id: "req-b" }];
 const validPlan = {
@@ -63,4 +64,33 @@ describe("validateFactoryTaskPlan", () => {
     unverified.tasks[2].kind = "implementation";
     expect(() => validateFactoryTaskPlan(unverified, scope)).toThrow(/verification task/i);
   });
+  it("persists model-authored task keys instead of a fixed task template", () => {
+    const taskPlan = validateFactoryTaskPlan(validPlan, scope);
+    const payload = buildFactoryJobPayload({
+      outboxId: "11111111-1111-4111-8111-111111111111",
+      invoiceId: "22222222-2222-4222-8222-222222222222",
+      clientUserId: "33333333-3333-4333-8333-333333333333",
+      projectId: "project-123",
+      planVersion: 1,
+      planDigest: "a".repeat(64),
+      scopeDigest: "b".repeat(64),
+      launchMode: "automatic",
+      approvals: [
+        { id: "44444444-4444-4444-8444-444444444444", kind: "client_scope", actorUserId: "33333333-3333-4333-8333-333333333333", aiProcessingConsent: true },
+        { id: "55555555-5555-4555-8555-555555555555", kind: "admin_review", actorUserId: "66666666-6666-4666-8666-666666666666", aiProcessingConsent: false },
+        { id: "77777777-7777-4777-8777-777777777777", kind: "execution_authorization", actorUserId: "66666666-6666-4666-8666-666666666666", aiProcessingConsent: false },
+      ],
+    }, taskPlan, {
+      digest: "c".repeat(64),
+      model: "google/gemini-2.5-flash-lite",
+      createdAt: "2026-12-07T10:00:00.000Z",
+    });
+
+    expect(payload.job.status).toBe("planning");
+    expect(payload.tasks.map(task => task.task_key)).toEqual([
+      "analyze_context", "build_solution", "verify_solution",
+    ]);
+    expect(payload.job.manifest.taskPlan).toEqual(taskPlan);
+  });
+
 });
