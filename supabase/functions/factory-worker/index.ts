@@ -110,6 +110,7 @@ Deno.serve(async (request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return json({ error: "worker_backend_not_configured" }, 503);
+  const previewBypassSecret = Deno.env.get("VERCEL_AUTOMATION_BYPASS_SECRET")?.trim() ?? "";
   const admin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
@@ -121,6 +122,7 @@ Deno.serve(async (request) => {
   if (jobError || !job) return json({ error: "factory_job_not_found" }, 404);
 
   if (action === "agent") {
+    if (!previewBypassSecret) return json({ error: "factory_agent_preview_bypass_missing" }, 503);
     if (job.status !== "building" || !isRecord(job.manifest) ||
         job.manifest.workerRunId !== identity.runId ||
         job.manifest.workerRunAttempt !== identity.runAttempt ||
@@ -629,7 +631,6 @@ Deno.serve(async (request) => {
     return json({ error: "factory_external_budget_or_handoff_not_authorized" }, 409);
   }
 
-  const previewBypassSecret = Deno.env.get("VERCEL_AUTOMATION_BYPASS_SECRET")?.trim();
   if (!previewBypassSecret) {
     return json({ error: "factory_agent_preview_bypass_missing" }, 503);
   }
