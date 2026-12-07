@@ -144,7 +144,7 @@ export async function generateFactoryTaskPlan(
     body: JSON.stringify({
       model,
       temperature: 0.1,
-      max_tokens: 7000,
+      max_tokens: 12000,
       response_format: {
         type: "json_schema",
         json_schema: {
