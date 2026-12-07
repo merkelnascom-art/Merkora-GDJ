@@ -42,7 +42,7 @@ const RESPONSE_SCHEMA = {
   required: ["ok", "summary", "files", "evidence"],
 } as const;
 
-function safeArtifactPath(path: string): boolean {
+export function safeArtifactPath(path: string): boolean {
   if (!path || path.length > 180 || path.startsWith("/") || path.includes("\\") ||
       path.split("/").some((part) => !part || part === "." || part === "..")) return false;
   // AI task output may only add project source or documentation. It cannot
