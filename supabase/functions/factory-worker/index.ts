@@ -102,7 +102,7 @@ Deno.serve(async (request) => {
   } catch { return json({ error: "invalid_json" }, 400); }
 
   const action = body.action;
-  if (!["verify", "claim", "progress", "complete", "fail"].includes(String(action)) ||
+  if (!["verify", "claim", "agent", "progress", "complete", "fail"].includes(String(action)) ||
       !isProjectId(body.projectId) || !isUuid(body.jobId)) {
     return json({ error: "unsupported_action_or_invalid_identifiers" }, 400);
   }
@@ -119,6 +119,84 @@ Deno.serve(async (request) => {
     .select("id,project_id,status,plan_version,plan_digest,scope_digest,approval_ids,correlation_id,manifest,requested_by,authorized_by")
     .eq("id", body.jobId).eq("project_id", body.projectId).maybeSingle();
   if (jobError || !job) return json({ error: "factory_job_not_found" }, 404);
+
+  if (action === "agent") {
+    if (job.status !== "building" || !isRecord(job.manifest) ||
+        job.manifest.workerRunId !== identity.runId ||
+        job.manifest.workerRunAttempt !== identity.runAttempt ||
+        !isRecord(job.manifest.taskPlan) || !Array.isArray(job.manifest.taskPlan.tasks) ||
+        !isRecord(body.task) || !isRecord(body.project) || !isRecord(body.approvedPlan) ||
+        !Array.isArray(body.priorResults) || !Array.isArray(body.existingFiles)) {
+      return json({ error: "factory_agent_claim_or_payload_invalid" }, 409);
+    }
+    const taskKey = body.task.key;
+    const definition = job.manifest.taskPlan.tasks.find((item) =>
+      isRecord(item) && item.key === taskKey
+    );
+    if (!definition || canonicalize(definition) !== canonicalize(body.task)) {
+      return json({ error: "factory_agent_task_not_in_approved_plan" }, 409);
+    }
+    const { data: taskRow, error: taskRowError } = await admin
+      .from("project_factory_tasks").select("state,external_side_effect")
+      .eq("job_id", job.id).eq("project_id", job.project_id)
+      .eq("task_key", taskKey).maybeSingle();
+    if (taskRowError || !taskRow || taskRow.state !== "in_progress" || taskRow.external_side_effect === true) {
+      return json({ error: "factory_agent_task_not_runnable" }, 409);
+    }
+
+    const { data: planRows, error: planError } = await admin
+      .from("project_memory_plan_versions")
+      .select("payload,payload_digest,scope_digest")
+      .eq("project_id", job.project_id).eq("version", job.plan_version).limit(1);
+    const approved = planRows?.[0];
+    if (planError || !approved || approved.payload_digest !== job.plan_digest ||
+        approved.scope_digest !== job.scope_digest ||
+        canonicalize(approved.payload) !== canonicalize(body.approvedPlan) ||
+        await sha256(approved.payload) !== job.plan_digest) {
+      return json({ error: "factory_agent_approved_scope_mismatch" }, 409);
+    }
+    if (body.priorResults.length > 20 || body.existingFiles.length > 200 ||
+        JSON.stringify(body).length > 1_000_000) {
+      return json({ error: "factory_agent_context_too_large" }, 413);
+    }
+    for (const file of body.existingFiles) {
+      const allowedRootFile = isRecord(file) &&
+        ["package.json", "tsconfig.json", "README.md"].includes(String(file.path));
+      const allowedProjectPath = isRecord(file) && typeof file.path === "string" &&
+        /^(src|docs)\/[a-zA-Z0-9._/-]+$/.test(file.path) &&
+        file.path.split("/").every((part) => part && part !== "." && part !== "..");
+      if (!isRecord(file) || typeof file.path !== "string" || typeof file.content !== "string" ||
+          (!allowedRootFile && !allowedProjectPath) || file.content.length > 100_000) {
+        return json({ error: "factory_agent_existing_file_invalid" }, 400);
+      }
+    }
+
+    const endpoint = "https://PLACEHOLDER/api/internal/factory/agent";
+    const agentResponse = await fetch(endpoint, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        projectId: job.project_id, jobId: job.id,
+        workerRunId: identity.runId, workerRunAttempt: identity.runAttempt,
+        project: body.project, approvedPlan: body.approvedPlan, task: body.task,
+        priorResults: body.priorResults, existingFiles: body.existingFiles,
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    const agentPayload = await agentResponse.json().catch(() => ({}));
+    if (!agentResponse.ok) {
+      const error = isRecord(agentPayload) && typeof agentPayload.error === "string"
+        ? agentPayload.error : "factory_agent_proxy_failed";
+      return json({ error }, agentResponse.status >= 400 && agentResponse.status < 600
+        ? agentResponse.status : 502);
+    }
+    if (!isRecord(agentPayload) || typeof agentPayload.ok !== "boolean" ||
+        typeof agentPayload.summary !== "string" || !Array.isArray(agentPayload.files) ||
+        !Array.isArray(agentPayload.evidence)) {
+      return json({ error: "factory_agent_proxy_result_invalid" }, 502);
+    }
+    return json(agentPayload);
+  }
 
   if (action === "progress") {
     if (job.status !== "building" || !isRecord(job.manifest) ||
