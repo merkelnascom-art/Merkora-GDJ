@@ -4,6 +4,7 @@ import { generateProjectSource } from "../src/lib/factory/project-generator";
 import { createProjectArchive } from "../src/lib/factory/project-archive";
 import { createProjectMemoryDigest } from "../src/lib/factory/project-memory-digest";
 import { executeFactoryTaskGraph } from "../src/lib/factory/task-executor";
+import { findFactoryArtifactConflict } from "../src/lib/factory/task-artifact-ownership";
 import type { FactoryTaskAgentResult } from "../src/lib/factory/task-agent";
 import type { FactoryTaskDefinition } from "../supabase/functions/_shared/factory-task-plan";
 
@@ -191,6 +192,8 @@ async function main() {
     modules: [],
   });
   const generatedFiles = new Map(source.files.map((file) => [file.path, file.content]));
+  const artifactOwners = new Map<string, string>();
+  const taskDefinitionsByKey = new Map(taskDefinitions.map((task) => [task.key, task]));
   const execution = await executeFactoryTaskGraph({
     tasks: taskDefinitions,
     maxAttempts: 2,
@@ -216,12 +219,27 @@ async function main() {
         ],
         existingFiles: Array.from(generatedFiles, ([path, content]) => ({ path, content })),
       });
-      for (const file of result.files) generatedFiles.set(file.path, file.content);
-      return {
-        ok: result.ok,
-        summary: result.summary,
-        evidence: result.evidence,
-      };
+      if (!result.ok) {
+        return { ok: false, summary: result.summary, evidence: result.evidence };
+      }
+      const conflict = findFactoryArtifactConflict(
+        task,
+        result.files.map((file) => file.path),
+        taskDefinitionsByKey,
+        artifactOwners,
+      );
+      if (conflict) {
+        return {
+          ok: false,
+          summary: `factory_artifact_path_conflict:${conflict.path}:owned_by:${conflict.ownerTaskKey}`,
+          evidence: [],
+        };
+      }
+      for (const file of result.files) {
+        artifactOwners.set(file.path, task.key);
+        generatedFiles.set(file.path, file.content);
+      }
+      return { ok: true, summary: result.summary, evidence: result.evidence };
     },
   });
 
