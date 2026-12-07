@@ -479,7 +479,6 @@ Deno.serve(async (request) => {
       ));
       let allCompleted = true;
       let hasAwaitingApproval = false;
-      let hasBlocked = false;
       for (const result of taskResults) {
         const key = String((result as Record<string, unknown>).key);
         const state = String((result as Record<string, unknown>).state);
@@ -489,7 +488,6 @@ Deno.serve(async (request) => {
         const dependenciesCompleted = dependencies.every((dependency) => stateByKey.get(dependency) === "completed");
         if (state !== "completed") allCompleted = false;
         if (state === "awaiting_approval") hasAwaitingApproval = true;
-        if (state === "blocked") hasBlocked = true;
         if (state === "completed" && !dependenciesCompleted) {
           return json({ error: "factory_task_dependency_not_completed" }, 409);
         }
@@ -502,8 +500,7 @@ Deno.serve(async (request) => {
         }
       }
       if (report.taskGraphComplete !== allCompleted ||
-          report.awaitingHumanApproval !== hasAwaitingApproval ||
-          (hasBlocked && !hasAwaitingApproval)) {
+          report.awaitingHumanApproval !== hasAwaitingApproval) {
         return json({ error: "factory_task_graph_summary_mismatch" }, 409);
       }
       const actorId = job.authorized_by ?? job.requested_by;
