@@ -29,7 +29,7 @@ describe("buildFactoryScope", () => {
     });
   });
 
-  it("ignores unvalidated or empty evidence and deduplicates repeated facts", () => {
+  it("ignores unvalidated or empty evidence and preserves repeated validated statements", () => {
     const scope = buildFactoryScope([
       { status: "draft", dimension: "feature", value: "À valider" },
       { status: "validated", dimension: "feature", value: "   " },
@@ -39,7 +39,8 @@ describe("buildFactoryScope", () => {
 
     expect(scope).toHaveLength(1);
     expect(scope[0].id).toBe("scope-1");
-    expect(scope[0].evidenceItems).toHaveLength(1);
+    expect(scope[0].evidenceItems).toHaveLength(2);
+    expect(scope[0].evidenceItems.map((item) => item.value)).toEqual(["Commander", "Commander"]);
   });
 
   it("groups more than 30 validated statements without discarding any evidence", () => {
