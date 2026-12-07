@@ -817,6 +817,24 @@ Deno.serve(async (request: Request) => {
     }, 502);
   } catch (error) {
     const code = error instanceof Error ? error.message : "dispatcher_unexpected_error";
+    if (code.startsWith("factory_dossier_")) {
+      try {
+        await finish(
+          "awaiting_prerequisites",
+          null,
+          code.split(":")[0],
+          "Le dossier doit être consolidé avant toute fabrication. Aucune information n'a été tronquée.",
+        );
+      } catch {
+        return json({ error: "handoff_finalize_failed" }, 503);
+      }
+      return json({
+        status: "awaiting_prerequisites",
+        reason: code.split(":")[0],
+        fabricationStarted: false,
+        message: "Le dossier dépasse une limite de compilation intégrale. Il doit être consolidé avant toute fabrication.",
+      }, 202);
+    }
     if (code.startsWith("factory_task_plan_blocked_by_unresolved_material_decision")) {
       try {
         await finish(
