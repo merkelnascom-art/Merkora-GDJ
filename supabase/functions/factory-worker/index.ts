@@ -129,11 +129,14 @@ Deno.serve(async (request) => {
       return json({ error: "factory_progress_claim_mismatch" }, 409);
     }
     const { data: task, error: taskError } = await admin
-      .from("project_factory_tasks").select("id,task_key")
+      .from("project_factory_tasks").select("id,task_key,external_side_effect")
       .eq("job_id", job.id).eq("project_id", job.project_id)
       .eq("task_key", body.taskKey).maybeSingle();
     if (taskError || !task) return json({ error: "factory_progress_task_not_found" }, 404);
     const state = String(body.state);
+    if (task.external_side_effect === true && state !== "awaiting_approval" && state !== "blocked") {
+      return json({ error: "external_task_requires_human_approval" }, 409);
+    }
     const detail = typeof body.detail === "string" ? body.detail.slice(0, 500) : "";
     const { error: updateError } = await admin.from("project_factory_tasks")
       .update({
@@ -293,14 +296,24 @@ Deno.serve(async (request) => {
       }
       const taskRows = new Map(dynamicTasks.map((task) => [task.task_key, task]));
       const resultKeys = new Set<string>();
+      const taskDefinitions = new Map(taskPlan.tasks.filter(isRecord).map((task) => [String(task.key), task]));
       for (const result of taskResults) {
         if (!isRecord(result) || typeof result.key !== "string" ||
             !["completed", "failed", "blocked", "awaiting_approval"].includes(String(result.state)) ||
             !Number.isInteger(result.attempts) || Number(result.attempts) < 0 || Number(result.attempts) > 3 ||
             typeof result.summary !== "string" || result.summary.length > 2000 ||
-            !Array.isArray(result.evidence) || result.evidence.length > 20 ||
-            resultKeys.has(result.key) || !taskRows.has(result.key)) {
+            !Array.isArray(result.evidence) || result.evidence.length > 10 ||
+            result.evidence.some((item) => !isRecord(item) ||
+              typeof item.type !== "string" || item.type.length > 60 ||
+              typeof item.name !== "string" || item.name.length > 160 ||
+              typeof item.content !== "string" || item.content.length > 3000) ||
+            resultKeys.has(result.key) || !taskRows.has(result.key) || !taskDefinitions.has(result.key)) {
           return json({ error: "factory_task_result_contract_invalid" }, 400);
+        }
+        const definition = taskDefinitions.get(result.key);
+        if (definition?.externalSideEffect === true &&
+            result.state !== "awaiting_approval" && result.state !== "blocked") {
+          return json({ error: "external_task_result_requires_human_approval" }, 409);
         }
         resultKeys.add(result.key);
       }
