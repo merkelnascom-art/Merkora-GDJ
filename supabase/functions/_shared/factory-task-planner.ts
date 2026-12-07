@@ -71,11 +71,9 @@ function extractContent(value: unknown): string {
  */
 export async function generateFactoryTaskPlan(
   approvedPlan: JsonRecord,
+  options: { apiKey: string; model?: string },
 ): Promise<{ plan: FactoryTaskPlan; model: string }> {
-  if (Deno.env.get("MERKORA_FACTORY_TASK_PLANNING_ENABLED") !== "true") {
-    throw new Error("factory_task_planner_disabled");
-  }
-  const apiKey = Deno.env.get("AI_GATEWAY_API_KEY")?.trim();
+  const apiKey = options.apiKey.trim();
   if (!apiKey) throw new Error("factory_task_planner_not_configured");
 
   const scope = approvedPlan.includedScope;
@@ -83,8 +81,7 @@ export async function generateFactoryTaskPlan(
     throw new Error("factory_task_planner_approved_scope_invalid");
   }
 
-  const model = Deno.env.get("MERKORA_FACTORY_TASK_PLANNER_MODEL")?.trim() ||
-    "google/gemini-2.5-flash-lite";
+  const model = options.model?.trim() || "google/gemini-2.5-flash-lite";
   const approvedPlanJson = JSON.stringify(approvedPlan);
   if (approvedPlanJson.length > 60_000) {
     throw new Error("factory_task_planner_input_too_large");
