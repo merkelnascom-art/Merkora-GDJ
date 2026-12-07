@@ -437,17 +437,29 @@ Deno.serve(async (request) => {
     });
   }
 
+  const taskPlan = isRecord(job.manifest) ? job.manifest.taskPlan : null;
+  const gatewayKey = Deno.env.get("AI_GATEWAY_API_KEY")?.trim();
+  if (!isRecord(taskPlan) || !Array.isArray(taskPlan.tasks) ||
+      taskPlan.tasks.length < 1 || taskPlan.tasks.length > 20 || !gatewayKey) {
+    return json({ error: "generic_factory_task_plan_or_gateway_unavailable" }, 503);
+  }
+
   const { data: tasks, error: tasksError } = await admin
     .from("project_factory_tasks")
-    .select("id,task_key,state,external_side_effect")
+    .select("id,task_key,state,dependencies,evidence_required,external_side_effect")
     .eq("job_id", job.id).eq("project_id", job.project_id);
-  if (tasksError || !tasks || tasks.length !== 5) return json({ error: "factory_tasks_incomplete" }, 409);
-  const taskKeys = [
-    "prepare_specification", "generate_application", "run_quality_checks",
-    "repair_and_retest", "human_delivery_review",
-  ];
-  if (taskKeys.some((key) => !tasks.some((task) => task.task_key === key && task.state === "not_started")) ||
-      tasks.some((task) => task.task_key === "human_delivery_review" && task.external_side_effect !== true)) {
+  if (tasksError || !tasks || tasks.length !== taskPlan.tasks.length) {
+    return json({ error: "factory_tasks_incomplete" }, 409);
+  }
+  const plannedKeys = taskPlan.tasks.map((task) => isRecord(task) ? task.key : null);
+  if (plannedKeys.some((key) => typeof key !== "string") ||
+      new Set(plannedKeys).size !== plannedKeys.length ||
+      tasks.some((task) => !plannedKeys.includes(task.task_key) || task.state !== "not_started") ||
+      taskPlan.tasks.some((task) => !isRecord(task) ||
+        !tasks.some((row) => row.task_key === task.key &&
+          JSON.stringify(row.dependencies ?? []) === JSON.stringify(task.dependsOn ?? []) &&
+          row.external_side_effect === task.externalSideEffect &&
+          row.evidence_required === task.evidenceRequired))) {
     return json({ error: "factory_task_set_invalid" }, 409);
   }
 
@@ -465,55 +477,6 @@ Deno.serve(async (request) => {
     .eq("id", job.id).eq("project_id", job.project_id).eq("status", "queued")
     .select("id,status").maybeSingle();
   if (claimError || !claimed) return json({ error: "factory_job_claim_conflict" }, 409);
-
-  const firstTask = tasks.find((task) => task.task_key === "prepare_specification");
-  if (!firstTask) return json({ error: "factory_initial_task_missing" }, 409);
-  const { error: taskUpdateError } = await admin.from("project_factory_tasks")
-    .update({ state: "in_progress", updated_at: new Date().toISOString() })
-    .eq("id", firstTask.id).eq("state", "not_started");
-  if (taskUpdateError) {
-    await admin.from("project_factory_jobs")
-      .update({ status: "queued", manifest: job.manifest, updated_at: new Date().toISOString() })
-      .eq("id", job.id).eq("status", "building");
-    return json({ error: "factory_task_claim_failed" }, 503);
-  }
-
-  const { error: eventError } = await admin.from("project_memory_events").insert({
-    project_id: job.project_id,
-    event_type: "task_started",
-    actor_user_id: null,
-    actor_role: "system",
-    correlation_id: job.correlation_id,
-    plan_version: job.plan_version,
-    task_key: "prepare_specification",
-    summary: "Le worker GitHub Actions a réservé le travail et démarre la fabrication isolée.",
-    payload: { githubRunId: identity.runId, githubRunAttempt: identity.runAttempt, engine: "github-actions-vercel-sandbox" },
-  });
-  if (eventError) {
-    await admin.from("project_factory_tasks")
-      .update({ state: "failed", last_error_safe: "Événement de réservation non enregistré.", updated_at: new Date().toISOString() })
-      .eq("id", firstTask.id).eq("job_id", job.id);
-    await admin.from("project_factory_jobs")
-      .update({
-        status: "failed",
-        manifest: { ...manifest, failureStage: "claim_audit_event" },
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", job.id).eq("status", "building");
-    return json({ error: "factory_claim_audit_failed" }, 503);
-  }
-
-  const taskPlan = isRecord(job.manifest) ? job.manifest.taskPlan : null;
-  const gatewayKey = Deno.env.get("AI_GATEWAY_API_KEY")?.trim();
-  if (!isRecord(taskPlan) || !Array.isArray(taskPlan.tasks) || !gatewayKey) {
-    await admin.from("project_factory_jobs")
-      .update({ status: "queued", manifest: job.manifest, updated_at: new Date().toISOString() })
-      .eq("id", job.id).eq("status", "building");
-    await admin.from("project_factory_tasks")
-      .update({ state: "not_started", updated_at: new Date().toISOString() })
-      .eq("id", firstTask.id).eq("state", "in_progress");
-    return json({ error: "generic_factory_task_plan_or_gateway_unavailable" }, 503);
-  }
 
   return json({
     claimed: true,
