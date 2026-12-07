@@ -47,10 +47,12 @@ const TASK_PLAN_SCHEMA = {
 } as const;
 
 function extractContent(value: unknown): string {
-  if (!isRecord(value) || !Array.isArray(value.choices) || !isRecord(value.choices[0])) {
+  if (!isRecord(value) || !Array.isArray(value.choices)) {
     throw new Error("factory_task_planner_invalid_gateway_response");
   }
-  const message = value.choices[0].message;
+  const firstChoice = value.choices[0];
+  if (!isRecord(firstChoice)) throw new Error("factory_task_planner_missing_choice");
+  const message = firstChoice.message;
   if (!isRecord(message)) throw new Error("factory_task_planner_missing_message");
   const content = message.content;
   if (typeof content === "string") return content;
