@@ -176,3 +176,18 @@ describe("validateFactoryTaskPlan", () => {
     const result = validateFactoryTaskPlan(expanded, scope);
     expect(result.tasks).toHaveLength(22);
   });
+
+
+describe("factory verification coverage", () => {
+  it("requires acceptance evidence for every implementation task", () => {
+    const weak = structuredClone(validPlan);
+    weak.tasks[1].evidenceRequired = false;
+    expect(() => validateFactoryTaskPlan(weak, scope)).toThrow(/implementation.*evidence/i);
+  });
+
+  it("requires verification tasks to cover every compiled requirement", () => {
+    const partial = structuredClone(validPlan);
+    partial.tasks[2].requirementIds = ["r_customer_order"];
+    expect(() => validateFactoryTaskPlan(partial, scope)).toThrow(/verification.*cover/i);
+  });
+});
