@@ -380,7 +380,7 @@ Deno.serve(async (request) => {
         report.projectId !== job.project_id || report.jobId !== job.id ||
         report.sourceDigest !== source.digest ||
         !["passed", "failed"].includes(String(report.result)) ||
-        !["completed", "install", "typecheck", "build", "sandbox"].includes(String(report.stage))) {
+        !["completed", "install", "typecheck", "test", "build", "sandbox"].includes(String(report.stage))) {
       return json({ error: "invalid_factory_result" }, 400);
     }
     const actualSourceDigest = await sha256({
