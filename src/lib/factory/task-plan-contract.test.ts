@@ -60,8 +60,8 @@ describe("validateFactoryTaskPlan", () => {
 
   it("rejects plans that omit an approved requirement", () => {
     const incomplete = structuredClone(validPlan);
-    incomplete.tasks[1].requirementIds = ["req-a"];
-    incomplete.tasks[2].requirementIds = ["req-a"];
+    incomplete.tasks[1].requirementIds = ["r_customer_order"];
+    incomplete.tasks[2].requirementIds = ["r_customer_order"];
     expect(() => validateFactoryTaskPlan(incomplete, scope)).toThrow(/not covered/i);
   });
 
@@ -85,7 +85,7 @@ describe("validateFactoryTaskPlan", () => {
 
   it("rejects references that do not exist in the approved plan", () => {
     const fabricated = structuredClone(validPlan);
-    fabricated.tasks[1].requirementIds = ["req-a", "invented-requirement"];
+    fabricated.tasks[1].requirementIds = ["r_customer_order", "invented-requirement"];
     expect(() => validateFactoryTaskPlan(fabricated, scope)).toThrow(/unknown requirement/i);
   });
 
