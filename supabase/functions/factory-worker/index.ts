@@ -252,7 +252,7 @@ Deno.serve(async (request) => {
     const reportPayload = {
       ...report,
       logs: safeLog(report.logs),
-      implementationLevel: "scaffold",
+      implementationLevel: typeof report.implementationLevel === "string" ? report.implementationLevel : "scaffold",
       delivery: "not_deployed_human_review_required",
       archiveDigest,
     };
