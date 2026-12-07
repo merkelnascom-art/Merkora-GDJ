@@ -5,6 +5,12 @@ import { useEffect, useState } from "react";
 
 type TaskPlanView = {
   job?: { id: string; status: string; planVersion: number };
+  build?: {
+    result: string | null; stage: string | null; implementationLevel: string | null;
+    taskGraphComplete: boolean; awaitingHumanApproval: boolean; deliveryRequiresHumanReview: boolean;
+    sourceDigest: string | null; reportDigest: string | null;
+    deliveryApprovedAt: string | null; deliveredAt: string | null;
+  };
   taskPlan?: {
     rationale?: string;
     assumptions?: string[];
@@ -109,6 +115,41 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
       await configure(row);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Validation impossible."); }
     finally { setPlanBusy(""); }
+  }
+
+  async function approveDelivery(row: HandoffRow) {
+    const taskPlanView = taskPlans[row.requestId];
+    if (!row.projectId || !taskPlanView?.job?.id) {
+      setError("Aucun travail de fabrication à faire examiner.");
+      return;
+    }
+    setPlanBusy("delivery:" + row.requestId); setError(""); setMessage("");
+    try {
+      const response = await fetch(
+        `/api/admin/factory/projects/${encodeURIComponent(row.projectId)}/delivery`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId: taskPlanView.job.id }),
+        },
+      );
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "La revue finale n'a pas pu être enregistrée.");
+      const refreshed = await fetch(
+        `/api/admin/factory/projects/${encodeURIComponent(row.projectId)}/task-plan`,
+        { cache: "no-store" },
+      );
+      if (refreshed.ok) {
+        const latest = await refreshed.json();
+        setTaskPlans(current => ({ ...current, [row.requestId]: latest }));
+      }
+      setMessage("Revue humaine validée. Les livrables sont maintenant disponibles dans l'espace du client.");
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "La revue finale a échoué.");
+    } finally {
+      setPlanBusy("");
+    }
   }
 
   async function configure(row: HandoffRow, staffActionRequested = false) {
@@ -227,6 +268,25 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
                 </div>
                 {!!taskPlanView.taskPlan.openQuestions?.length && <p style={{ margin: 0, color: "#8a5b20", fontSize: 10 }}>Questions non résolues : {taskPlanView.taskPlan.openQuestions.join(" · ")}</p>}
                 {!!taskPlanView.taskPlan.assumptions?.length && <p style={{ margin: 0, color: "#607781", fontSize: 10 }}>Hypothèses signalées : {taskPlanView.taskPlan.assumptions.join(" · ")}</p>}
+              </div>}
+              {taskPlanView?.job && taskPlanView.build?.result && <div style={{ marginTop: 10, padding: 12, border: "1px solid #d7e3e6", borderRadius: 9, background: "#fff", display: "grid", gap: 8 }}>
+                <strong style={{ color: "#173642", fontSize: 12 }}>Vérification et remise des livrables</strong>
+                <span style={{ color: "#536c75", fontSize: 11 }}>
+                  Compilation : {taskPlanView.build.result} · Étape : {taskPlanView.build.stage ?? "—"} · Niveau : {taskPlanView.build.implementationLevel ?? "—"}
+                </span>
+                <span style={{ color: "#536c75", fontSize: 10 }}>
+                  Graphe terminé : {taskPlanView.build.taskGraphComplete ? "oui" : "non"} · Effet externe en attente : {taskPlanView.build.awaitingHumanApproval ? "oui" : "non"}
+                </span>
+                {taskPlanView.job.status === "awaiting_approval" && taskPlanView.build.result === "passed" &&
+                  taskPlanView.build.taskGraphComplete && !taskPlanView.build.awaitingHumanApproval && (
+                  <button type="button" disabled={!!planBusy}
+                    onClick={() => void approveDelivery(row)} style={secondary}>
+                    {planBusy === "delivery:" + row.requestId ? "Validation…" : "Approuver la livraison au client"}
+                  </button>
+                )}
+                {taskPlanView.job.status === "ready" && <span style={{ color: "#176b58", fontSize: 11, fontWeight: 700 }}>Livrables approuvés · en attente de remise au client</span>}
+                {taskPlanView.job.status === "delivered" && <span style={{ color: "#176b58", fontSize: 11, fontWeight: 700 }}>Livrables remis au client</span>}
+                {taskPlanView.build.awaitingHumanApproval && <span style={{ color: "#9a5b1d", fontSize: 10 }}>Une tâche à effet externe attend encore une décision spécifique. La livraison reste bloquée.</span>}
               </div>}
             </div>
 
