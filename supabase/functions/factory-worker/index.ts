@@ -503,6 +503,18 @@ Deno.serve(async (request) => {
     return json({ error: "factory_claim_audit_failed" }, 503);
   }
 
+  const taskPlan = isRecord(job.manifest) ? job.manifest.taskPlan : null;
+  const gatewayKey = Deno.env.get("AI_GATEWAY_API_KEY")?.trim();
+  if (!isRecord(taskPlan) || !Array.isArray(taskPlan.tasks) || !gatewayKey) {
+    await admin.from("project_factory_jobs")
+      .update({ status: "queued", manifest: job.manifest, updated_at: new Date().toISOString() })
+      .eq("id", job.id).eq("status", "building");
+    await admin.from("project_factory_tasks")
+      .update({ state: "not_started", updated_at: new Date().toISOString() })
+      .eq("id", firstTask.id).eq("state", "in_progress");
+    return json({ error: "generic_factory_task_plan_or_gateway_unavailable" }, 503);
+  }
+
   return json({
     claimed: true,
     jobId: job.id,
@@ -512,6 +524,13 @@ Deno.serve(async (request) => {
       desired_outcome: project.desired_outcome, category: project.category,
     },
     plan: plan.payload,
-    tasks: tasks.map((task) => ({ id: task.id, taskKey: task.task_key, state: task.state })),
+    taskPlan,
+    taskPlanModel: job.manifest.taskPlannerModel,
+    aiGatewayApiKey: gatewayKey,
+    tasks: tasks.map((task) => ({
+      id: task.id, taskKey: task.task_key, state: task.state,
+      dependencies: task.dependencies, evidenceRequired: task.evidence_required,
+      externalSideEffect: task.external_side_effect,
+    })),
   });
 });
