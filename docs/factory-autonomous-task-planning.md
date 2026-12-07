@@ -36,8 +36,11 @@ Invalid or incomplete model output is rejected. No task job is created from inva
 
 The Supabase Edge Function `gdj-factory-handoff-dispatcher` reads:
 
+- `MERKORA_FACTORY_TASK_PLANNING_ENABLED=true` — explicit runtime switch; absent or false means no AI request is sent;
 - `AI_GATEWAY_API_KEY` — required secret for Vercel AI Gateway;
 - `MERKORA_FACTORY_TASK_PLANNER_MODEL` — optional model ID; defaults to `google/gemini-2.5-flash-lite`.
+
+The task-planning request itself can incur AI Gateway charges. The existing admin budget checkbox is labeled for Vercel Sandbox, so do not enable this runtime switch until the administrator has explicitly decided that the recorded external budget also covers AI Gateway planning, or a separate planning-budget approval has been implemented. The stored budget amount is not a technical spend cap.
 
 The key must be stored as a Supabase Test Edge Function secret. A key configured only in Vercel project environment variables is not automatically available to a Supabase Edge Function. Never put this key in client-side code, source control, task-plan payloads, or GitHub Actions logs.
 
