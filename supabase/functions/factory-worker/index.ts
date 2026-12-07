@@ -555,8 +555,11 @@ Deno.serve(async (request) => {
   // explicitly declares support for the stored plan schema.
   if (!isRecord(job.manifest) ||
       job.manifest.taskPlanSchemaVersion !== 1 ||
-      job.manifest.taskPlanExecutor !== "generic-task-executor-v1") {
-    return json({ error: "generic_task_executor_not_ready" }, 409);
+      job.manifest.taskPlanExecutor !== "generic-task-executor-v1" ||
+      !isRecord(job.manifest.taskPlan) ||
+      typeof job.manifest.taskPlanDigest !== "string" ||
+      await sha256(job.manifest.taskPlan) !== job.manifest.taskPlanDigest) {
+    return json({ error: "generic_task_executor_or_plan_digest_not_ready" }, 409);
   }
 
   if (job.status !== "queued") return json({ error: "factory_job_not_queued" }, 409);
