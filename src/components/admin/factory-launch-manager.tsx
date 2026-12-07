@@ -136,8 +136,8 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error ?? "Configuration du lancement impossible.");
       const statuses = Array.isArray(result.dispatch)
-        ? result.dispatch.map((item: { status?: string; dispatcherError?: string; reason?: string }) =>
-            [item.status, item.reason, item.dispatcherError].filter(Boolean).join(" — "),
+        ? result.dispatch.map((item: { status?: string; dispatcherError?: string; reason?: string; message?: string; taskCount?: number }) =>
+            [item.status, item.reason, item.message, item.taskCount ? `${item.taskCount} tâche(s) analysée(s)` : "", item.dispatcherError].filter(Boolean).join(" — "),
           ).filter(Boolean).join(" | ")
         : "";
       if (row.projectId) {
