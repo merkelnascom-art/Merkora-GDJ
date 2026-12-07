@@ -452,11 +452,11 @@ Deno.serve(async (request: Request) => {
           const dimension = typeof entry.dimension === "string" && entry.dimension.trim()
             ? entry.dimension.trim().slice(0, 60)
             : "unspecified";
-          const key = dimension + "\\u0000" + value;
+          const key = dimension + "\u0000" + value;
           if (seenScope.has(key)) continue;
           seenScope.add(key);
           if (includedScope.length >= 30) break;
-          const excerpt = value.replace(/\\s+/g, " ").slice(0, 72);
+          const excerpt = value.replace(/\s+/g, " ").slice(0, 72);
           includedScope.push({
             id: "scope-" + (includedScope.length + 1),
             title: (dimension + ": " + excerpt).slice(0, 100) || "Élément de périmètre",
