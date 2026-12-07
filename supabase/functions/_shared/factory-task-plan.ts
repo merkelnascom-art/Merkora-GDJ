@@ -143,8 +143,44 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   };
   for (const task of tasks) visit(task.key);
 
-  if (!tasks.some((task) => task.kind === "verification")) {
+  const implementationTasks = tasks.filter((task) =>
+    task.kind === "implementation" || task.kind === "integration"
+  );
+  if (implementationTasks.length === 0) {
+    throw new Error("Generated task plan must include implementation or integration work.");
+  }
+
+  const verificationTasks = tasks.filter((task) => task.kind === "verification");
+  if (verificationTasks.length === 0) {
     throw new Error("Generated task plan must include at least one verification task.");
+  }
+
+  // A verification task must be downstream of every implementation/integration
+  // task it is intended to validate. Otherwise an AI plan could verify an empty
+  // scaffold and implement the approved solution only afterward.
+  const ancestorsOf = (key: string, ancestors = new Set<string>()): Set<string> => {
+    for (const dependency of byKey.get(key)?.dependsOn ?? []) {
+      if (ancestors.has(dependency)) continue;
+      ancestors.add(dependency);
+      ancestorsOf(dependency, ancestors);
+    }
+    return ancestors;
+  };
+  const verifiedImplementationKeys = new Set<string>();
+  for (const verification of verificationTasks) {
+    for (const ancestor of ancestorsOf(verification.key)) {
+      if (implementationTasks.some((task) => task.key === ancestor)) {
+        verifiedImplementationKeys.add(ancestor);
+      }
+    }
+  }
+  const unverifiedImplementation = implementationTasks
+    .filter((task) => !verifiedImplementationKeys.has(task.key))
+    .map((task) => task.key);
+  if (unverifiedImplementation.length > 0) {
+    throw new Error(
+      `Implementation tasks must be prerequisites of a verification task: ${unverifiedImplementation.join(", ")}.`,
+    );
   }
 
   return {
