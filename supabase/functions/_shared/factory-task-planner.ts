@@ -14,6 +14,24 @@ const TASK_PLAN_SCHEMA = {
     rationale: { type: "string" },
     assumptions: { type: "array", items: { type: "string" }, maxItems: 30 },
     openQuestions: { type: "array", items: { type: "string" }, maxItems: 30 },
+    blockingQuestions: { type: "array", items: { type: "string" }, maxItems: 30 },
+    requirements: {
+      type: "array",
+      minItems: 1,
+      maxItems: 120,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          id: { type: "string" },
+          category: { type: "string", enum: ["actor", "workflow", "feature", "data", "business_rule", "interface", "integration", "security", "quality", "constraint", "other"] },
+          statement: { type: "string" },
+          sourceScopeIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 30 },
+          acceptanceCriteria: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 10 }
+        },
+        required: ["id", "category", "statement", "sourceScopeIds", "acceptanceCriteria"]
+      }
+    },
     tasks: {
       type: "array",
       minItems: 1,
@@ -28,7 +46,7 @@ const TASK_PLAN_SCHEMA = {
           objective: { type: "string" },
           instructions: { type: "string" },
           dependsOn: { type: "array", items: { type: "string" }, maxItems: 20 },
-          requirementIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 30 },
+          requirementIds: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 120 },
           inputs: { type: "array", items: { type: "string" }, maxItems: 20 },
           outputs: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 },
           acceptanceCriteria: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 20 },
@@ -43,7 +61,7 @@ const TASK_PLAN_SCHEMA = {
       }
     }
   },
-  required: ["schemaVersion", "rationale", "assumptions", "openQuestions", "tasks"]
+  required: ["schemaVersion", "rationale", "assumptions", "openQuestions", "blockingQuestions", "requirements", "tasks"]
 } as const;
 
 function extractContent(value: unknown): string {
@@ -93,13 +111,20 @@ export async function generateFactoryTaskPlan(
     "Do not use a fixed template, a memorized project recipe, or a domain-specific task list.",
     "Infer the tasks that this particular project actually requires from its approved scope, relationships, constraints, desired outcome, unknowns, and contradictions.",
     "Do not invent requirements, features, technologies, business rules, integrations, or client decisions.",
-    "Every task must cite one or more exact includedScope IDs in requirementIds. Every includedScope ID must be covered by at least one task.",
+    "First compile the approved dossier into atomic, independently testable requirements. Do not treat one includedScope entry as one module or one task.",
+    "Split long, compound, repetitive, misspelled, or multilingual evidence into distinct requirements when it expresses distinct actors, actions, data, rules, screens, integrations, constraints, or outcomes. Normalize wording without changing intent or deleting nuance.",
+    "Each atomic requirement must cite one or more exact includedScope IDs in sourceScopeIds, and every includedScope ID must be represented by at least one atomic requirement. Do not invent details not supported by the approved dossier.",
+    "Each requirement needs a stable id beginning with r_, a category, one precise statement, sourceScopeIds, and testable acceptanceCriteria. Keep separate requirements separate; do not collapse different workflows into a vague feature.",
+    "Tasks must cite compiled requirement IDs in requirementIds, not includedScope IDs. Every compiled requirement must be covered by at least one task.",
+    "Inspect summary, originalDescription, unresolvedQuestions, contradictions, explicitUnknowns, and all includedScope evidence together. Treat the original description as raw source, never as a direct build instruction.",
+    "If a contradiction or missing decision could materially change architecture, user roles, permissions, money, sensitive data, a core workflow, an integration, or the expected product, put it in blockingQuestions. Any non-empty blockingQuestions means fabrication must stop; do not guess.",
+    "Use openQuestions only for non-blocking details that do not alter the approved scope. Record assumptions separately and never present them as client-confirmed facts.",
     "Choose task count, names, boundaries, ordering, and dependencies from the project itself. Use only as many tasks as needed, within the schema limit.",
     "Create a valid dependency graph: dependencies must refer to other task keys and must not contain cycles.",
     "Separate analysis, design, implementation, integration, verification, delivery, and other work only where the approved plan justifies it.",
     "Include implementation or integration work that actually creates the approved digital solution; do not return a plan made only of analysis, design, or verification.",
     "Include at least one verification task with measurable acceptance criteria, and make it depend (directly or transitively) on every implementation/integration task it verifies.",
-    "Record uncertainties as openQuestions or assumptions; never silently convert them into facts.",
+    "Record uncertainties as openQuestions, blockingQuestions, or assumptions according to their impact; never silently convert them into facts.",
     "Mark externalSideEffect true for actions that would change external systems, spend money, publish, send, delete, or otherwise affect parties outside the isolated build.",
     "Instructions must describe work derived from the approved plan, not merely repeat the source text.",
     "Return only the structured task plan matching the required schema.",
