@@ -73,3 +73,55 @@ export async function POST(
     headers: { "Cache-Control": "no-store" },
   });
 }
+
+
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ projectId: string }> },
+) {
+  await requireMerkoraAdmin();
+  const { projectId } = await context.params;
+  const jobId = request.nextUrl.searchParams.get("jobId");
+  if (!/^[A-Za-z0-9_-]{3,160}$/.test(projectId) || !isUuid(jobId)) {
+    return NextResponse.json({ error: "Références de revue invalides." }, { status: 400 });
+  }
+  const admin = getSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: "Service sécurisé indisponible." }, { status: 503 });
+  const { data: job, error } = await admin.from("project_factory_jobs")
+    .select("id,project_id,status,manifest").eq("id", jobId)
+    .eq("project_id", projectId).maybeSingle();
+  if (error || !job || !job.manifest || typeof job.manifest !== "object" || Array.isArray(job.manifest)) {
+    return NextResponse.json({ error: "Travail de fabrication introuvable." }, { status: 404 });
+  }
+  const manifest = job.manifest as Record<string, unknown>;
+  const prefix = `${projectId}/${jobId}/`;
+  const sourcePath = manifest.sourcePath;
+  const sourceManifestPath = manifest.sourceManifestPath;
+  const reportPath = manifest.reportPath;
+  if (job.status !== "awaiting_approval" || manifest.buildResult !== "passed" ||
+      typeof sourcePath !== "string" || !sourcePath.startsWith(prefix) ||
+      !/^source-[a-f0-9]{64}\.tar\.gz$/.test(sourcePath.slice(prefix.length)) ||
+      typeof sourceManifestPath !== "string" || !sourceManifestPath.startsWith(prefix) ||
+      !/^source-[a-f0-9]{64}\.json$/.test(sourceManifestPath.slice(prefix.length)) ||
+      typeof reportPath !== "string" || !reportPath.startsWith(prefix) ||
+      !/^build-report-[a-f0-9]{64}\.json$/.test(reportPath.slice(prefix.length))) {
+    return NextResponse.json({ error: "Les preuves ne sont pas prêtes pour une revue." }, { status: 409 });
+  }
+  const [archive, sourceManifest, report] = await Promise.all([
+    admin.storage.from("merkora-factory-artifacts").createSignedUrl(sourcePath, 600),
+    admin.storage.from("merkora-factory-artifacts").createSignedUrl(sourceManifestPath, 600),
+    admin.storage.from("merkora-factory-artifacts").createSignedUrl(reportPath, 600),
+  ]);
+  if (archive.error || sourceManifest.error || report.error ||
+      !archive.data?.signedUrl || !sourceManifest.data?.signedUrl || !report.data?.signedUrl) {
+    return NextResponse.json({ error: "Liens de revue sécurisés indisponibles." }, { status: 503 });
+  }
+  return NextResponse.json({
+    expiresInSeconds: 600,
+    artifacts: {
+      applicationArchive: archive.data.signedUrl,
+      sourceManifest: sourceManifest.data.signedUrl,
+      verificationReport: report.data.signedUrl,
+    },
+  }, { headers: { "Cache-Control": "no-store" } });
+}
