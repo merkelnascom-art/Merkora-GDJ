@@ -16,8 +16,8 @@ function adminClient() {
 function normalizePhone(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const digits = value.replace(/[^0-9]/g, "");
-  if (/^01\\d{8}$/.test(digits)) return "229" + digits;
-  if (/^22901\\d{8}$/.test(digits)) return digits;
+  if (/^01\d{8}$/.test(digits)) return "229" + digits;
+  if (/^22901\d{8}$/.test(digits)) return digits;
   return null;
 }
 
