@@ -1,6 +1,10 @@
 import { Sandbox } from "@vercel/sandbox";
 import { generateProjectSource } from "../src/lib/factory/project-generator";
 import { createProjectArchive } from "../src/lib/factory/project-archive";
+import { createProjectMemoryDigest } from "../src/lib/factory/project-memory-digest";
+import { executeFactoryTaskGraph } from "../src/lib/factory/task-executor";
+import { runFactoryTaskAgent } from "../src/lib/factory/task-agent";
+import type { FactoryTaskDefinition } from "../supabase/functions/_shared/factory-task-plan";
 
 const AUDIENCE = "merkora-gdj-factory";
 const MAX_LOG_LENGTH = 12_000;
@@ -136,7 +140,16 @@ async function main() {
     return { id, title, description: description.trim() || title };
   });
 
-  const source = generateProjectSource({
+  const taskPlan = claim.taskPlan as { tasks?: FactoryTaskDefinition[] };
+  const taskDefinitions = taskPlan.tasks;
+  const apiKey = typeof claim.aiGatewayApiKey === "string" ? claim.aiGatewayApiKey : "";
+  const model = typeof claim.taskPlanModel === "string" && claim.taskPlanModel.trim()
+    ? claim.taskPlanModel : "google/gemini-2.5-flash-lite";
+  if (!Array.isArray(taskDefinitions) || taskDefinitions.length < 1 || taskDefinitions.length > 20 || !apiKey) {
+    throw new Error("The AI-authored task plan or scoped AI Gateway credential is unavailable.");
+  }
+
+  let source = generateProjectSource({
     projectName: String(project.title ?? "Projet MerKora"),
     projectDescription: `${String(project.problem ?? "")} Objectif : ${String(project.desired_outcome ?? "")}`.slice(0, 500),
     domainId: typeof plan.domainId === "string" ? plan.domainId : null,
@@ -144,11 +157,71 @@ async function main() {
     specializationId: typeof plan.specializationId === "string" ? plan.specializationId : null,
     modules,
   });
-  const archive = createProjectArchive(source);
-  const build = await runSandbox(source.files);
+  const generatedFiles = new Map(source.files.map((file) => [file.path, file.content]));
+  const execution = await executeFactoryTaskGraph({
+    tasks: taskDefinitions,
+    maxAttempts: 2,
+    execute: async (task, priorResults) => {
+      const result = await runFactoryTaskAgent({
+        apiKey,
+        model,
+        project,
+        approvedPlan: plan,
+        task,
+        priorResults: Array.from(priorResults, ([key, value]) => ({ key, summary: value.summary })),
+        existingFiles: Array.from(generatedFiles, ([path, content]) => ({ path, content })),
+      });
+      for (const file of result.files) generatedFiles.set(file.path, file.content);
+      return {
+        ok: result.ok,
+        summary: result.summary,
+        evidence: result.evidence,
+      };
+    },
+  });
 
+  const rebuildSource = () => {
+    const files = Array.from(generatedFiles, ([path, content]) => ({ path, content }));
+    const digest = createProjectMemoryDigest({ generatorVersion: "merkora-ai-task-execution/1.0.0", files });
+    source = {
+      ...source,
+      generatorVersion: "merkora-ai-task-execution/1.0.0",
+      files,
+      digest,
+    };
+  };
+  rebuildSource();
+
+  let build = await runSandbox(source.files);
+  // A failed isolated build gets a bounded AI repair pass using the project's
+  // own verification task; no deployment or external side effect is permitted.
+  const verificationTask = taskDefinitions.find((task) => task.kind === "verification");
+  for (let repairAttempt = 0; !build.ok && verificationTask && repairAttempt < 2; repairAttempt += 1) {
+    const repair = await runFactoryTaskAgent({
+      apiKey,
+      model,
+      project,
+      approvedPlan: plan,
+      task: {
+        ...verificationTask,
+        title: "Repair failed isolated build",
+        objective: "Correct concrete build and typecheck errors without expanding approved scope.",
+        instructions: `The isolated build failed at stage ${build.stage}. Fix only the reported errors. Logs:\n${limit(build.logs)}`,
+      },
+      priorResults: execution.records.map((record) => ({ key: record.key, summary: record.summary })),
+      existingFiles: Array.from(generatedFiles, ([path, content]) => ({ path, content })),
+    });
+    for (const file of repair.files) generatedFiles.set(file.path, file.content);
+    rebuildSource();
+    build = await runSandbox(source.files);
+  }
+
+  const archive = createProjectArchive(source);
+  const hasFailedTasks = execution.records.some((record) => record.state === "failed" || record.state === "blocked");
+  const hasApprovalTasks = execution.records.some((record) => record.state === "awaiting_approval");
+  const passed = build.ok && !hasFailedTasks;
   const report = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     projectId,
     jobId,
     planVersion: claim.planVersion,
@@ -159,13 +232,17 @@ async function main() {
     domainLabel: source.domainLabel,
     specializationId: source.specializationId,
     fileCount: source.files.length,
-    result: build.ok ? "passed" : "failed",
+    result: passed ? "passed" : "failed",
     stage: build.stage,
     reason: build.reason,
     logs: limit(build.logs),
     generatedAt: new Date().toISOString(),
     delivery: "not_deployed_human_review_required",
-    implementationLevel: "scaffold",
+    implementationLevel: "project_specific_ai_generated",
+    taskResults: execution.records,
+    taskGraphComplete: execution.complete,
+    awaitingHumanApproval: hasApprovalTasks,
+    repairAttempts: Math.min(2, build.ok ? 0 : 2),
   };
 
   const completed = await callWorker(supabaseUrl, token, {
@@ -178,8 +255,9 @@ async function main() {
   });
 
   if (completed.completed !== true) throw new Error("The factory result was not persisted.");
-  if (!build.ok) throw new Error(build.reason ?? "Factory build failed.");
-  console.log("MerKora factory build completed; evidence persisted; no deployment performed.");
+  if (!passed) throw new Error(build.reason ?? "Factory task graph or isolated build failed.");
+  if (hasApprovalTasks) throw new Error("Factory tasks are awaiting human approval; no external action was performed.");
+  console.log("MerKora project-specific task graph executed; build evidence persisted; no deployment performed.");
   } catch (error) {
     const reason = error instanceof Error ? error.message.slice(0, 500) : "worker_execution_failed";
     try {
