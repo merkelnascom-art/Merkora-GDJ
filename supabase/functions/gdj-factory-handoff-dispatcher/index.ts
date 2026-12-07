@@ -1,7 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 import { buildFactoryJobPayload, type VerifiedFactoryHandoff } from "../_shared/factory-handoff-job.ts";
-import { generateFactoryTaskPlan } from "../_shared/factory-task-planner.ts";
 import { validateFactoryTaskPlan, type FactoryTaskPlan } from "../_shared/factory-task-plan.ts";
 
 const GITHUB_API = "https://api.github.com";
@@ -260,7 +259,8 @@ Deno.serve(async (request: Request) => {
       message: "La Fabrique IA est désactivée ou son contrôle runtime n'est pas installé.",
     }, 423);
   }
-  if (!Deno.env.get("VERCEL_AUTOMATION_BYPASS_SECRET")?.trim()) {
+  const previewBypassSecret = Deno.env.get("VERCEL_AUTOMATION_BYPASS_SECRET")?.trim() ?? "";
+  if (!previewBypassSecret) {
     return json({
       error: "factory_agent_preview_bypass_missing",
       message: "L'accès automatisé au Preview protégé n'est pas configuré ; aucun worker n'est déclenché.",
@@ -692,9 +692,44 @@ Deno.serve(async (request: Request) => {
       taskPlanModel = existingJob.manifest.taskPlannerModel;
       taskPlanCreatedAt = existingJob.manifest.taskPlanCreatedAt;
     } else {
-      const generated = await generateFactoryTaskPlan(verifiedPlanPayload);
-      taskPlan = generated.plan;
-      taskPlanModel = generated.model;
+      if (Deno.env.get("MERKORA_FACTORY_TASK_PLANNING_ENABLED") !== "true") {
+        await finish("awaiting_prerequisites", null, "factory_task_planner_disabled", "Le planificateur IA n'est pas activé.");
+        return json({ status: "awaiting_prerequisites", reason: "factory_task_planner_disabled", taskPlanningStarted: false }, 202);
+      }
+      const plannerModel = Deno.env.get("MERKORA_FACTORY_TASK_PLANNER_MODEL")?.trim() ||
+        "google/gemini-2.5-flash-lite";
+      const plannerResponse = await fetch(
+        "https://merkoragdj-git-integration-merkora-ai-centralized-wall-trade.vercel.app/api/internal/factory/plan",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${serviceKey}`,
+            "x-vercel-protection-bypass": previewBypassSecret,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            projectId: project.id,
+            outboxId: outbox.id,
+            claimToken,
+            planVersion: verified.planVersion,
+            planDigest: verified.planDigest,
+            scopeDigest: verified.scopeDigest,
+            approvedPlan: verifiedPlanPayload,
+            model: plannerModel,
+          }),
+          signal: AbortSignal.timeout(60_000),
+        },
+      );
+      const plannerPayload = await plannerResponse.json().catch(() => ({}));
+      if (!plannerResponse.ok || !isRecord(plannerPayload) ||
+          !isRecord(plannerPayload.plan) || typeof plannerPayload.model !== "string") {
+        const reason = isRecord(plannerPayload) && typeof plannerPayload.error === "string"
+          ? plannerPayload.error : "factory_task_planner_proxy_failed";
+        await finish("failed_retryable", null, "factory_task_planner_proxy_failed", reason.slice(0, 500));
+        return json({ status: "failed_retryable", reason }, 503);
+      }
+      taskPlan = validateFactoryTaskPlan(plannerPayload.plan, verifiedPlanPayload.includedScope);
+      taskPlanModel = plannerPayload.model;
       taskPlanCreatedAt = new Date().toISOString();
     }
 
