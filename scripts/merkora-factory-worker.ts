@@ -163,6 +163,12 @@ async function main() {
   if (claim.claimed !== true || !claim.project || !claim.plan || !Array.isArray(claim.tasks)) {
     throw new Error("The factory job was not claimed with a complete approved payload.");
   }
+  const workerRunId = typeof claim.workerRunId === "string" && /^\\d+$/.test(claim.workerRunId)
+    ? claim.workerRunId : "";
+  const workerRunAttempt = Number(claim.workerRunAttempt);
+  if (!workerRunId || !Number.isSafeInteger(workerRunAttempt) || workerRunAttempt < 1) {
+    throw new Error("The factory claim is missing its trusted GitHub OIDC run identity.");
+  }
 
   try {
   const project = claim.project as Record<string, unknown>;
@@ -207,8 +213,8 @@ async function main() {
         token,
         projectId,
         jobId,
-        workerRunId: identity.runId,
-        workerRunAttempt: identity.runAttempt,
+        workerRunId: workerRunId,
+        workerRunAttempt: workerRunAttempt,
         project,
         approvedPlan: plan,
         task,
@@ -255,8 +261,8 @@ async function main() {
       token,
       projectId,
       jobId,
-      workerRunId: identity.runId,
-      workerRunAttempt: identity.runAttempt,
+      workerRunId: workerRunId,
+      workerRunAttempt: workerRunAttempt,
       project,
       approvedPlan: plan,
       task: {
