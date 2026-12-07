@@ -39,7 +39,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
   if (projectError || !project) return NextResponse.json({ error: "Projet durable introuvable." }, { status: 404 });
 
   const { data: dossier, error: dossierError } = await admin.from("user_project_dossiers")
-    .select("id,user_id,title,version,payload,journey")
+    .select("id,user_id,title,version,payload,journey,updated_at")
     .eq("user_id", project.user_id)
     .eq("payload->>conversationId", projectId)
     .order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
     unresolvedQuestions: Array.isArray(source.unresolvedQuestions) ? source.unresolvedQuestions.slice(0, 100) : [],
     contradictions: Array.isArray(source.contradictions) ? source.contradictions.slice(0, 100) : [],
     explicitUnknowns: Array.isArray(source.unknowns) ? source.unknowns.slice(0, 100) : [],
-    generatedAt: new Date().toISOString(),
+    sourceDossierUpdatedAt: dossier.updated_at ?? null,
     generationMethod: "validated_dossier_evidence_only",
   };
   const payloadDigest = digest(planPayload);
