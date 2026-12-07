@@ -30,12 +30,12 @@ export function buildFactoryScope(evidence: unknown): FactoryScopeItem[] {
     const dimension = typeof entry.dimension === "string" && entry.dimension.trim()
       ? entry.dimension.trim().slice(0, 60)
       : "unspecified";
-    const dedupeKey = dimension + "\\u0000" + value;
+    const dedupeKey = dimension + "\u0000" + value;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
     if (scope.length >= 30) break;
 
-    const excerpt = value.replace(/\\s+/g, " ").slice(0, 72);
+    const excerpt = value.replace(/\s+/g, " ").slice(0, 72);
     const title = (dimension + ": " + excerpt).slice(0, 100);
     scope.push({
       id: dimension + "-" + (scope.length + 1),
