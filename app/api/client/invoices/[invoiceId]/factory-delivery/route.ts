@@ -63,12 +63,14 @@ export async function GET(
 
   const { data: job, error: jobError } = await admin.from("project_factory_jobs")
     .select("id,status,manifest").eq("project_id", project.id)
+    .eq("manifest->>invoiceId", invoice.id)
     .in("status", ["ready", "delivered"])
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (jobError || !job || !isRecord(job.manifest)) {
     return NextResponse.json({ error: "Les livrables ne sont pas encore approuvés pour remise." }, { status: 409 });
   }
-  if (!job.manifest.deliveryApprovedAt || job.manifest.buildResult !== "passed" ||
+  if (job.manifest.invoiceId !== invoice.id || job.manifest.clientUserId !== auth.user.id ||
+      !job.manifest.deliveryApprovedAt || job.manifest.buildResult !== "passed" ||
       job.manifest.taskGraphComplete !== true || job.manifest.awaitingHumanApproval === true) {
     return NextResponse.json({ error: "La revue humaine finale n'est pas terminée." }, { status: 409 });
   }
