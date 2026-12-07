@@ -8,25 +8,42 @@ const validPlan = {
   rationale: "Derived from the approved requirements.",
   assumptions: [],
   openQuestions: [],
+  blockingQuestions: [],
+  requirements: [
+    {
+      id: "r_customer_order",
+      category: "workflow",
+      statement: "A customer can place an order.",
+      sourceScopeIds: ["req-a"],
+      acceptanceCriteria: ["A customer can submit a valid order."],
+    },
+    {
+      id: "r_order_tracking",
+      category: "feature",
+      statement: "A customer can track an order.",
+      sourceScopeIds: ["req-b"],
+      acceptanceCriteria: ["The customer can view the current order status."],
+    },
+  ],
   tasks: [
     {
       key: "analyze_context", kind: "analysis", title: "Analyze context",
       objective: "Understand constraints", instructions: "Inspect approved inputs.",
-      dependsOn: [], requirementIds: ["req-a"], inputs: ["approved plan"],
+      dependsOn: [], requirementIds: ["r_customer_order"], inputs: ["approved plan"],
       outputs: ["analysis"], acceptanceCriteria: ["All source requirements are mapped"],
       evidenceRequired: true, externalSideEffect: false,
     },
     {
       key: "build_solution", kind: "implementation", title: "Build solution",
       objective: "Implement the designed solution", instructions: "Implement only approved scope.",
-      dependsOn: ["analyze_context"], requirementIds: ["req-a", "req-b"], inputs: ["analysis"],
+      dependsOn: ["analyze_context"], requirementIds: ["r_customer_order", "r_order_tracking"], inputs: ["analysis"],
       outputs: ["implementation"], acceptanceCriteria: ["Implementation matches the specification"],
       evidenceRequired: true, externalSideEffect: false,
     },
     {
       key: "verify_solution", kind: "verification", title: "Verify solution",
       objective: "Check acceptance criteria", instructions: "Run relevant tests.",
-      dependsOn: ["build_solution"], requirementIds: ["req-a", "req-b"], inputs: ["implementation"],
+      dependsOn: ["build_solution"], requirementIds: ["r_customer_order", "r_order_tracking"], inputs: ["implementation"],
       outputs: ["test report"], acceptanceCriteria: ["All required tests pass or failures are documented"],
       evidenceRequired: true, externalSideEffect: false,
     },
@@ -37,6 +54,7 @@ describe("validateFactoryTaskPlan", () => {
   it("accepts a variable task plan that covers every approved requirement", () => {
     const result = validateFactoryTaskPlan(validPlan, scope);
     expect(result.tasks).toHaveLength(3);
+    expect(result.requirements).toHaveLength(2);
     expect(result.tasks[2].dependsOn).toEqual(["build_solution"]);
   });
 
@@ -45,6 +63,18 @@ describe("validateFactoryTaskPlan", () => {
     incomplete.tasks[1].requirementIds = ["req-a"];
     incomplete.tasks[2].requirementIds = ["req-a"];
     expect(() => validateFactoryTaskPlan(incomplete, scope)).toThrow(/not covered/i);
+  });
+
+  it("rejects a decomposition that drops validated source evidence", () => {
+    const incomplete = structuredClone(validPlan);
+    incomplete.requirements[1].sourceScopeIds = ["req-a"];
+    expect(() => validateFactoryTaskPlan(incomplete, scope)).toThrow(/source evidence.*not represented/i);
+  });
+
+  it("blocks fabrication when the dossier contains unresolved material decisions", () => {
+    const blocked = structuredClone(validPlan);
+    blocked.blockingQuestions = ["Le client veut-il un paiement en ligne ou à la livraison ?"];
+    expect(() => validateFactoryTaskPlan(blocked, scope)).toThrow(/blocking decision/i);
   });
 
   it("rejects cyclic task dependencies", () => {
