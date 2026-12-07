@@ -133,8 +133,17 @@ Deno.serve(async (request) => {
     const definition = job.manifest.taskPlan.tasks.find((item) =>
       isRecord(item) && item.key === taskKey
     );
-    if (!definition || canonicalize(definition) !== canonicalize(body.task)) {
+    if (!definition || canonicalize(definition) !== canonicalize(body.task) ||
+        !isRecord(job.manifest) || job.manifest.workerRunId !== identity.runId ||
+        job.manifest.workerRunAttempt !== identity.runAttempt) {
       return json({ error: "factory_agent_task_not_in_approved_plan" }, 409);
+    }
+    const { data: taskRow, error: taskRowError } = await admin
+      .from("project_factory_tasks").select("state,external_side_effect")
+      .eq("job_id", job.id).eq("project_id", job.project_id)
+      .eq("task_key", taskKey).maybeSingle();
+    if (taskRowError || !taskRow || taskRow.state !== "in_progress" || taskRow.external_side_effect === true) {
+      return json({ error: "factory_agent_task_not_runnable" }, 409);
     }
     const approvedPlan = body.approvedPlan;
     const { data: planRows, error: planError } = await admin
@@ -698,9 +707,8 @@ Deno.serve(async (request) => {
     });
   }
 
-  // Fail closed: the current worker is only a legacy fixed-scaffold executor.
-  // AI-authored task graphs must not be claimed until a generic task executor
-  // explicitly declares support for the stored plan schema.
+  // Fail closed unless the job declares the supported generic task executor
+  // and its stored AI-authored task plan still matches the recorded digest.
   if (!isRecord(job.manifest) ||
       job.manifest.taskPlanSchemaVersion !== 1 ||
       job.manifest.taskPlanExecutor !== "generic-task-executor-v1" ||
