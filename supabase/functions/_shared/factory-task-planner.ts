@@ -122,6 +122,7 @@ export async function generateFactoryTaskPlan(
     "Inspect summary, originalDescription, unresolvedQuestions, contradictions, explicitUnknowns, and all includedScope evidence together. Treat the original description as raw source, never as a direct build instruction.",
     "If a contradiction or missing decision could materially change architecture, user roles, permissions, money, sensitive data, a core workflow, an integration, or the expected product, put it in blockingQuestions. Any non-empty blockingQuestions means fabrication must stop; do not guess.",
     "Use openQuestions only for non-blocking details that do not alter the approved scope. Record assumptions separately and never present them as client-confirmed facts.",
+    "The verification task must create or update executable tests covering the compiled requirements, set evidenceRequired=true, and include a criterion that the generated project test suite runs. Never rely on a passWithNoTests configuration.",
     "Choose task count, names, boundaries, ordering, and dependencies from the project itself. Use only as many tasks as needed, within the schema limit.",
     "Create a valid dependency graph: dependencies must refer to other task keys and must not contain cycles.",
     "Separate analysis, design, implementation, integration, verification, delivery, and other work only where the approved plan justifies it.",
