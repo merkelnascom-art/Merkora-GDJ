@@ -3,7 +3,7 @@ import { generateProjectSource } from "../src/lib/factory/project-generator";
 import { createProjectArchive } from "../src/lib/factory/project-archive";
 import { createProjectMemoryDigest } from "../src/lib/factory/project-memory-digest";
 import { executeFactoryTaskGraph } from "../src/lib/factory/task-executor";
-import type { FactoryTaskAgentResult } from "../src/lib/factory/task-agent";
+import { runFactoryTaskAgent } from "../src/lib/factory/task-agent";
 import type { FactoryTaskDefinition } from "../supabase/functions/_shared/factory-task-plan";
 
 const AUDIENCE = "merkora-gdj-factory";
@@ -57,29 +57,6 @@ async function callWorker(url: string, token: string, body: Record<string, unkno
   return payload;
 }
 
-async function runFactoryTaskAgent(input: {
-  supabaseUrl: string;
-  token: string;
-  project: Record<string, unknown>;
-  approvedPlan: Record<string, unknown>;
-  task: FactoryTaskDefinition;
-  priorResults: Array<{ key: string; summary: string }>;
-  existingFiles: Array<{ path: string; content: string }>;
-}): Promise<FactoryTaskAgentResult> {
-  const result = await callWorker(input.supabaseUrl, input.token, {
-    action: "agent",
-    project: input.project,
-    approvedPlan: input.approvedPlan,
-    task: input.task,
-    priorResults: input.priorResults,
-    existingFiles: input.existingFiles,
-  }, 120_000);
-  if (typeof result.ok !== "boolean" || typeof result.summary !== "string" ||
-      !Array.isArray(result.files) || !Array.isArray(result.evidence)) {
-    throw new Error("Factory agent returned an invalid structured result.");
-  }
-  return result as unknown as FactoryTaskAgentResult;
-}
 
 async function runSandbox(files: Array<{ path: string; content: string }>) {
   const sandbox = await Sandbox.create({
@@ -171,6 +148,9 @@ async function main() {
 
   const taskPlan = claim.taskPlan as { tasks?: FactoryTaskDefinition[] };
   const taskDefinitions = taskPlan.tasks;
+  const apiKey = required("AI_GATEWAY_API_KEY");
+  const model = typeof claim.taskPlanModel === "string" && claim.taskPlanModel.trim()
+    ? claim.taskPlanModel : "google/gemini-2.5-flash-lite";
   if (!Array.isArray(taskDefinitions) || taskDefinitions.length < 1 || taskDefinitions.length > 20) {
     throw new Error("The AI-authored task plan is unavailable.");
   }
@@ -194,8 +174,8 @@ async function main() {
     },
     execute: async (task, priorResults, attempt, previousFailure) => {
       const result = await runFactoryTaskAgent({
-        supabaseUrl,
-        token,
+        apiKey,
+        model,
         project,
         approvedPlan: plan,
         task,
@@ -238,8 +218,8 @@ async function main() {
   for (let repairAttempt = 0; !build.ok && verificationTask && repairAttempt < 2; repairAttempt += 1) {
     repairAttempts += 1;
     const repair = await runFactoryTaskAgent({
-      supabaseUrl,
-      token,
+      apiKey,
+      model,
       project,
       approvedPlan: plan,
       task: {
