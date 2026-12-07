@@ -260,6 +260,12 @@ Deno.serve(async (request: Request) => {
       message: "La Fabrique IA est désactivée ou son contrôle runtime n'est pas installé.",
     }, 423);
   }
+  if (!Deno.env.get("VERCEL_AUTOMATION_BYPASS_SECRET")?.trim()) {
+    return json({
+      error: "factory_agent_preview_bypass_missing",
+      message: "L'accès automatisé au Preview protégé n'est pas configuré ; aucun worker n'est déclenché.",
+    }, 423);
+  }
 
   let outboxQuery = admin.from("gdj_factory_handoff_outbox").select("*").limit(1);
   if (typeof paymentId === "string") outboxQuery = outboxQuery.eq("invoice_payment_id", paymentId);
