@@ -161,6 +161,11 @@ async function main() {
   const execution = await executeFactoryTaskGraph({
     tasks: taskDefinitions,
     maxAttempts: 2,
+    onStateChange: async (taskKey, state, detail) => {
+      await callWorker(supabaseUrl, token, {
+        action: "progress", projectId, jobId, taskKey, state, detail,
+      });
+    },
     execute: async (task, priorResults) => {
       const result = await runFactoryTaskAgent({
         apiKey,
