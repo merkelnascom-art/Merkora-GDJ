@@ -26,7 +26,7 @@ export type FactoryRequirementDefinition = {
   id: string;
   category: "actor" | "workflow" | "feature" | "data" | "business_rule" | "interface" | "integration" | "security" | "quality" | "constraint" | "other";
   statement: string;
-  sourceScopeIds: string[];
+  sourceEvidenceIds: string[];
   acceptanceCriteria: string[];
 };
 
@@ -87,7 +87,18 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   if (new Set(scopeIds).size !== scopeIds.length) {
     throw new Error("Approved scope contains duplicate requirement identifiers.");
   }
-  const allowedScopeIds = new Set(scopeIds);
+  const allowedEvidenceIds = new Set<string>();
+  for (const item of approvedScope) {
+    const sourceItem = record(item);
+    if (Array.isArray(sourceItem.evidenceItems)) {
+      for (const evidence of sourceItem.evidenceItems) {
+        const evidenceRecord = record(evidence);
+        allowedEvidenceIds.add(text(evidenceRecord.id, "approvedScope.evidenceItems.id", 100));
+      }
+    } else {
+      allowedEvidenceIds.add(text(sourceItem.id, "approvedScope.id", 100));
+    }
+  }
   if (!Array.isArray(source.requirements) || source.requirements.length < 1 || source.requirements.length > 120) {
     throw new Error("Factory decomposition must contain between 1 and 120 atomic requirements.");
   }
@@ -98,15 +109,15 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
     if (typeof requirement.category !== "string" || !REQUIREMENT_CATEGORIES.has(requirement.category)) {
       throw new Error(`Invalid category for compiled requirement ${id}.`);
     }
-    const sourceScopeIds = textList(requirement.sourceScopeIds, `${id}.sourceScopeIds`, 1, 30);
-    for (const sourceId of sourceScopeIds) {
-      if (!allowedScopeIds.has(sourceId)) throw new Error(`Unknown source evidence reference in ${id}: ${sourceId}.`);
+    const sourceEvidenceIds = textList(requirement.sourceEvidenceIds, `${id}.sourceEvidenceIds`, 1, 200);
+    for (const sourceId of sourceEvidenceIds) {
+      if (!allowedEvidenceIds.has(sourceId)) throw new Error(`Unknown source evidence reference in ${id}: ${sourceId}.`);
     }
     return {
       id,
       category: requirement.category as FactoryRequirementDefinition["category"],
       statement: text(requirement.statement, `${id}.statement`, 1000),
-      sourceScopeIds,
+      sourceEvidenceIds,
       acceptanceCriteria: textList(requirement.acceptanceCriteria, `${id}.acceptanceCriteria`, 1, 10),
     };
   });
@@ -114,8 +125,8 @@ export function validateFactoryTaskPlan(value: unknown, approvedScope: unknown):
   if (new Set(requirementIds).size !== requirementIds.length) {
     throw new Error("Compiled requirement identifiers must be unique.");
   }
-  const representedScopeIds = new Set(requirements.flatMap((requirement) => requirement.sourceScopeIds));
-  const missingSourceEvidence = scopeIds.filter((id) => !representedScopeIds.has(id));
+  const representedEvidenceIds = new Set(requirements.flatMap((requirement) => requirement.sourceEvidenceIds));
+  const missingSourceEvidence = Array.from(allowedEvidenceIds).filter((id) => !representedEvidenceIds.has(id));
   if (missingSourceEvidence.length) {
     throw new Error(`Approved source evidence not represented in decomposition: ${missingSourceEvidence.join(", ")}.`);
   }
