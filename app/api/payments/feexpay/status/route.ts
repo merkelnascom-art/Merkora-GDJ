@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { data: payin, error: payinError } = await admin.from("gdj_feexpay_payins")
-    .select("id,user_id,purpose,amount_xof,phone_number,feexpay_reference,provider_status,settlement_status")
+    .select("id,user_id,purpose,invoice_id,amount_xof,phone_number,feexpay_reference,provider_status,settlement_status")
     .eq("id", payinId).eq("user_id", user.id).maybeSingle();
   if (payinError || !payin) return NextResponse.json({ error: "Paiement introuvable pour ce compte." }, { status: 404 });
   if (!payin.feexpay_reference) {
@@ -117,10 +117,20 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
+  let factoryHandoffStatus: string | null = null;
+  if (payin.purpose === "invoice" && status === "SUCCESSFUL" && typeof payin.invoice_id === "string") {
+    const { data: handoff, error: handoffError } = await admin.functions.invoke(
+      "gdj-factory-handoff-dispatcher", { body: { invoiceId: payin.invoice_id } },
+    );
+    factoryHandoffStatus = !handoffError && handoff && typeof handoff.status === "string"
+      ? handoff.status : "pending_dispatcher_activation";
+  }
+
   return NextResponse.json({
     reference: payin.feexpay_reference,
     status,
     settlement: settlement?.settlement ?? "not_settled",
     result: settlement,
+    ...(factoryHandoffStatus ? { factoryHandoffStatus } : {}),
   }, { headers: { "Cache-Control": "no-store" } });
 }
