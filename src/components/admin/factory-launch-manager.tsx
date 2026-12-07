@@ -113,7 +113,7 @@ export function FactoryLaunchManager({ rows }: { rows: HandoffRow[] }) {
 
   async function configure(row: HandoffRow, staffActionRequested = false) {
     const mode = modes[row.requestId] ?? row.launchMode ?? "automatic";
-    const approved = confirmBudget[row.requestId] === true;
+    const approved = confirmBudget[row.requestId] ?? row.budgetApproved;
     const limit = Number(limits[row.requestId] ?? row.budgetLimitXof ?? 0);
     if (approved && (!Number.isSafeInteger(limit) || limit <= 0)) {
       setError("Saisis un plafond positif avant d'autoriser le budget externe.");
