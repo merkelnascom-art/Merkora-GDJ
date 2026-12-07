@@ -520,16 +520,30 @@ Deno.serve(async (request: Request) => {
             version: Number(sourceDossier.version ?? 1),
             journey: sourceDossier.journey ?? "drt",
           },
-          summary: typeof source.summary === "string" ? source.summary.slice(0, 12000) : null,
+          summary: typeof source.summary === "string" ? source.summary : null,
           originalDescription: typeof source.originalDescription === "string"
-            ? source.originalDescription.slice(0, 16000) : null,
+            ? source.originalDescription : null,
           includedScope,
-          unresolvedQuestions: Array.isArray(source.unresolvedQuestions) ? source.unresolvedQuestions.slice(0, 100) : [],
-          contradictions: Array.isArray(source.contradictions) ? source.contradictions.slice(0, 100) : [],
-          explicitUnknowns: Array.isArray(source.unknowns) ? source.unknowns.slice(0, 100) : [],
+          unresolvedQuestions: Array.isArray(source.unresolvedQuestions) ? source.unresolvedQuestions : [],
+          contradictions: Array.isArray(source.contradictions) ? source.contradictions : [],
+          explicitUnknowns: Array.isArray(source.unknowns) ? source.unknowns : [],
           sourceDossierUpdatedAt: sourceDossier.updated_at ?? null,
           generationMethod: "merkora_orchestrator_validated_evidence_only",
         };
+        if (JSON.stringify(planPayload).length > 120000) {
+          await finish(
+            "awaiting_prerequisites",
+            null,
+            "factory_dossier_too_large_for_safe_compilation",
+            "Le dossier dépasse la capacité de compilation intégrale. Aucune information n'a été tronquée.",
+          );
+          return json({
+            status: "awaiting_prerequisites",
+            reason: "factory_dossier_too_large_for_safe_compilation",
+            fabricationStarted: false,
+            message: "Le dossier est trop volumineux pour être compilé sans perte. Il doit être consolidé avant toute fabrication.",
+          }, 202);
+        }
         const payloadDigest = await digest(planPayload);
         const scopeDigest = await digest(includedScope);
         const { data: latestPlan } = await admin.from("project_memory_plan_versions")
