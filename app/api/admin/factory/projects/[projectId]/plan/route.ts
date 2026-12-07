@@ -21,6 +21,21 @@ const canonical = (value: unknown): string => {
 };
 const digest = (value: unknown) => createHash("sha256").update(canonical(value)).digest("hex");
 
+export async function GET(_request: NextRequest, context: { params: Promise<{ projectId: string }> }) {
+  await requireMerkoraAdmin();
+  const { projectId } = await context.params;
+  if (!/^[A-Za-z0-9_-]{3,160}$/.test(projectId)) return NextResponse.json({ error: "Identifiant projet invalide." }, { status: 400 });
+  const admin = getSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: "Service sécurisé indisponible." }, { status: 503 });
+  const { data: project, error: projectError } = await admin.from("user_projects").select("id").eq("id", projectId).maybeSingle();
+  if (projectError || !project) return NextResponse.json({ error: "Projet introuvable." }, { status: 404 });
+  const { data: plan, error } = await admin.from("project_memory_plan_versions").select("version,payload,payload_digest,scope_digest,created_at").eq("project_id", projectId).order("version", { ascending: false }).limit(1).maybeSingle();
+  if (error) return NextResponse.json({ error: "Lecture du plan impossible." }, { status: 503 });
+  if (!plan) return NextResponse.json({ plan: null, approvals: [] }, { headers: { "Cache-Control": "no-store" } });
+  const { data: approvals, error: approvalError } = await admin.from("project_memory_approvals").select("approval_kind,decision,ai_processing_consent,created_at").eq("project_id", projectId).eq("plan_version", plan.version);
+  if (approvalError) return NextResponse.json({ error: "Lecture des validations impossible." }, { status: 503 });
+  return NextResponse.json({ plan, approvals: approvals ?? [] }, { headers: { "Cache-Control": "no-store" } });
+}
 export async function POST(request: NextRequest, context: { params: Promise<{ projectId: string }> }) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
