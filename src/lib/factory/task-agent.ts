@@ -120,7 +120,7 @@ export async function runFactoryTaskAgent(input: {
   const result = parsed as Record<string, unknown>;
   if (typeof result.ok !== "boolean" || typeof result.summary !== "string" || !result.summary.trim() ||
       !Array.isArray(result.files) || !Array.isArray(result.evidence) ||
-      result.files.length > 30 || result.evidence.length > 20) {
+      result.files.length > 30 || result.evidence.length > 10) {
     throw new Error("factory_task_agent_invalid_result");
   }
   const files = result.files.map((item) => {
@@ -136,7 +136,7 @@ export async function runFactoryTaskAgent(input: {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("factory_task_agent_invalid_evidence");
     const entry = item as Record<string, unknown>;
     if (typeof entry.type !== "string" || typeof entry.name !== "string" ||
-        typeof entry.content !== "string" || entry.content.length > 12_000) {
+        typeof entry.content !== "string" || entry.content.length > 3_000) {
       throw new Error("factory_task_agent_invalid_evidence");
     }
     return { type: entry.type.slice(0, 60), name: entry.name.slice(0, 160), content: entry.content };
