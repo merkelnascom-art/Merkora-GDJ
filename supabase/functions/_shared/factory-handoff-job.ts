@@ -37,6 +37,7 @@ export interface FactoryJobPayload {
       launchMode: FactoryHandoffLaunchMode;
       taskPlan: FactoryTaskPlan;
       taskPlanSchemaVersion: 1;
+      taskPlanExecutor: "generic-task-executor-v1";
       taskPlanDigest: string;
       taskPlannerModel: string;
       taskPlanCreatedAt: string;
@@ -145,6 +146,7 @@ export function buildFactoryJobPayload(
         launchMode: handoff.launchMode,
         taskPlan,
         taskPlanSchemaVersion: taskPlan.schemaVersion,
+        taskPlanExecutor: "generic-task-executor-v1",
         taskPlanDigest: taskPlanMetadata.digest,
         taskPlannerModel: taskPlanMetadata.model,
         taskPlanCreatedAt: taskPlanMetadata.createdAt,
