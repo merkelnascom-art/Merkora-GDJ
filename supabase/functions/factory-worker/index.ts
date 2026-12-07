@@ -129,11 +129,12 @@ Deno.serve(async (request) => {
       return json({ error: "factory_job_claim_mismatch" }, 409);
     }
     const { data: tasks, error: tasksError } = await admin
-      .from("project_factory_tasks").select("id,task_key")
+      .from("project_factory_tasks").select("id,task_key,state")
       .eq("job_id", job.id).eq("project_id", job.project_id);
     if (tasksError || !tasks) return json({ error: "factory_tasks_unavailable" }, 503);
     for (const task of tasks) {
-      const state = task.task_key === "prepare_specification" ? "failed" : "blocked";
+      if (task.state === "completed" || task.state === "failed") continue;
+      const state = task.state === "in_progress" ? "failed" : "blocked";
       const { error } = await admin.from("project_factory_tasks")
         .update({ state, last_error_safe: body.reason.slice(0, 500), updated_at: new Date().toISOString() })
         .eq("id", task.id).eq("job_id", job.id);
@@ -154,7 +155,7 @@ Deno.serve(async (request) => {
     const { error: eventError } = await admin.from("project_memory_events").insert({
       project_id: job.project_id, event_type: "task_failed",
       actor_user_id: null, actor_role: "system", correlation_id: job.correlation_id,
-      plan_version: job.plan_version, task_key: "prepare_specification",
+      plan_version: job.plan_version, task_key: null,
       summary: "Le worker a signalé un échec avant la fin de la fabrication.",
       payload: { githubRunId: identity.runId, reason: body.reason.slice(0, 500) },
     });
