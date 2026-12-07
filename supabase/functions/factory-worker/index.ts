@@ -244,15 +244,22 @@ Deno.serve(async (request) => {
       return json({ error: "factory_agent_invalid_result" }, 502);
     }
     const files = [];
+    const filePaths = new Set<string>();
     for (const file of result.files) {
       if (!isRecord(file) || typeof file.path !== "string" || typeof file.content !== "string" ||
           !/^(src|docs)\/[a-zA-Z0-9._/-]+$/.test(file.path) ||
           file.path.split("/").some((part) => !part || part === "." || part === "..") ||
-          /(^|\/)(\.env|package\.json|.*lock|next\.config\.|middleware\.|instrumentation\.)/i.test(file.path) ||
-          file.content.length > 100_000) {
+          /(^|\/)\.env([^/]*)(\/|$)|(^|\/)(package\.json|.*lock|next\.config\.|middleware\.|instrumentation\.)/i.test(file.path) ||
+          file.content.length > 100_000 || filePaths.has(file.path)) {
         return json({ error: "factory_agent_unsafe_file" }, 400);
       }
+      filePaths.add(file.path);
       files.push({ path: file.path, content: file.content });
+    }
+    if (result.ok === true &&
+        ((definition.evidenceRequired === true && result.evidence.length === 0) ||
+          ((definition.kind === "implementation" || definition.kind === "integration") && files.length === 0))) {
+      return json({ error: "factory_agent_acceptance_evidence_missing" }, 502);
     }
     const evidence = [];
     for (const item of result.evidence) {
