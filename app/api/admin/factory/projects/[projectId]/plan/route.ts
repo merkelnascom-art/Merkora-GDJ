@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireMerkoraAdmin } from "@/lib/supabase/admin-guard";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
   try { if (!origin || !host || new URL(origin).host !== host) return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 }); }
   catch { return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 }); }
   await requireMerkoraAdmin();
+  const session = await getSupabaseServerClient();
+  const { data: auth } = session ? await session.auth.getUser() : { data: { user: null } };
+  if (!auth.user) return NextResponse.json({ error: "Connexion administrateur requise." }, { status: 401 });
   const { projectId } = await context.params;
   if (!/^[A-Za-z0-9_-]{3,160}$/.test(projectId)) return NextResponse.json({ error: "Identifiant projet invalide." }, { status: 400 });
   const admin = getSupabaseAdminClient();
@@ -89,7 +93,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pr
     payload: planPayload,
     payload_digest: payloadDigest,
     scope_digest: scopeDigest,
-    created_by: project.user_id,
+    created_by: auth.user.id,
   }).select("version,payload,payload_digest,scope_digest,created_at").single();
   if (createError || !created) return NextResponse.json({ error: "Enregistrement de la version de plan impossible." }, { status: 503 });
   return NextResponse.json({ plan: created, alreadyExists: false }, { status: 201, headers: { "Cache-Control": "no-store" } });
