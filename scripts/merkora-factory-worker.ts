@@ -1,3 +1,4 @@
+// @ts-ignore -- the pinned Sandbox SDK is installed only in the dedicated worker workflow.
 import { Sandbox } from "@vercel/sandbox";
 import { generateProjectSource } from "../src/lib/factory/project-generator";
 import { createProjectArchive } from "../src/lib/factory/project-archive";
