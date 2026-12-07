@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
   runFactoryTaskAgent,
+  safeArtifactPath,
   type FactoryTaskAgentResult,
 } from "@/lib/factory/task-agent";
 import type { FactoryTaskDefinition } from "../../../../../supabase/functions/_shared/factory-task-plan";
@@ -70,7 +71,7 @@ export async function POST(request: NextRequest) {
   if (!isRecord(body) || !isUuid(body.projectId) || !isUuid(body.jobId) ||
       typeof body.workerRunId !== "string" || !/^\d+$/.test(body.workerRunId) ||
       !Number.isInteger(body.workerRunAttempt) || Number(body.workerRunAttempt) < 1 ||
-      !isRecord(body.project) || !isRecord(body.approvedPlan) || !isRecord(body.task) ||
+      !isRecord(body.project) || body.project.id !== body.projectId || !isRecord(body.approvedPlan) || !isRecord(body.task) ||
       !Array.isArray(body.priorResults) || !Array.isArray(body.existingFiles)) {
     return NextResponse.json({ error: "factory_agent_payload_invalid" }, { status: 400 });
   }
@@ -123,8 +124,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "factory_agent_context_too_large" }, { status: 413 });
   }
   for (const file of body.existingFiles) {
+    const allowedRootFile = isRecord(file) &&
+      ["package.json", "tsconfig.json", "README.md"].includes(String(file.path));
+    const allowedProjectFile = isRecord(file) && typeof file.path === "string" &&
+      safeArtifactPath(file.path);
     if (!isRecord(file) || typeof file.path !== "string" || typeof file.content !== "string" ||
-        file.content.length > 100_000) {
+        (!allowedRootFile && !allowedProjectFile) || file.content.length > 100_000) {
       return NextResponse.json({ error: "factory_agent_existing_file_invalid" }, { status: 400 });
     }
   }
