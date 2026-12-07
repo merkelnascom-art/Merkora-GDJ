@@ -24,7 +24,7 @@ jobs:
   build:
     if: github.repository == 'merkelnascom-art/Merkora-GDJ' && github.ref == 'refs/heads/integration/merkora-ai-centralized'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - name: Checkout approved factory code
         uses: actions/checkout@v4
