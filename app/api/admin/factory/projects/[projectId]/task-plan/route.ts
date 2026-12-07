@@ -48,6 +48,18 @@ export async function GET(
     taskPlanDigest: typeof manifest.taskPlanDigest === "string" ? manifest.taskPlanDigest : null,
     taskPlannerModel: typeof manifest.taskPlannerModel === "string" ? manifest.taskPlannerModel : null,
     taskPlanCreatedAt: typeof manifest.taskPlanCreatedAt === "string" ? manifest.taskPlanCreatedAt : null,
+    build: {
+      result: typeof manifest.buildResult === "string" ? manifest.buildResult : null,
+      stage: typeof manifest.buildStage === "string" ? manifest.buildStage : null,
+      implementationLevel: typeof manifest.implementationLevel === "string" ? manifest.implementationLevel : null,
+      taskGraphComplete: manifest.taskGraphComplete === true,
+      awaitingHumanApproval: manifest.awaitingHumanApproval === true,
+      deliveryRequiresHumanReview: manifest.deliveryRequiresHumanReview === true,
+      sourceDigest: typeof manifest.sourceDigest === "string" ? manifest.sourceDigest : null,
+      reportDigest: typeof manifest.reportDigest === "string" ? manifest.reportDigest : null,
+      deliveryApprovedAt: typeof manifest.deliveryApprovedAt === "string" ? manifest.deliveryApprovedAt : null,
+      deliveredAt: typeof manifest.deliveredAt === "string" ? manifest.deliveredAt : null,
+    },
     tasks: tasks ?? [],
   }, { headers: { "Cache-Control": "no-store" } });
 }
