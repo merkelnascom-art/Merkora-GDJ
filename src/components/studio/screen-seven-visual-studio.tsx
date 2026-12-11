@@ -52,7 +52,7 @@ export function ScreenSevenVisualStudio({
       setHeroImage(window.sessionStorage.getItem("merkora-v2-screen-seven-hero-image") ?? "");
     } catch { /* Les imports restent utilisables sans stockage de session. */ }
   }, []);
-  const activeSection = model.sections.find((item) => item.id === activeSectionId) ?? model.sections[0];
+  const activeSection = model.sections.find((item) => item.id === activeSectionId);
   const activeRole = model.roles.find((item) => item.id === selectedRoleId) ?? model.roles[0];
   const hasSidebar = model.navigationStyle === "sidebar" && device !== "mobile";
   const hasBottomTabs = model.navigationStyle === "bottom_tabs" || device === "mobile";

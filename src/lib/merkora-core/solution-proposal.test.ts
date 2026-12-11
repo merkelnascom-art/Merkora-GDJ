@@ -80,6 +80,21 @@ describe("screen 06 — solution proposal", () => {
     expect(proposal.components.some((component) => /flux financiers/i.test(component.title))).toBe(false);
   });
 
+  it("does not use a long activity sentence as the project title when no project name was supplied", () => {
+    const source = dossier();
+    source.items = [{
+      ...source.items[0],
+      value: "Je veux créer une plateforme complète pour gérer mes clients, les paiements, les équipes, les rendez-vous, les notifications et les opérations de toute mon entreprise.",
+      sourceQuote: "Je veux créer une plateforme complète pour gérer mes clients, les paiements, les équipes, les rendez-vous, les notifications et les opérations de toute mon entreprise.",
+    }];
+    source.originalDescription = source.items[0].value;
+
+    const proposal = buildSolutionProposal(source, definition());
+    expect(proposal.title).toBe("Projet personnalisé");
+    expect(proposal.title.length).toBeLessThanOrEqual(80);
+    expect(proposal.description).not.toContain(source.originalDescription);
+  });
+
   it("keeps client decisions explicit when a component is accepted, modified, or rejected", () => {
     const proposal = buildSolutionProposal(dossier(), definition());
     const componentId = proposal.components[0].id;
