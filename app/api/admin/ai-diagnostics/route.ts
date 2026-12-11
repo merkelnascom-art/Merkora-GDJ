@@ -5,8 +5,6 @@ import { classifyProviderResponse } from "@/lib/ai/provider-diagnostics";
 
 export const dynamic = "force-dynamic";
 
-type ProviderName = "openai" | "gemini";
-
 function sameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
   const host = request.headers.get("host");
@@ -97,6 +95,48 @@ async function checkGemini() {
   }
 }
 
+
+async function checkGateway() {
+  // On Vercel, OIDC is available automatically; a configured API key takes precedence.
+  const key = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+  const model = "Vercel AI Gateway · catalogue des modèles";
+  if (!key) return { provider: "ai-gateway" as const, status: "not_configured", model };
+
+  const startedAt = Date.now();
+  try {
+    const response = await fetch("https://ai-gateway.vercel.sh/v1/models", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(12000),
+      cache: "no-store",
+    });
+    const result = classifyProviderResponse(response.status);
+    let availableModels: number | undefined;
+    if (response.ok) {
+      try {
+        const payload = await response.json() as { data?: unknown[] };
+        availableModels = Array.isArray(payload.data) ? payload.data.length : undefined;
+      } catch { /* A successful auth response remains useful even if metadata is not JSON. */ }
+    }
+    return {
+      provider: "ai-gateway" as const,
+      ...result,
+      model,
+      availableModels,
+      latencyMs: Date.now() - startedAt,
+      responseReceived: response.ok,
+    };
+  } catch (error) {
+    return {
+      provider: "ai-gateway" as const,
+      status: "network_error" as const,
+      model,
+      latencyMs: Date.now() - startedAt,
+      errorType: error instanceof Error && error.name === "TimeoutError" ? "timeout" : "connection",
+    };
+  }
+}
+
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) {
     return NextResponse.json({ error: "Requête non autorisée." }, { status: 403 });
@@ -114,11 +154,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Accès administrateur refusé." }, { status: 403 });
   }
 
-  const [openai, gemini] = await Promise.all([checkOpenAI(), checkGemini()]);
+  const [openai, gemini, gateway] = await Promise.all([checkOpenAI(), checkGemini(), checkGateway()]);
   return NextResponse.json({
     checkedAt: new Date().toISOString(),
     environment: process.env.VERCEL_ENV || "unknown",
-    results: [openai, gemini],
-    note: "Aucun secret n'est renvoyé. Chaque contrôle effectue une requête minimale de génération sans stockage côté OpenAI.",
+    results: [openai, gemini, gateway],
+    note: "Aucun secret n'est renvoyé. OpenAI et Gemini effectuent une génération minimale ; AI Gateway vérifie l’authentification par son endpoint de modèles sans consommer de génération.",
   }, { headers: { "Cache-Control": "no-store" } });
 }
